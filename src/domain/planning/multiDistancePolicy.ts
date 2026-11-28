@@ -1,12 +1,17 @@
 import { addCalendarDays } from '@/domain/calendar/operations';
 import type { DateOnly } from '@/domain/calendar/dateOnly';
+import type { PaceRange, SessionRequirement } from '@/domain/coaching/coachingEngineContracts';
 
 /** Shared policy contract. A policy is usable only when its exact version is authorized. */
 export type GoalFamily = '5k' | '10k' | 'half_marathon' | 'marathon';
 export type PolicyLifecycle = 'reference_only' | 'draft' | 'under_review' | 'release_ready' | 'deprecated';
 export type TrainingTarget = { kind: 'duration_seconds'; value: number } | { kind: 'distance_meters'; value: number } | { kind: 'unknown' };
-export type PolicyWorkoutStep = { kind: 'warmup' | 'work' | 'recovery' | 'cooldown' | 'event'; instruction: string; purpose: string; effort: string | null; target: TrainingTarget; repeats: number };
-export type PolicyWorkout = { slot: string; role: string; phase: string; purpose: string; target: TrainingTarget; steps: readonly PolicyWorkoutStep[]; protected: boolean };
+export type PolicyWorkoutStep = { kind: 'warmup' | 'work' | 'recovery' | 'cooldown' | 'event'; instruction: string; purpose: string; effort: string | null; target: TrainingTarget; repeats: number; paceRange?: PaceRange };
+export type PolicyWorkout = {
+  slot: string; role: string; phase: string; purpose: string; target: TrainingTarget; steps: readonly PolicyWorkoutStep[]; protected: boolean;
+  /** Omitted on historical versions: they remain required sessions. */
+  requirement?: SessionRequirement;
+};
 export type PolicyWeek = { week: number; phase: string; workouts: readonly PolicyWorkout[]; recoveryWeek: boolean; taper: boolean };
 export type MultiDistanceTrainingPolicy = {
   id: string; version: string; goalFamily: GoalFamily; lifecycle: PolicyLifecycle; releaseAuthorized: boolean; testOnly?: boolean;
@@ -21,6 +26,7 @@ export type ScheduledPolicyWorkout = PolicyWorkout & { week: number; date: DateO
 export type MultiDistanceSchedule = { kind: 'scheduled'; policy: MultiDistanceTrainingPolicy; selectedWeekdays: readonly number[]; workouts: readonly ScheduledPolicyWorkout[]; warnings: readonly string[] } | { kind: 'blocked'; policy: MultiDistanceTrainingPolicy; conflicts: readonly MultiDistanceScheduleConflict[]; reasonCodes: readonly string[] };
 
 export function policyReference(policy: Pick<MultiDistanceTrainingPolicy, 'id' | 'version'>) { return `${policy.id}@${policy.version}`; }
+export function resolveWorkoutRequirement(workout: Pick<PolicyWorkout, 'requirement'>): SessionRequirement { return workout.requirement ?? 'required'; }
 export function validateMultiDistancePolicy(policy: MultiDistanceTrainingPolicy): string[] {
   const issues: string[] = [];
   if (!policy.id || !policy.version || !policy.sourceReferences.length || !policy.requiredEvidence.length) issues.push('policy_metadata_incomplete');
@@ -29,6 +35,10 @@ export function validateMultiDistancePolicy(policy: MultiDistanceTrainingPolicy)
   for (const week of policy.weeks) for (const workout of week.workouts) {
     if (!workout.slot || !workout.steps.length) issues.push(`workout_structure_missing_w${week.week}`);
     const total = durationSeconds(workout.steps); if (workout.target.kind === 'duration_seconds' && total !== null && total !== workout.target.value) issues.push(`workout_duration_mismatch_w${week.week}_${workout.slot}`);
+    for (const [index, step] of workout.steps.entries()) {
+      const pace = step.paceRange;
+      if (pace && (typeof pace.label !== 'string' || pace.label.trim() === '' || !Number.isFinite(pace.minSecondsPerKm) || !Number.isFinite(pace.maxSecondsPerKm) || pace.minSecondsPerKm <= 0 || pace.maxSecondsPerKm <= 0 || pace.minSecondsPerKm > pace.maxSecondsPerKm)) issues.push(`invalid_pace_range_w${week.week}_${workout.slot}_s${index}`);
+    }
   }
   return [...new Set(issues)];
 }

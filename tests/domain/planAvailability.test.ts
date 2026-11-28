@@ -5,11 +5,12 @@ import { emptyFitnessAssessmentDraft } from '@/domain/assessment/types';
 const draft = (trainingDays: number[], overrides = {}) => ({ ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'), weeklyMinutes: '90', longestSessionMinutes: '30', longestSessionDate: '2026-11-01', comfortableRunMinutes: '25', interruption: 'none' as const, adultAgeConfirmed: true, canWalk30MinutesComfortably: true, first5kExperience: 'substantial' as const, planStartDate: '2026-11-10', trainingDays, minuteLimits: Object.fromEntries(trainingDays.map((day) => [day, '60'])), ...overrides });
 const result = (value: ReturnType<typeof draft>) => assessFitness(value, '2026-11-03T00:00:00.000Z');
 
-it('keeps a two-day schedule intact and explains both schedule and release limitations', () => {
+it('keeps a two-day finish schedule intact without falsely calling it unsupported', () => {
   const value = draft([4, 6]);
   const availability = evaluatePlanAvailability({ draft: value, assessment: result(value), activeSnapshot: null });
   expect(availability.trainingDays).toEqual([4, 6]);
-  expect(availability.reasons).toEqual(expect.arrayContaining(['unsupported_two_day_schedule', 'draft_policy_not_release_ready', 'no_active_plan']));
+  expect(availability.reasons).toEqual(expect.arrayContaining(['draft_policy_not_release_ready', 'no_active_plan']));
+  expect(availability.reasons).not.toContain('unsupported_two_day_schedule');
 });
 
 it('does not pretend a compatible three-day schedule produces a released plan', () => {

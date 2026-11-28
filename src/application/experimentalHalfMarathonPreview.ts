@@ -4,11 +4,9 @@ import { assessFitness } from '@/domain/assessment/assessFitness';
 import { generateCurrentFoundationProgram as generateFoundationProgram } from '@/domain/planning/foundationProgram';
 import { nextMondayOnOrAfter } from '@/domain/planning/runnerConstraints';
 import { isDateOnly } from '@/domain/calendar/dateOnly';
-import { assessHalfMarathonReturnReadiness, type HalfMarathonReturnReadiness } from '@/domain/planning/halfMarathonReturnReadiness';
-import { localDateOnly } from '@/features/execution/viewModel';
+import type { HalfMarathonReturnReadiness } from '@/domain/planning/halfMarathonReturnReadiness';
 import { previewIdentityFor, type PlanPreviewIdentity } from './planPreviewIdentity';
-import { buildMultiDistancePlanningInput } from './multiDistancePlanningInput';
-import { simulateCurrentHalfMarathonDraft } from '@/domain/planning/halfMarathonDraft';
+import { generateCurrentHalfMarathonEventCandidate } from './halfMarathonEventCandidate';
 
 export type CurrentExperimentalHalfMarathonPreview = HalfMarathonResearchSimulation | ReturnType<typeof generateFoundationProgram> | { kind: 'unavailable'; reasonCodes: readonly string[]; missingEvidence?: readonly string[]; assessmentReasons?: readonly string[]; readiness?: HalfMarathonReturnReadiness; researchOnly: true; productionEligible: false };
 export type CurrentExperimentalHalfMarathonPreviewResponse = Readonly<{
@@ -54,25 +52,9 @@ export async function openCurrentExperimentalHalfMarathonPreviewWithProvenance(e
     const foundationEvidenceConfirmed = isDateOnly(d.foundationEvidenceConfirmedAt ?? '');
     return { value: generateFoundationProgram({ context: d.currentTrainingStatus, currentWeeklyRunningSeconds: numberOrNull(d.weeklyMinutes) === null ? null : Number(d.weeklyMinutes) * 60, currentContinuousRunningSeconds: numberOrNull(d.comfortableRunMinutes) === null ? null : Number(d.comfortableRunMinutes) * 60, currentEvidenceConfirmed: foundationEvidenceConfirmed, comfortableWalkingConfirmed: foundationEvidenceConfirmed, demonstratedAfterBreak: d.foundationPostBreakConfirmed === true, requestedFrequency: d.foundationFrequency ?? null, healthConcern: d.healthConcern, healthRelatedInterruption: d.interruption === 'health_related' || d.interruptionReason === 'illness_or_injury' }, { ownerId: facts.ownerId, goalFamily: d.goal, startDate: nextMondayOnOrAfter(d.planStartDate), fixedGoalDate: d.goalDateFixed ? d.goalDate as `${number}-${number}-${number}` : null, availableDays: d.trainingDays.map(weekday => ({ weekday, maxMinutes: numberOrNull(d.minuteLimits[weekday] ?? ''), confirmedByRunner: d.minuteLimitConfirmedDays.includes(weekday) })), unavailableDates: d.unavailableDates.split(',').map(value => value.trim()).filter(isDateOnly), preferredLongRunDay: d.preferredLongDay }), previewContext, source: 'foundation' };
   }
-  // The only authored event schedule is a completion-focused, pace-free
-  // research programme. Do not silently present it as a performance or
-  // time-target plan merely because the runner selected a half marathon.
-  if (facts.draft.trainingObjective !== 'finish') return unavailable(['half_marathon_objective_not_authored'], 'half_marathon');
-  if (current.code === 'insufficient_information') return unavailable(['assessment_insufficient_information'], 'half_marathon', { missingEvidence: current.missing, assessmentReasons: current.reasons });
-  const readiness = assessHalfMarathonReturnReadiness({
-    currentTrainingStatus: facts.draft.currentTrainingStatus,
-    lastRunningDate: isDateOnly(facts.draft.lastRunningDate) ? facts.draft.lastRunningDate : null,
-    interruptionReason: facts.draft.interruptionReason,
-    interruption: facts.draft.interruption,
-    healthConcern: facts.draft.healthConcern,
-    currentCapabilityConfirmedAt: isDateOnly(facts.draft.currentCapabilityConfirmedAt) ? facts.draft.currentCapabilityConfirmedAt : null,
-    historical: { weeklyMinutes: numberOrNull(facts.draft.weeklyMinutes), longestSessionMinutes: numberOrNull(facts.draft.longestSessionMinutes), comfortableRunMinutes: numberOrNull(facts.draft.comfortableRunMinutes), weeklyObservationDate: isDateOnly(facts.draft.weeklyEvidenceConfirmedAt) ? facts.draft.weeklyEvidenceConfirmedAt : null, longestSessionDate: isDateOnly(facts.draft.longestSessionDate) ? facts.draft.longestSessionDate : null },
-  });
-  if (readiness.state !== 'ready_for_supported_preparation') return unavailable(readiness.reasonCodes, 'half_marathon', { readiness });
-  const planning = buildMultiDistancePlanningInput(facts.draft, facts.assessment);
-  if (planning.kind === 'blocked') return unavailable(planning.reasonCodes, 'half_marathon', { missingEvidence: facts.assessment.missing, assessmentReasons: facts.assessment.reasons });
-  if (planning.goalFamily !== 'half_marathon') return unavailable(['goal_not_half_marathon'], 'not_applicable');
-  return { value: simulateCurrentHalfMarathonDraft({ ownerId: facts.ownerId, weeklyMinutes: planning.evidence.weeklyMinutes, longestSessionMinutes: planning.evidence.longestSessionMinutes, comfortableRunMinutes: planning.evidence.comfortableRunMinutes, weeklyEvidenceObservedAt: isDateOnly(facts.draft.weeklyEvidenceConfirmedAt) ? facts.draft.weeklyEvidenceConfirmedAt : null, longestSessionDate: isDateOnly(facts.draft.longestSessionDate) ? facts.draft.longestSessionDate : null, interruption: facts.draft.interruption, healthConcern: facts.draft.healthConcern, availableDays: planning.constraints.availableDays, unavailableDates: planning.constraints.unavailableDates, preferredLongRunDay: planning.constraints.preferredLongRunDay, startDate: planning.constraints.startDate, fixedGoalDate: planning.constraints.fixedGoalDate, asOfDate: (evaluationDate ?? localDateOnly()) as `${number}-${number}-${number}`, returnReadiness: readiness }), previewContext, source: 'half_marathon' };
+  const candidate = generateCurrentHalfMarathonEventCandidate(facts, evaluationDate);
+  if (candidate.kind === 'candidate') return { value: candidate.simulation, previewContext, source: 'half_marathon' };
+  return unavailable(candidate.reasonCodes, 'half_marathon', { missingEvidence: candidate.missingEvidence, assessmentReasons: candidate.assessmentReasons, readiness: candidate.readiness });
 }
 
 function numberOrNull(value: string) { const parsed = Number(value); return Number.isFinite(parsed) && parsed > 0 ? parsed : null; }

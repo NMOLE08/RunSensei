@@ -1,4 +1,4 @@
-import { schedulePolicyWeek, validateMultiDistancePolicy, type MultiDistanceTrainingPolicy } from '@/domain/planning/multiDistancePolicy';
+import { durationSeconds, resolveWorkoutRequirement, schedulePolicyWeek, validateMultiDistancePolicy, type MultiDistanceTrainingPolicy } from '@/domain/planning/multiDistancePolicy';
 import { MultiDistancePolicyRegistry } from '@/domain/planning/multiDistancePolicyRegistry';
 import { nyrrReferenceCatalog, validateNyrrReferenceCatalog } from '@/domain/planning/nyrrReferenceCatalog';
 
@@ -47,6 +47,27 @@ describe('multi-distance policy engine', () => {
   });
   it('does not treat malformed policy math as valid', () => {
     expect(validateMultiDistancePolicy({ ...policy, weeks: [{ ...policy.weeks[0]!, workouts: [{ ...policy.weeks[0]!.workouts[0]!, target: { kind: 'duration_seconds', value: 1 } }] }] }).some((item) => item.includes('mismatch'))).toBe(true);
+  });
+  it('rejects invalid pace ranges and keeps duration/requirement semantics', () => {
+    const paceRange = { label: 'Easy', description: null, minSecondsPerKm: 330, maxSecondsPerKm: 360 };
+    const stepWithPace = { ...policy.weeks[0]!.workouts[0]!.steps[1]!, paceRange };
+    const workout = { ...policy.weeks[0]!.workouts[0]!, steps: [policy.weeks[0]!.workouts[0]!.steps[0]!, stepWithPace, policy.weeks[0]!.workouts[0]!.steps[2]!] };
+    expect(durationSeconds(workout.steps)).toBe(durationSeconds(policy.weeks[0]!.workouts[0]!.steps));
+    expect(resolveWorkoutRequirement({})).toBe('required');
+    expect(resolveWorkoutRequirement({ requirement: 'recommended' })).toBe('recommended');
+    expect(resolveWorkoutRequirement({ requirement: 'required' })).toBe('required');
+    const invalid = [
+      { ...paceRange, minSecondsPerKm: 400, maxSecondsPerKm: 300 },
+      { ...paceRange, minSecondsPerKm: 0, maxSecondsPerKm: 300 },
+      { ...paceRange, minSecondsPerKm: 300, maxSecondsPerKm: 0 },
+      { ...paceRange, minSecondsPerKm: Number.NaN, maxSecondsPerKm: 300 },
+      { ...paceRange, minSecondsPerKm: 300, maxSecondsPerKm: Number.POSITIVE_INFINITY },
+      { ...paceRange, label: '   ' },
+    ];
+    for (const badPace of invalid) {
+      const badPolicy = { ...policy, weeks: [{ ...policy.weeks[0]!, workouts: [{ ...workout, steps: [workout.steps[0]!, { ...stepWithPace, paceRange: badPace }, workout.steps[2]!] }] }] };
+      expect(validateMultiDistancePolicy(badPolicy).some((item) => item.includes('invalid_pace_range'))).toBe(true);
+    }
   });
 });
 export { policy as syntheticHalfPolicy, constraints as syntheticHalfConstraints };

@@ -44,4 +44,32 @@ describe('research plan presentation', () => {
     const event = presentPolicyWorkout({ ...base, slot: 'event', role: 'event', phase: 'event', target: { kind: 'distance_meters', value: 10_000 }, steps: [{ kind: 'event', instruction: '10K', purpose: 'event', effort: null, target: { kind: 'distance_meters', value: 10_000 }, repeats: 1 }] });
     expect(event.timeline[0]?.rows[0]?.indicator).toBe('EVENT');
   });
+
+  it('formats pace per step, marks recommended workouts, and keeps legacy workouts required', () => {
+    const base = { week: 1, date: '2027-01-05' as const, phase: 'training', purpose: 'Session', protected: false, policyReferences: ['test@1'] };
+    const paceRange = { label: 'Easy', description: null, minSecondsPerKm: 330, maxSecondsPerKm: 360 };
+    const workout = presentPolicyWorkout({
+      ...base, slot: 'easy', role: 'easy', requirement: 'recommended',
+      target: { kind: 'duration_seconds', value: 1800 },
+      steps: [
+        { kind: 'warmup', instruction: 'Warm up', purpose: 'prepare', effort: 'easy', target: { kind: 'duration_seconds', value: 300 }, repeats: 1 },
+        { kind: 'work', instruction: 'Run steady', purpose: 'aerobic', effort: 'easy', target: { kind: 'duration_seconds', value: 1200 }, repeats: 1, paceRange },
+        { kind: 'cooldown', instruction: 'Cool down', purpose: 'recover', effort: 'easy', target: { kind: 'duration_seconds', value: 300 }, repeats: 1 },
+      ],
+    });
+    expect(workout.title).toContain('Recommended');
+    expect(workout.requirement).toBe('recommended');
+    const rows = workout.timeline.flatMap((section) => section.rows);
+    expect(rows[1]?.secondary).toContain('5:30–6:00 /km');
+    expect(rows[0]?.secondary ?? '').not.toContain('/km');
+    expect(rows[0]?.secondary ?? '').not.toContain('0:00');
+
+    const legacy = presentPolicyWorkout({
+      ...base, slot: 'easy2', role: 'easy', target: { kind: 'duration_seconds', value: 1800 },
+      steps: [{ kind: 'work', instruction: 'Run', purpose: 'aerobic', effort: 'easy', target: { kind: 'duration_seconds', value: 1800 }, repeats: 1 }],
+    });
+    expect(legacy.title).toBe('Easy run');
+    expect(legacy.requirement).toBe('required');
+    expect(legacy.title).not.toContain('Recommended');
+  });
 });

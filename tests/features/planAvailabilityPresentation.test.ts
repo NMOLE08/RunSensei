@@ -39,19 +39,17 @@ describe('Plan availability explanations', () => {
     expect(view).toMatchObject({ title: 'Add the information still needed', actionPath: expect.stringContaining('focus=recent-interruption') });
   });
 
-  it('keeps health and unsupported schedule holds distinct', () => {
+  it('keeps health holds distinct while accepting a two-day finish schedule', () => {
     expect(presentPlanAvailability(availability(draft({ healthConcern: true }))).title).toBe('Health review required');
-    expect(presentPlanAvailability(availability(draft({ trainingDays: [4, 6], minuteLimits: { 4: '60', 6: '60' } }))).title).toBe('Adjust your training availability');
+    expect(presentPlanAvailability(availability(draft({ trainingDays: [4, 6], minuteLimits: { 4: '60', 6: '60' } }))).title).toBe('Draft coaching content is blocked');
   });
 
-  it('identifies marathon as an un-authored programme family without treating it as missing runner information', () => {
+  it('identifies marathon as an authored but unreleased draft without treating it as missing runner information', () => {
     const marathon = availability(draft({ goal: 'marathon' }));
-    expect(marathon.reasons).toContain('marathon_event_programme_not_authored');
-    expect(consumerStatusForPlanAvailability(marathon)).toMatchObject({ code: 'program_not_supported', activePlan: false });
+    expect(marathon.reasons).not.toContain('marathon_event_programme_not_authored');
+    expect(consumerStatusForPlanAvailability(marathon)).toMatchObject({ code: 'policy_approval_pending', activePlan: false });
     expect(presentPlanAvailability(marathon)).toMatchObject({
-      title: 'Marathon event programme not available yet',
-      actionLabel: null,
-      actionPath: null,
+      title: 'Draft coaching content is blocked',
     });
   });
 });

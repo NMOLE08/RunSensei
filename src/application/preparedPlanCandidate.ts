@@ -173,6 +173,7 @@ function selectionForFacts(facts: CurrentAccountPlanFacts): PreparedPlanCandidat
   if (!draft) return null;
   const objective = draft.trainingObjective;
   if (draft.goal === '5k') {
+    if (draft.first5kExperience === 'substantial') return { goalFamily: '5k', objective, pathway: 'event_distance_workload_pace' };
     const pathway = beginner5kPathwayForExperience(draft.first5kExperience);
     return pathway ? { goalFamily: '5k', objective, pathway: pathway.id } : null;
   }
@@ -190,7 +191,8 @@ function selectionForFacts(facts: CurrentAccountPlanFacts): PreparedPlanCandidat
 
 function generatePayload(facts: CurrentAccountPlanFacts, selection: PreparedPlanCandidateSelection, options: ResolvePreparedPlanCandidateOptions): GenerationResult {
   const draft = facts.draft!;
-  if (selection.goalFamily === '5k') {
+  if (selection.goalFamily === '5k' && selection.pathway !== 'event_distance_workload_pace') {
+    if (draft.trainingObjective !== 'finish') return { kind: 'blocked', reasonCodes: ['performance_5k_requires_established_runner'] };
     const nowDate = options.nowDate ?? runnerLocalDate(new Date().toISOString(), draft.timezone);
     if (!nowDate || !isDateOnly(nowDate)) return { kind: 'blocked', reasonCodes: ['invalid_evidence_timezone_or_evaluation_date'] };
     const preview = createExperimental5kPreview({ ownerId: facts.ownerId, draft, assessment: facts.assessment, nowDate });
@@ -209,7 +211,7 @@ function generatePayload(facts: CurrentAccountPlanFacts, selection: PreparedPlan
       },
     };
   }
-  if (selection.goalFamily === '10k' || selection.goalFamily === 'marathon') {
+  if ((selection.goalFamily === '5k' && selection.pathway === 'event_distance_workload_pace') || selection.goalFamily === '10k' || selection.goalFamily === 'marathon') {
     if (!facts.assessment) return { kind: 'blocked', reasonCodes: ['assessment_missing_or_outdated'] };
     const candidate = generateEventDistanceCandidate(draft, facts.assessment);
     if (!candidate) return { kind: 'blocked', reasonCodes: ['goal_not_supported'] };
@@ -390,7 +392,7 @@ function isFirst5kStoredStep(value: unknown): boolean {
 
 function isEventDistanceStoredCandidate(value: unknown): boolean {
   if (!isRecord(value) || value.kind !== 'plan') return false;
-  if (value.goalFamily !== '10k' && value.goalFamily !== 'marathon') return false;
+  if (value.goalFamily !== '5k' && value.goalFamily !== '10k' && value.goalFamily !== 'marathon') return false;
   if (!isString(value.title) || !isRecord(value.policy) || !isString(value.policy.id) || !isString(value.policy.version)) return false;
   if (!Array.isArray(value.weeks) || !value.weeks.every(isScheduledStoredWeek)) return false;
   return isRecord(value.validation) && value.validation.valid === true && Array.isArray(value.validation.issues);
@@ -400,7 +402,7 @@ function isHalfMarathonStoredSimulation(value: unknown): boolean {
   if (!isRecord(value) || value.kind !== 'simulation') return false;
   if (value.researchOnly !== true || value.productionEligible !== false) return false;
   if (!isRecord(value.policy) || !isString(value.policy.id) || !isString(value.policy.version) || value.policy.reviewStatus !== 'draft') return false;
-  if (value.band !== 'foundation_3_day' && value.band !== 'established_4_day') return false;
+  if (value.band !== 'foundation_3_day' && value.band !== 'established_4_day' && value.band !== 'successor_finish_2_day' && value.band !== 'successor_finish_3_day' && value.band !== 'successor_performance_3_day') return false;
   if (!isStringArray(value.selectionReasons) || !isHalfMarathonStoredDiagnostics(value.diagnostics)) return false;
   if (!Array.isArray(value.weeks) || !value.weeks.every(isScheduledStoredWeek)) return false;
   return isRecord(value.validation) && typeof value.validation.valid === 'boolean' && isStringArray(value.validation.issues);

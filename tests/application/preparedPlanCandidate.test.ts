@@ -42,11 +42,19 @@ describe('prepared plan candidate resolution', () => {
       expect(candidate.policy.lifecycle).toBe('under_review');
       expect(candidate.policy.releaseAuthorized).toBe(false);
     } else {
-      expect(result.value.payload.simulation.weeks).toHaveLength(10);
+      expect(result.value.payload.simulation.weeks).toHaveLength(16);
       expect(result.value.payload.simulation.researchOnly).toBe(true);
       expect(result.value.payload.simulation.productionEligible).toBe(false);
     }
     expect(database.table('prepared_plan_candidates')).toHaveLength(1);
+  });
+
+  it('persists the established-runner 5K successor separately from the true-beginner calendar', async () => {
+    const { repository } = await setup();
+    const establishedDraft = { ...preparedDraft('5k'), first5kExperience: 'substantial' as const, weeklyMinutes: '90', longestSessionMinutes: '35', comfortableRunMinutes: '30' };
+    const result = await resolve(preparedFacts('5k', { draft: establishedDraft, assessment: assessFitness(establishedDraft, '2027-01-01T00:00:00.000Z') }), repository);
+    expect(result).toMatchObject({ kind: 'candidate', value: { payload: { kind: 'event_distance', candidate: { kind: 'plan', goalFamily: '5k', policy: { releaseAuthorized: false } } } } });
+    if (result.kind === 'candidate' && result.value.payload.kind === 'event_distance') expect(result.value.payload.candidate.weeks).toHaveLength(12);
   });
 
   it.each(goals)('restores the unchanged %s calendar after time passes and the app restarts', async (goal) => {
@@ -129,7 +137,7 @@ describe('prepared plan candidate resolution', () => {
   it('isolates goal, objective and foundation pathways', async () => {
     const { repository } = await setup();
     const finish = await resolve(preparedFacts('5k'), repository);
-    const performance = await resolve(preparedFacts('5k', { draft: { ...preparedDraft('5k'), trainingObjective: 'improve_performance' } }), repository, { createdAt: '2027-01-02T00:00:00.000Z' });
+    const performance = await resolve(preparedFacts('5k', { draft: { ...preparedDraft('5k'), first5kExperience: 'substantial', trainingObjective: 'improve_performance' } }), repository, { createdAt: '2027-01-02T00:00:00.000Z' });
     const tenK = await resolve(preparedFacts('10k'), repository, { createdAt: '2027-01-03T00:00:00.000Z' });
     expect(finish.kind).toBe('candidate');
     expect(performance.kind).toBe('candidate');

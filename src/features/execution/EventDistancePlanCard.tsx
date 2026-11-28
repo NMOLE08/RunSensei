@@ -30,7 +30,7 @@ function Calendar({ value, selectedWeek, onSelectedWeekChange }: { value: Extrac
     kind: value.goalFamily,
     goal: value.goalFamily,
     title: value.title,
-    purpose: value.goalFamily === '10k' ? 'A twelve-week event programme scheduled from your saved running profile.' : 'An eighteen-week marathon programme scheduled from your saved running profile.',
+    purpose: `A ${value.weeks.length}-week ${value.goalFamily === '5k' ? '5K' : value.goalFamily === '10k' ? '10K' : 'marathon'} programme scheduled from your saved running profile.`,
     policyReference: `${value.policy.id}@${value.policy.version}`,
     weeks: value.weeks.length,
     trainingFrequency: null,
