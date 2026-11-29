@@ -32,7 +32,7 @@ extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
   if (System.getenv('EXPO_USE_COMMUNITY_AUTOLINKING') == '1') {
     ex.autolinkLibrariesFromCommand()
   } else {
-    ex.autolinkLibrariesFromCommand(["node", new File(rootDir, "../scripts/expo-rn-config-shortpath.cjs").absolutePath])
+    ex.autolinkLibrariesFromCommand(["node", new File(rootDir, "../scripts/expo-rn-config-shortpath.cjs").absolutePath], rootDir)
   }
 }
 expoAutolinking.useExpoModules()

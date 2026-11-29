@@ -13,6 +13,7 @@ import { developerTrainingLabEnabled } from '@/config/developerTrainingLab';
 import { internalGpsDiagnosticsEnabled } from '@/config/internalGpsDiagnostics';
 import { exportGpsDiagnostics, gpsDiagnosticsEnabled, setGpsDiagnosticsEnabled } from '@/application/gpsDiagnostics';
 import { loadLatestTrackerSnapshot } from '@/application/workoutTracker';
+import { useTrackerUnits } from '@/features/tracker/useTrackerUnits';
 import { TORTO_NAME } from '@/config/productIdentity';
 
 export default function SettingsScreen() {
@@ -20,6 +21,7 @@ export default function SettingsScreen() {
   const [remindersEnabled, setReminderState] = useState(false);
   const [gpsDiagnosticsOn, setGpsDiagnosticsOn] = useState(false);
   const auth = useAuth();
+  const trackerUnits = useTrackerUnits();
   useEffect(() => { void getRemindersEnabled().then(setReminderState).catch(() => setStatus('Reminder preference could not be read.')); }, []);
   useEffect(() => { if (internalGpsDiagnosticsEnabled) void gpsDiagnosticsEnabled().then(setGpsDiagnosticsOn).catch(() => setStatus('GPS diagnostic setting could not be read.')); }, []);
   const toggleReminders = async () => { const next = !remindersEnabled; try { const result = await setRemindersEnabled(next); if (result.permissionDenied) { setReminderState(false); await setRemindersEnabled(false); setStatus('Notification permission was denied. Planning still works normally.'); } else { setReminderState(next); setStatus(next ? 'Local reminders are enabled.' : 'Local reminders are disabled and app-owned scheduled reminders were cancelled.'); } } catch { setStatus('Reminder settings could not be updated. Your plan was not changed.'); } };
@@ -31,6 +33,7 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <PageHeader eyebrow={TORTO_NAME.toUpperCase()} title="Settings" description="Your account, preferences, and local data." />
+      <Card><AppText variant="title">Tracking units</AppText><AppText style={styles.description}>Distance and pace use your preference. Existing kilometre splits keep their original boundaries.</AppText><View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Button label="Kilometres" tone={trackerUnits.units === 'metric' ? 'primary' : 'secondary'} disabled={trackerUnits.status === 'loading' || trackerUnits.status === 'saving'} onPress={() => { void trackerUnits.setUnits('metric'); }} /></View><View style={{ flex: 1 }}><Button label="Miles" tone={trackerUnits.units === 'imperial' ? 'primary' : 'secondary'} disabled={trackerUnits.status === 'loading' || trackerUnits.status === 'saving'} onPress={() => { void trackerUnits.setUnits('imperial'); }} /></View></View>{trackerUnits.status === 'unavailable' && <AppText accessibilityRole="alert">Unit preference could not be read or saved. The current display uses {trackerUnits.units === 'metric' ? 'kilometres' : 'miles'}. Choose an option to try saving again.</AppText>}</Card>
       <SectionHeader title="Account" detail="GOOGLE" />
       <Card tone="soft"><AppText style={styles.description}>{auth.user?.email ?? 'Signed in'}</AppText><Button label="Profile" tone="secondary" onPress={() => router.push('/profile' as Href)} /><Button label="Sign out" tone="quiet" onPress={() => { void auth.signOut().catch(() => setStatus('Sign-out could not finish. Please try again.')); }} /><Button label={`Delete ${TORTO_NAME} account`} tone="quiet" onPress={confirmDeleteAccount} /></Card>
       <Card><View style={styles.cardHeading}><AppText variant="title">Connected apps</AppText><AppText variant="meta">OPTIONAL</AppText></View><AppText style={styles.description}>Connect services when available. Local tracking continues without them.</AppText><Button label="Strava connection" tone="secondary" onPress={() => router.push('/integrations/strava' as Href)} /></Card>

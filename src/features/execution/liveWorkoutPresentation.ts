@@ -44,7 +44,38 @@ export function gpsQualityCopy(state: GpsQualityState, timerOnly: boolean): stri
 }
 
 export function currentPaceAvailable(metrics: LiveRunMetrics): boolean {
-  return metrics.recordingState === 'recording' && metrics.gpsQuality.state !== 'stale' && metrics.rollingPaceSecPerKm !== null;
+  return livePaceEvidenceAvailable(metrics)
+    && metrics.rollingPaceSecPerKm !== null
+    && Number.isFinite(metrics.rollingPaceSecPerKm)
+    && metrics.rollingPaceSecPerKm > 0;
+}
+
+function livePaceEvidenceAvailable(metrics: LiveRunMetrics): boolean {
+  return metrics.recordingState === 'recording'
+    && (metrics.gpsQuality.state === 'reliable' || metrics.gpsQuality.state === 'degraded')
+    && !['recovering', 'failed', 'stale'].includes(metrics.refreshHealth?.status);
+}
+
+/** Pace for the unfinished kilometre, not the rolling pace or the whole run. */
+export function currentSplitPaceSecondsPerKm(metrics: LiveRunMetrics): number | null {
+  const split = metrics.currentPartialKm;
+  if (!livePaceEvidenceAvailable(metrics) || !split || split.gpsCoverage !== 'continuous'
+    || !Number.isFinite(split.distanceMeters) || split.distanceMeters < 5
+    || !Number.isFinite(split.activeElapsedMs) || split.activeElapsedMs <= 0) return null;
+  return split.activeElapsedMs / split.distanceMeters;
+}
+
+export function unavailablePaceCopy(metrics: LiveRunMetrics, timerOnly: boolean): string {
+  if (timerOnly) return 'GPS distance is unavailable';
+  if (metrics.recordingState === 'paused') return 'Paused · resume when ready';
+  if (metrics.recordingState === 'interrupted' || metrics.recordingState === 'error') return 'Review the recorded portion';
+  if (metrics.recordingState === 'finishing') return 'Saving recorded progress';
+  if (metrics.recordingState === 'saved') return 'Activity saved';
+  if (metrics.recordingState !== 'recording') return 'Recording has not started';
+  if (['failed', 'stale'].includes(metrics.refreshHealth?.status)) return 'Waiting for saved GPS progress';
+  if (metrics.refreshHealth?.status === 'recovering') return 'Refreshing saved GPS progress';
+  if (metrics.gpsQuality.state !== 'reliable' && metrics.gpsQuality.state !== 'degraded') return gpsQualityCopy(metrics.gpsQuality.state, false);
+  return 'Waiting for enough movement';
 }
 
 export function dashboardRecordingCopy(metrics: Pick<LiveRunMetrics, 'recordingState' | 'gpsQuality' | 'refreshHealth'>, operation: TrackerUiOperation | 'completing' | null, timerOnly: boolean): { status: string; quality: string } {
@@ -55,9 +86,9 @@ export function dashboardRecordingCopy(metrics: Pick<LiveRunMetrics, 'recordingS
   if (operation === 'starting' || metrics.recordingState === 'preparing') return { status: 'Preparing workout', quality: gpsQualityCopy(metrics.gpsQuality.state, timerOnly) };
   if (operation === 'discarding') return { status: 'Discarding workout', quality: 'Removing this recording' };
   if (operation === 'completing') return { status: 'Updating workout', quality: gpsQualityCopy(metrics.gpsQuality.state, timerOnly) };
-  if (!timerOnly && (metrics.refreshHealth?.status === 'failed' || metrics.refreshHealth?.status === 'stale')) return { status: 'Recording', quality: 'Saved GPS progress is stale; pace is unavailable' };
-  if (!timerOnly && metrics.refreshHealth?.status === 'recovering') return { status: 'Recording', quality: 'Refreshing saved GPS progress; pace remains unavailable' };
-  if (!timerOnly && metrics.refreshHealth?.status === 'recovered') return { status: 'Recording', quality: 'Saved GPS progress refreshed' };
+  if (metrics.recordingState === 'recording' && !timerOnly && (metrics.refreshHealth?.status === 'failed' || metrics.refreshHealth?.status === 'stale')) return { status: 'Recording', quality: 'Saved GPS progress is stale; pace is unavailable' };
+  if (metrics.recordingState === 'recording' && !timerOnly && metrics.refreshHealth?.status === 'recovering') return { status: 'Recording', quality: 'Refreshing saved GPS progress; pace remains unavailable' };
+  if (metrics.recordingState === 'recording' && !timerOnly && metrics.refreshHealth?.status === 'recovered') return { status: 'Recording', quality: 'Saved GPS progress refreshed' };
   const state: Record<TrackingState, { status: string; quality: string }> = {
     idle: { status: 'Not started', quality: 'Workout is ready' }, preparing: { status: 'Preparing workout', quality: gpsQualityCopy(metrics.gpsQuality.state, timerOnly) }, recording: { status: 'Recording', quality: gpsQualityCopy(metrics.gpsQuality.state, timerOnly) }, paused: { status: 'Paused', quality: timerOnly ? 'Timer paused' : 'GPS paused with workout' }, finishing: { status: 'Saving workout', quality: 'Finalising recorded activity' }, saved: { status: 'Workout saved', quality: 'Ready for feedback' }, interrupted: { status: 'Recording needs review', quality: 'Recovery required' }, cancelled: { status: 'Workout discarded', quality: 'This recording was cancelled' }, error: { status: 'Recording needs review', quality: 'Recovery required' },
   };

@@ -18,3 +18,7 @@ supabase/functions/.env
 expo-env.d.ts
 # @end expo-cli
 .n/
+
+# Generated native module outputs and llama.rn accelerator assets
+modules/*/android/build/
+android/app/src/main/assets/ggml-hexagon/
