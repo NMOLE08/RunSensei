@@ -13,14 +13,26 @@ import { previewIdentityFor, samePlanPreviewIdentity, type PlanPreviewIdentity }
 import type { EventDistanceCandidate } from './eventDistanceCandidate';
 import { resolvePreparedPlanCandidate, type PreparedPlanCandidateView } from './preparedPlanCandidate';
 import type { CurrentAccountPlanFacts } from './planFacts';
+import type { HalfMarathonReturnReadiness } from '@/domain/planning/halfMarathonReturnReadiness';
 
 export type { CurrentAccountPlanFacts } from './planFacts';
+
+export type BlockedHalfMarathonCandidate = Readonly<{
+  kind: 'unavailable';
+  reasonCodes: readonly string[];
+  missingEvidence?: readonly string[];
+  assessmentReasons?: readonly string[];
+  readiness?: HalfMarathonReturnReadiness;
+  researchOnly: true;
+  productionEligible: false;
+}>;
 
 /** Reads only the active authenticated account's local planning facts. */
 export type CurrentPlanAvailability = PlanAvailability & {
   previewContext: PlanPreviewIdentity;
   beginner5kPublication?: CurrentBeginner5kPublication;
   eventDistanceCandidate?: EventDistanceCandidate;
+  halfMarathonCandidate?: BlockedHalfMarathonCandidate;
   preparedCandidate?: PreparedPlanCandidateView;
 };
 
@@ -35,6 +47,19 @@ export async function openPlanAvailability(options: { regenerate?: boolean } = {
     : resolution.kind === 'blocked' && (resolution.goalFamily === '10k' || resolution.goalFamily === 'marathon')
       ? { kind: 'blocked' as const, goalFamily: resolution.goalFamily, reasonCodes: resolution.reasonCodes }
       : undefined;
+  // A blocked half-marathon event candidate must still reach the Plan screen
+  // when the optional experimental preview hook is disabled or unavailable.
+  const halfMarathonCandidate: BlockedHalfMarathonCandidate | undefined = resolution.kind === 'blocked' && resolution.goalFamily === 'half_marathon'
+    ? {
+      kind: 'unavailable',
+      reasonCodes: resolution.reasonCodes,
+      ...(resolution.missingEvidence ? { missingEvidence: resolution.missingEvidence } : {}),
+      ...(resolution.assessmentReasons ? { assessmentReasons: resolution.assessmentReasons } : {}),
+      ...(resolution.readiness ? { readiness: resolution.readiness } : {}),
+      researchOnly: true,
+      productionEligible: false,
+    }
+    : undefined;
   // Historical saved weeks remain readable without a release-service round trip.
   if(facts.draft?.goal==='5k'&&availability.state!=='active_approved') {
     const {getCurrentBeginner5kPublicationStatus}=await import('./currentBeginner5kPublication');
@@ -51,13 +76,13 @@ export async function openPlanAvailability(options: { regenerate?: boolean } = {
     // as an active plan or weakening the publication gate.
     const candidatePreview = preparedCandidate?.payload.kind === 'experimental_5k' ? preparedCandidate.payload.preview : undefined;
     const canPublish = canPublishPreparedBeginner5k(publication, preparedCandidate);
-    return {...availability,consumerStatus:publication.status,previewContext,beginner5kPublication:{...publication,preview:candidatePreview,canPublish},eventDistanceCandidate,preparedCandidate};
+    return {...availability,consumerStatus:publication.status,previewContext,beginner5kPublication:{...publication,preview:candidatePreview,canPublish},eventDistanceCandidate,halfMarathonCandidate,preparedCandidate};
   }
   // Every goal family gets the same final ownership check. Only the 5K service
   // path needs the additional identity re-read above, so other goals do not pay
   // for a second durable facts load.
   await assertPlanReadStillCurrent(facts.ownerId);
-  return {...availability,previewContext,eventDistanceCandidate,preparedCandidate};
+  return {...availability,previewContext,eventDistanceCandidate,halfMarathonCandidate,preparedCandidate};
 }
 
 /**

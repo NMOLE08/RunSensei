@@ -1,5 +1,5 @@
 import type { FitnessAssessmentDraft } from '@/domain/assessment/types';
-import type { OnboardingRequirement, OnboardingStep } from '@/domain/assessment/onboardingRequirements';
+import { requiresCurrentCapacityConfirmation, type OnboardingRequirement, type OnboardingStep } from '@/domain/assessment/onboardingRequirements';
 
 export type OnboardingQuestionPart =
   | 'running-history' | 'running-capacity' | 'running-context' | 'running-effort' | 'running-evidence' | 'running-interruption'
@@ -56,7 +56,7 @@ export function activeOnboardingQuestionScreens(draft: FitnessAssessmentDraft, e
     // Stage 6 — readiness and evidence confirmation.
     screen('running-interruption', 'running', 'Any recent interruption?', 'An honest answer helps preserve the right safety checks.', 2, ['recent_interruption']),
   );
-  if (draft.goal === 'half_marathon' && draft.currentTrainingStatus === 'currently_training') screens.push(screen('running-evidence', 'running', 'Confirm your current evidence', 'Confirm only facts that describe what you can repeat today.', 1, ['current_capacity_confirmation']));
+  if (requiresCurrentCapacityConfirmation(draft)) screens.push(screen('running-evidence', 'running', 'Confirm your current evidence', 'Confirm only facts that describe what you can repeat today.', 1, ['current_capacity_confirmation']));
   if (draft.goal === '5k') screens.push(screen('first5-check', 'running', 'Your first 5K starting point', 'These required answers check the available draft pathway. They are not medical clearance.', 3, ['adult_confirmation', 'walking_comfort', 'first_5k_experience']));
   screens.push(
     // Stage 7 — assessment review and coach selection.
@@ -80,7 +80,7 @@ export function partForOnboardingFocus(focus?: string): OnboardingQuestionPart |
     'weekly-running': 'running-history', 'longest-session-minutes': 'running-capacity', 'longest-session-date': 'running-capacity', 'comfortable-running-minutes': 'running-capacity',
     'current-training-context': 'running-context', 'running-effort': 'running-effort', 'running-evidence-confirmation': 'running-evidence', 'recent-interruption': 'running-interruption', 'health-concern': 'running-interruption',
     'adult-confirmation': 'first5-check', 'walking-comfort': 'first5-check', 'first-5k-experience': 'first5-check',
-    goal: 'goal-choice', 'plan-start-date': 'goal-dates', 'goal-date': 'goal-dates',
+    goal: 'goal-choice', 'training-objective': 'goal-intent', 'plan-start-date': 'goal-dates', 'goal-date': 'goal-dates',
     'foundation-frequency': 'foundation-settings', 'preferred-training-frequency': 'availability-frequency', 'training-days': 'availability-days', 'available-minutes': 'availability-preferred', 'available-minutes-confirmation': 'availability-preferred',
     'coach-selection': 'coach', 'coach-introduction': 'coach',
   };

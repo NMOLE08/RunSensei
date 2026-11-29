@@ -32,7 +32,7 @@ export type OnboardingValidationIssue = Readonly<{
 }>;
 
 const targets: Record<OnboardingRequirement, OnboardingRequirementTarget> = {
-  weekly_running_minutes: { step: 'running', focus: 'weekly-running', label: 'weekly running minutes (needed for the time-based half-marathon preview)' },
+  weekly_running_minutes: { step: 'running', focus: 'weekly-running', label: 'weekly running minutes (needed for event-preparation checks)' },
   current_training_context: { step: 'running', focus: 'current-training-context', label: 'current running context' },
   current_capacity_confirmation: { step: 'running', focus: 'running-evidence-confirmation', label: 'confirmation of current running capacity' },
   recent_weekly_running: { step: 'running', focus: 'weekly-running', label: 'recent weekly running' },
@@ -55,7 +55,7 @@ const targets: Record<OnboardingRequirement, OnboardingRequirementTarget> = {
 
 const messages: Record<OnboardingRequirement, string> = {
   recent_weekly_running: 'Enter recent weekly running time, or add a positive weekly distance.',
-  weekly_running_minutes: 'Enter your recent weekly running time for this half-marathon preparation check.',
+  weekly_running_minutes: 'Enter your recent weekly running time for this event-preparation check.',
   current_training_context: 'Choose whether you are currently training, returning after a break, or starting for the first time.',
   current_capacity_confirmation: 'Confirm that these running-capacity details are current.',
   longest_session_minutes: 'Enter the duration of your longest recent session.',
@@ -79,6 +79,26 @@ const positive = (value: string | undefined) => Number.isFinite(Number(value)) &
 const date = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /**
+ * Event-distance generators read current capacity only after the runner has
+ * explicitly confirmed that the saved facts describe what they can repeat now.
+ * Returning and first-time runners must never be asked to certify historical
+ * numbers as current just to finish onboarding.
+ */
+export function requiresCurrentCapacityConfirmation(draft: FitnessAssessmentDraft): boolean {
+  if (draft.currentTrainingStatus !== 'currently_training') return false;
+  if (draft.goal === '10k' || draft.goal === 'half_marathon' || draft.goal === 'marathon') return true;
+  // The established 5K event-distance candidate is the only 5K pathway that
+  // consumes current-capacity confirmation. Beginner and unknown 5K paths do not.
+  return draft.goal === '5k' && draft.first5kExperience === 'substantial';
+}
+
+/** Mirrors the event-distance candidate's explicit current-training gate. */
+export function requiresCurrentTrainingContext(draft: FitnessAssessmentDraft): boolean {
+  if (draft.goal === '10k' || draft.goal === 'half_marathon' || draft.goal === 'marathon') return true;
+  return draft.goal === '5k' && draft.first5kExperience === 'substantial';
+}
+
+/**
  * Fields we require before moving beyond a step. This is data-completeness only;
  * it deliberately does not decide whether a runner is eligible for coaching.
  */
@@ -94,14 +114,12 @@ export function missingOnboardingRequirements(draft: FitnessAssessmentDraft): On
     if (draft.canWalk30MinutesComfortably === null) missing.push('walking_comfort');
     if (draft.first5kExperience === 'unknown') missing.push('first_5k_experience');
   }
-  if (draft.goal === 'half_marathon') {
-    if (draft.currentTrainingStatus === 'unknown') missing.push('current_training_context');
-    // Returning and first-time runners must not be asked to certify historical
-    // numbers as current merely to complete their profile.
-    if (draft.currentTrainingStatus === 'currently_training') {
-      if (!positive(draft.weeklyMinutes)) missing.push('weekly_running_minutes');
-      if (!date(draft.currentCapabilityConfirmedAt) && !date(draft.foundationEvidenceConfirmedAt ?? '')) missing.push('current_capacity_confirmation');
-    }
+  if (requiresCurrentTrainingContext(draft) && draft.currentTrainingStatus === 'unknown') missing.push('current_training_context');
+  if (requiresCurrentCapacityConfirmation(draft)) {
+    if (!positive(draft.weeklyMinutes)) missing.push('weekly_running_minutes');
+    // Foundation confirmation is a different claim and must not satisfy the
+    // event-distance generator's current-capacity requirement.
+    if (!date(draft.currentCapabilityConfirmedAt)) missing.push('current_capacity_confirmation');
   }
   if (!draft.goal) missing.push('goal');
   if (!date(draft.planStartDate)) missing.push('plan_start_date');

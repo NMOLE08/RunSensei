@@ -124,6 +124,11 @@ function AccountPlanScreen() {
       const maximumWeek = preview.weeks.length;
       return <Screen><PreparedPlanCandidateNotice value={preparedCandidate} />{researchHistory}<ExperimentalHalfMarathonPreviewCard value={preview} selectedWeek={selectedPreviewWeek(previewWeeks, candidateIdentity, maximumWeek)} onSelectedWeekChange={(week, max) => selectPreviewWeek(candidateIdentity, max, week)} onRegenerate={regenerateHalfMarathonPlan} showPathwaySelector={goal === 'half_marathon'} pathwayChoice={previewContext?.pathwayChoice ?? null} pathwaySaving={pathwaySaving} pathwayError={pathwayError} onPathwayChoice={choosePathway} /></Screen>;
     }
+    const blockedHalfCandidate = availability.data.halfMarathonCandidate;
+    if (goal === 'half_marathon' && blockedHalfCandidate && previewContext?.pathwayChoice !== 'foundation') {
+      const candidateIdentity = programmeSelectionIdentity(previewIdentity, { kind: 'half_marathon', policyReference: 'blocked', id: blockedHalfCandidate.reasonCodes.join(':') });
+      return <Screen><PreparedPlanCandidateNotice value={preparedCandidate} />{researchHistory}<ExperimentalHalfMarathonPreviewCard value={blockedHalfCandidate} selectedWeek={selectedPreviewWeek(previewWeeks, candidateIdentity, 1)} onSelectedWeekChange={(week, max) => selectPreviewWeek(candidateIdentity, max, week)} onRegenerate={regenerateHalfMarathonPlan} showPathwaySelector={goal === 'half_marathon'} pathwayChoice={previewContext?.pathwayChoice ?? null} pathwaySaving={pathwaySaving} pathwayError={pathwayError} onPathwayChoice={choosePathway} /></Screen>;
+    }
     const researchPreview = selectResearchPreview(experimental5kPreviewEnabled, goal, previewIdentity, experimentalHalfPreview);
     if (researchPreview.kind === 'preview') {
       const preview = researchPreview.value;

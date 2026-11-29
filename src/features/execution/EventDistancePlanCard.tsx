@@ -3,6 +3,7 @@ import { router, type Href } from 'expo-router';
 import { AppText, Button, Card } from '@/design/components';
 import type { EventDistanceCandidate } from '@/application/eventDistanceCandidate';
 import { PlanSummaryCard, PlanWeekCalendar, PlanWorkoutSummaryCard } from './ResearchPlanComponents';
+import { planBlockerExplanation, primaryPlanBlockerFor } from './planBlockerRouting';
 import { presentPolicyResearchPlan } from './researchPlanPresentation';
 
 const reasonCopy: Record<string, string> = {
@@ -49,15 +50,11 @@ function Calendar({ value, selectedWeek, onSelectedWeekChange }: { value: Extrac
 }
 
 function Blocked({ value, onRegenerate }: { value: Extract<EventDistanceCandidate, { kind: 'blocked' }>; onRegenerate: () => void }) {
-  const currentContext = value.reasonCodes.includes('current_training_required');
-  const health = value.reasonCodes.some((reason) => reason.includes('health'));
-  const objective = value.reasonCodes.includes('finish_objective_required');
-  const route = health
+  const primary = primaryPlanBlockerFor(value.reasonCodes);
+  const fallbackRoute = value.reasonCodes.some((reason) => reason.includes('health'))
     ? '/onboarding/running?returnTo=/plan&focus=recent-interruption'
-    : objective
-      ? '/onboarding/goal?returnTo=/plan&focus=training-objective'
-      : currentContext
-        ? '/onboarding/running?returnTo=/plan&focus=current-training-context&part=running-context'
-        : '/onboarding/running?returnTo=/plan&focus=running-evidence-confirmation';
-  return <Card><AppText variant="meta">TRAINING PLAN · ACTION REQUIRED</AppText><AppText variant="title">Review your current running profile</AppText>{value.reasonCodes.map((reason) => <AppText key={reason}>{reasonCopy[reason] ?? reason.replaceAll('_', ' ')}</AppText>)}<Button label="Review the relevant answers" tone="secondary" onPress={() => router.push(route as Href)} /><Button label="Check plan again" tone="secondary" onPress={onRegenerate} /></Card>;
+    : value.reasonCodes.includes('current_training_required')
+      ? '/onboarding/running?returnTo=/plan&focus=current-training-context&part=running-context'
+      : '/onboarding/running?returnTo=/plan&focus=running-evidence-confirmation';
+  return <Card><AppText variant="meta">TRAINING PLAN · ACTION REQUIRED</AppText><AppText variant="title">Review your current running profile</AppText>{value.reasonCodes.map((reason) => <AppText key={reason}>{planBlockerExplanation(reason, value.goalFamily) ?? reasonCopy[reason] ?? reason.replaceAll('_', ' ')}</AppText>)}<Button label={primary?.actionLabel ?? 'Review the relevant answers'} tone="secondary" onPress={() => router.push((primary?.path ?? fallbackRoute) as Href)} /><Button label="Check plan again" tone="secondary" onPress={onRegenerate} /></Card>;
 }

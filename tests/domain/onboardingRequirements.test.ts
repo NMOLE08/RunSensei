@@ -1,4 +1,4 @@
-import { editPathForRequirement, isReadyForCoachSelection, missingOnboardingRequirements, missingRequirementsForStep, requirementsForOnboardingFocus, targetForAssessmentMissing, validationIssueForRequirement } from '@/domain/assessment/onboardingRequirements';
+import { editPathForRequirement, isReadyForCoachSelection, missingOnboardingRequirements, missingRequirementsForStep, requiresCurrentCapacityConfirmation, requiresCurrentTrainingContext, requirementsForOnboardingFocus, targetForAssessmentMissing, validationIssueForRequirement } from '@/domain/assessment/onboardingRequirements';
 import { emptyFitnessAssessmentDraft } from '@/domain/assessment/types';
 
 function completeDraft() {
@@ -62,7 +62,7 @@ it('maps a weekly-running validation route to the specific missing requirement a
   expect(requirementsForOnboardingFocus('weekly-running')).toEqual(['weekly_running_minutes', 'recent_weekly_running']);
   expect(validationIssueForRequirement('weekly_running_minutes')).toMatchObject({
     target: { step: 'running', focus: 'weekly-running' },
-    message: 'Enter your recent weekly running time for this half-marathon preparation check.',
+    message: 'Enter your recent weekly running time for this event-preparation check.',
   });
 });
 
@@ -84,6 +84,42 @@ it('does not mistake optional V2 running-frequency context for required weekly r
 it('does not demand false current-capacity confirmation from a returning runner', () => {
   const missing = missingOnboardingRequirements({ ...completeDraft(), goal: 'half_marathon', currentTrainingStatus: 'returning_after_break' });
   expect(missing).not.toContain('current_capacity_confirmation');
+});
+
+it.each(['10k', 'half_marathon', 'marathon'] as const)('requires current-capacity confirmation for a currently training %s event runner', (goal) => {
+  const draft = { ...completeDraft(), goal, currentTrainingStatus: 'currently_training' as const, currentCapabilityConfirmedAt: '' };
+  expect(requiresCurrentCapacityConfirmation(draft)).toBe(true);
+  expect(missingOnboardingRequirements(draft)).toContain('current_capacity_confirmation');
+});
+
+it.each(['10k', 'half_marathon', 'marathon'] as const)('requires an explicit current-training context for a %s event runner', (goal) => {
+  const draft = { ...completeDraft(), goal, currentTrainingStatus: 'unknown' as const };
+  expect(requiresCurrentTrainingContext(draft)).toBe(true);
+  expect(missingOnboardingRequirements(draft)).toContain('current_training_context');
+});
+
+it('does not treat foundation confirmation as event-distance current-capacity confirmation', () => {
+  const draft = { ...completeDraft(), goal: 'half_marathon' as const, currentTrainingStatus: 'currently_training' as const, currentCapabilityConfirmedAt: '', foundationEvidenceConfirmedAt: '2026-11-29' };
+  expect(missingOnboardingRequirements(draft)).toContain('current_capacity_confirmation');
+});
+
+it('requires current-capacity confirmation only for the established 5K event pathway', () => {
+  const established = { ...completeDraft(), goal: '5k' as const, first5kExperience: 'substantial' as const, currentTrainingStatus: 'currently_training' as const, currentCapabilityConfirmedAt: '' };
+  const beginner = { ...established, first5kExperience: 'none_or_limited' as const };
+  expect(requiresCurrentCapacityConfirmation(established)).toBe(true);
+  expect(missingOnboardingRequirements(established)).toContain('current_capacity_confirmation');
+  expect(requiresCurrentCapacityConfirmation(beginner)).toBe(false);
+  expect(missingOnboardingRequirements(beginner)).not.toContain('current_capacity_confirmation');
+});
+
+it('never asks a returning or first-time event runner to certify historical capacity as current', () => {
+  for (const goal of ['10k', 'half_marathon', 'marathon'] as const) {
+    for (const currentTrainingStatus of ['returning_after_break', 'first_time_runner'] as const) {
+      const draft = { ...completeDraft(), goal, currentTrainingStatus, currentCapabilityConfirmedAt: '' };
+      expect(requiresCurrentCapacityConfirmation(draft)).toBe(false);
+      expect(missingOnboardingRequirements(draft)).not.toContain('current_capacity_confirmation');
+    }
+  }
 });
 
 it('keeps legacy unanswered 5K confirmations unknown, while explicit No remains a valid answer', () => {

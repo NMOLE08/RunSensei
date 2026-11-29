@@ -81,4 +81,28 @@ describe('question-by-question onboarding flow', () => {
     expect(activeOnboardingQuestionScreens(tenK, false).some((screen) => screen.id === 'goal-choice')).toBe(true);
     expect(coachingRolloutDescription(tenK.goal)).toContain('planned');
   });
+
+  it('makes current-capacity confirmation reachable for every event-distance goal that requires it', () => {
+    for (const goal of ['10k', 'half_marathon', 'marathon'] as const) {
+      const screens = activeOnboardingQuestionScreens({ ...draft(), goal, currentTrainingStatus: 'currently_training' }, false);
+      expect(screens.find((screen) => screen.id === 'running-evidence')?.requirements).toEqual(['current_capacity_confirmation']);
+    }
+    const established5k = activeOnboardingQuestionScreens({ ...draft(), goal: '5k', first5kExperience: 'substantial', currentTrainingStatus: 'currently_training' }, false);
+    expect(established5k.some((screen) => screen.id === 'running-evidence')).toBe(true);
+  });
+
+  it('keeps current-capacity confirmation away from runners who are not currently training', () => {
+    for (const goal of ['10k', 'half_marathon', 'marathon'] as const) {
+      const screens = activeOnboardingQuestionScreens({ ...draft(), goal, currentTrainingStatus: 'returning_after_break' }, false);
+      expect(screens.some((screen) => screen.id === 'running-evidence')).toBe(false);
+    }
+    const beginner5k = activeOnboardingQuestionScreens({ ...draft(), goal: '5k', first5kExperience: 'none_or_limited', currentTrainingStatus: 'currently_training' }, false);
+    expect(beginner5k.some((screen) => screen.id === 'running-evidence')).toBe(false);
+  });
+
+  it('routes the training-objective focus to the objective question', () => {
+    expect(partForOnboardingFocus('training-objective')).toBe('goal-intent');
+    const screens = activeOnboardingQuestionScreens({ ...draft(), goal: '10k' }, false);
+    expect(resolveOnboardingQuestionScreen(screens, 'goal', 'goal-intent').id).toBe('goal-intent');
+  });
 });

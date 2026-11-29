@@ -61,6 +61,27 @@ describe('openPlanAvailability ownership guard', () => {
   });
 });
 
+describe('blocked half-marathon candidate propagation', () => {
+  it('surfaces the 21K blocker directly even when the experimental preview hook is unavailable', async () => {
+    await saveDraft('half_marathon');
+    jest.mocked(resolvePreparedPlanCandidate).mockResolvedValue({
+      kind: 'blocked',
+      goalFamily: 'half_marathon',
+      reasonCodes: ['weekly_running_below_candidate_entry'],
+      readiness: { state: 'ready_for_supported_preparation', nextAction: 'continue_to_authored_preparation_assessment' },
+    } as never);
+
+    const result = await openPlanAvailability();
+    expect(result.halfMarathonCandidate).toMatchObject({
+      kind: 'unavailable',
+      reasonCodes: ['weekly_running_below_candidate_entry'],
+      readiness: { state: 'ready_for_supported_preparation' },
+      researchOnly: true,
+      productionEligible: false,
+    });
+  });
+});
+
 describe('5K publication gate', () => {
   const candidateView = (healthHold: { active: boolean; reasonCodes: readonly string[] }, stale = false) => ({
     candidate: {},
