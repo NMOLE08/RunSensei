@@ -35,7 +35,7 @@ function step(
 }
 
 export function buildNorwegian4x4(pacePrescription: PacePrescription): StructuredQualityWorkout {
-  const numericalPaceAvailable = pacePrescription.state === 'calibrated' && pacePrescription.paceRanges.length > 0;
+  const numericalPaceAvailable = (pacePrescription.state === 'calibrated' || pacePrescription.state === 'estimated') && pacePrescription.paceRanges.length > 0;
   const intervalRange = numericalPaceAvailable ? findRange(pacePrescription, 'interval') : null;
   const easyRange = numericalPaceAvailable ? findRange(pacePrescription, 'easy') : null;
 

@@ -7,6 +7,21 @@ import { activeAuthorizedSnapshot, preparedDraft, preparedFacts, type PreparedGo
 
 const goals: PreparedGoal[] = ['5k', '10k', 'half_marathon', 'marathon'];
 
+function removeStoredPaceGuidance(payload: any): void {
+  if (payload?.kind === 'experimental_5k') {
+    delete payload.preview.personalizedGuidance;
+    return;
+  }
+  const weeks = payload?.kind === 'event_distance' ? payload.candidate?.weeks : payload?.simulation?.weeks;
+  for (const week of weeks ?? []) for (const workout of week.workouts ?? []) for (const step of workout.steps ?? []) delete step.paceRange;
+}
+
+function containsPaceGuidance(payload: PreparedPlanPayload): boolean {
+  if (payload.kind === 'experimental_5k') return payload.preview.personalizedGuidance !== null && payload.preview.personalizedGuidance !== undefined;
+  const weeks = payload.kind === 'event_distance' ? payload.candidate.weeks : payload.simulation.weeks;
+  return weeks.some((week) => week.workouts.some((workout) => workout.steps.some((step) => step.paceRange !== undefined)));
+}
+
 async function setup(ownerId = 'account-a') {
   const database = new MemoryDatabase();
   await migrate(database, '2027-01-01T00:00:00.000Z');
@@ -193,6 +208,38 @@ describe('prepared plan candidate resolution', () => {
     expect(row.payload_json).toBe('{');
     expect(database.table('prepared_plan_candidates')).toHaveLength(1);
     row.payload_json = validJson;
+  });
+
+  it('accepts a stored experimental preview that predates optional personalized guidance', async () => {
+    const { repository } = await setup();
+    const first = await resolve(preparedFacts('5k'), repository);
+    if (first.kind !== 'candidate' || first.value.payload.kind !== 'experimental_5k') throw new Error('Expected an experimental preview');
+    const legacyPayload = { kind: 'experimental_5k' as const, preview: { ...first.value.payload.preview } };
+    delete (legacyPayload.preview as { personalizedGuidance?: unknown }).personalizedGuidance;
+    expect(isStoredPreparedPlanPayload(legacyPayload)).toBe(true);
+    expect(isStoredPreparedPlanPayload(first.value.payload)).toBe(true);
+  });
+
+  it.each(goals)('adds current presentation-only pace guidance to an unchanged legacy %s calendar without rewriting it', async (goal) => {
+    const { database, repository } = await setup();
+    const weeklyDistance = goal === '5k' ? '8' : goal === '10k' ? '25' : goal === 'half_marathon' ? '20' : '35';
+    const draft = preparedDraft(goal, 'account-a', { weeklyDistance, weeklyDistanceUnit: 'km' });
+    const facts = preparedFacts(goal, { draft, assessment: assessFitness(draft, '2027-01-01T00:00:00.000Z') });
+    const first = await resolve(facts, repository);
+    if (first.kind !== 'candidate') throw new Error('Expected a prepared candidate');
+    expect(containsPaceGuidance(first.value.payload)).toBe(true);
+
+    const row = database.table('prepared_plan_candidates')[0]!;
+    const stored = JSON.parse(String(row.payload_json));
+    removeStoredPaceGuidance(stored.candidatePayload);
+    row.payload_json = JSON.stringify(stored);
+    const legacyJson = String(row.payload_json);
+
+    const reopened = await resolve(facts, repository);
+    if (reopened.kind !== 'candidate') throw new Error('Expected the legacy candidate');
+    expect(containsPaceGuidance(reopened.value.payload)).toBe(true);
+    expect(row.payload_json).toBe(legacyJson);
+    expect(database.table('prepared_plan_candidates')).toHaveLength(1);
   });
 
   it('rejects a structurally corrupted stored payload instead of rendering it', async () => {

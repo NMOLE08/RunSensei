@@ -82,4 +82,20 @@ describe('workout presentation', () => {
     const section = presentPreviewTimeline(event).find((item) => item.title === 'Completion event');
     expect(section?.rows).toEqual([expect.objectContaining({ primary: '5K completion event', secondary: '5K · duration not prescribed', indicator: 'EVENT' })]);
   });
+
+  it('adds estimated running pace to run steps but never to walking recovery', () => {
+    const session = simulation.sessions[0]!;
+    const easyRange = { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 };
+    const rows = presentPreviewTimeline(session, easyRange).flatMap((section) => section.rows);
+    expect(rows.find((row) => row.indicator === 'RUN')?.secondary).toContain('Run at 6:30-7:00 min/km (8.6-9.2 km/h)');
+    expect(rows.find((row) => row.primary.includes('Walking recovery'))?.secondary ?? '').not.toContain('min/km');
+    expect(presentPreviewWorkout(session, easyRange).summary).toContain('min/km');
+  });
+
+  it('never attaches a running pace to the 5K completion event', () => {
+    const event = simulation.sessions.find((session) => session.distanceMeters === 5000)!;
+    const easyRange = { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 };
+    expect(presentPreviewTimeline(event, easyRange).flatMap((section) => section.rows).every((row) => !(row.secondary ?? '').includes('min/km'))).toBe(true);
+    expect(presentPreviewWorkout(event, easyRange).summary).toBe('5K · time is not prescribed');
+  });
 });

@@ -22,7 +22,7 @@ export type DraftEventDistanceWorkoutInput = Readonly<{
 const ROLES: readonly DraftEventDistanceWorkoutRole[] = ['easy', 'quality', 'long', 'event'];
 const QUALITY_TYPES: readonly WorkloadQualityType[] = ['norwegian_4x4', 'controlled_quality', 'controlled_steady', 'none'];
 const REQUIREMENTS: readonly SessionRequirement[] = ['required', 'recommended'];
-const PRESCRIPTION_STATES: readonly PacePrescription['state'][] = ['calibrated', 'goal_pace_only', 'unavailable'];
+const PRESCRIPTION_STATES: readonly PacePrescription['state'][] = ['calibrated', 'estimated', 'goal_pace_only', 'unavailable'];
 
 const EASY_EFFORT = 'easy';
 const CONTROLLED_STEADY_EFFORT = 'controlled steady effort';
@@ -63,12 +63,16 @@ function validatePacePrescription(prescription: unknown): PacePrescription {
   return candidate;
 }
 
-function isCalibrated(prescription: PacePrescription): boolean {
-  return prescription.state === 'calibrated' && Array.isArray(prescription.paceRanges) && prescription.paceRanges.length > 0;
+function hasTrainingPace(prescription: PacePrescription): boolean {
+  // Both reliable performance calibration and the lower-confidence onboarding
+  // aggregate provide usable training ranges. Events still use goal pace only.
+  return (prescription.state === 'calibrated' || prescription.state === 'estimated')
+    && Array.isArray(prescription.paceRanges)
+    && prescription.paceRanges.length > 0;
 }
 
 function findCalibratedRange(prescription: PacePrescription, label: string): PaceRange | null {
-  if (!isCalibrated(prescription)) return null;
+  if (!hasTrainingPace(prescription)) return null;
   const found = prescription.paceRanges.find((range) => range.label === label);
   if (found === undefined) return null;
   return validatePaceRange(found, `pacePrescription.paceRanges[label=${label}]`);

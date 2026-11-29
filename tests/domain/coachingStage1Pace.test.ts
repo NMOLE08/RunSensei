@@ -94,6 +94,92 @@ describe('Stage 1 pace calibration gating', () => {
   });
 });
 
+describe('onboarding weekly aggregate fallback', () => {
+  const aggregateDraft = (overrides: Partial<FitnessAssessmentDraft> = {}): FitnessAssessmentDraft => ({
+    ...base(),
+    weeklyMinutes: '60',
+    weeklyDistance: '10',
+    weeklyDistanceUnit: 'km',
+    ...overrides,
+  });
+
+  it('estimates a lower-confidence baseline from weekly minutes and distance', () => {
+    const evidence = normalizeCoachingEvidence(aggregateDraft(), '2026-11-22');
+    const prescription = calculatePacePrescription({ evidence, targetTimeSeconds: null, targetDistanceMeters: null, evaluationDate: '2026-11-22' });
+    expect(prescription.state).toBe('estimated');
+    expect(prescription.benchmarkSecondsPerKm).toBe(360);
+    expect(prescription.calibration).toMatchObject({ state: 'estimated', source: 'onboarding_aggregate', confidence: 'estimated' });
+    expect(prescription.calibration.reasonCodes).toContain('estimated_from_onboarding_weekly_aggregate');
+    expect(prescription.paceRanges.find((range) => range.label === 'easy')).toEqual({ label: 'easy', description: null, minSecondsPerKm: 349, maxSecondsPerKm: 371 });
+  });
+
+  it('normalizes miles to the same metres-based baseline', () => {
+    const miles = normalizeCoachingEvidence(aggregateDraft({ weeklyDistance: '6.21371', weeklyDistanceUnit: 'mi' }), '2026-11-22');
+    const prescription = calculatePacePrescription({ evidence: miles, targetTimeSeconds: null, targetDistanceMeters: null, evaluationDate: '2026-11-22' });
+    expect(prescription.state).toBe('estimated');
+    expect(prescription.benchmarkSecondsPerKm).toBeCloseTo(360, 0);
+  });
+
+  it('falls back to onboarding longest-session time and distance when the weekly distance is unavailable', () => {
+    const evidence = normalizeCoachingEvidence(aggregateDraft({
+      weeklyDistance: '',
+      longestSessionMinutes: '42',
+      longestSessionDistance: '6',
+      longestSessionDistanceUnit: 'km',
+    }), '2026-11-22');
+    const prescription = calculatePacePrescription({ evidence, targetTimeSeconds: null, targetDistanceMeters: null, evaluationDate: '2026-11-22' });
+    expect(prescription.state).toBe('estimated');
+    expect(prescription.benchmarkSecondsPerKm).toBe(420);
+    expect(prescription.calibration).toMatchObject({ source: 'onboarding_longest_session', confidence: 'estimated' });
+  });
+
+  it('keeps reliable performance evidence as the higher-priority calibration', () => {
+    const evidence = normalizeCoachingEvidence(aggregateDraft({
+      performanceDistanceMeters: '5000', performanceSeconds: '1200', performanceDate: '2026-11-01',
+      performanceKind: 'race', performanceEffort: 'hard', performanceQuality: 'reliable',
+    }), '2026-11-22');
+    const prescription = calculatePacePrescription({ evidence, targetTimeSeconds: null, targetDistanceMeters: null, evaluationDate: '2026-11-22' });
+    expect(prescription.state).toBe('calibrated');
+    expect(prescription.benchmarkSecondsPerKm).toBe(240);
+    expect(prescription.calibration).toMatchObject({ state: 'calibrated', source: 'performance', confidence: 'reliable' });
+  });
+
+  it('does not fabricate a pace from missing, zero, or invalid weekly values', () => {
+    const cases: Partial<FitnessAssessmentDraft>[] = [
+      { weeklyDistance: '' },
+      { weeklyMinutes: '0' },
+      { weeklyDistance: '0' },
+      { weeklyDistanceUnit: 'yd' as never },
+    ];
+    for (const overrides of cases) {
+      const evidence = normalizeCoachingEvidence(aggregateDraft(overrides), '2026-11-22');
+      const prescription = calculatePacePrescription({ evidence, targetTimeSeconds: null, targetDistanceMeters: null, evaluationDate: '2026-11-22' });
+      expect(prescription.state).toBe('unavailable');
+      expect(prescription.benchmarkSecondsPerKm).toBeNull();
+      expect(prescription.paceRanges).toHaveLength(0);
+    }
+  });
+
+  it('rejects implausible aggregate pace values instead of displaying misleading guidance', () => {
+    for (const overrides of [
+      { weeklyMinutes: '10', weeklyDistance: '100' },
+      { weeklyMinutes: '600', weeklyDistance: '1' },
+    ]) {
+      const evidence = normalizeCoachingEvidence(aggregateDraft(overrides), '2026-11-22');
+      const prescription = calculatePacePrescription({ evidence, targetTimeSeconds: null, targetDistanceMeters: null, evaluationDate: '2026-11-22' });
+      expect(prescription.state).toBe('unavailable');
+      expect(prescription.paceRanges).toHaveLength(0);
+    }
+  });
+
+  it('labels a run/walk aggregate as estimated and lower-confidence', () => {
+    const evidence = normalizeCoachingEvidence(aggregateDraft({ runningStyle: 'run_walk' }), '2026-11-22');
+    const prescription = calculatePacePrescription({ evidence, targetTimeSeconds: null, targetDistanceMeters: null, evaluationDate: '2026-11-22' });
+    expect(prescription.state).toBe('estimated');
+    expect(prescription.calibration.reasonCodes).toContain('weekly_aggregate_includes_run_walk_or_mixed_evidence');
+  });
+});
+
 describe('Stage 1 target-time separation', () => {
   it('calculates goal pace independently when target time and distance are positive', () => {
     const evidence = normalizeCoachingEvidence(base(), '2026-11-22');

@@ -20,6 +20,12 @@ export type Beginner5kCandidateEvidence = {
   longestRecentSessionMinutes: number | null;
   historyAgeDays: number | null;
   longestSessionAgeDays: number | null;
+  /**
+   * Optional age of an explicit current-capability confirmation. A fresh
+   * confirmation satisfies evidence freshness without rewriting the original
+   * longest-session observation date.
+   */
+  currentCapabilityAgeDays?: number | null;
   /** Optional metadata: older callers remain explicitly non-comparable. */
   weeklyRunningObservation?: WeeklyVolumeObservation;
   longestSessionObservation?: LongestSessionObservation;
@@ -47,7 +53,26 @@ export function evaluateBeginner5kCandidateCompatibility(pathway: Beginner5kPath
   const missing = requiredEvidenceMissing(rule.requiredEvidence.filter(key => !(usesCalendarAvailability(availability) && key === 'weekday_minute_limits')), evidence);
   if (missing.length) return { ...base, outcome: 'insufficient_information', reasonCodes: missing.map((item) => `missing_${item}`), evaluatedRules: ['required_evidence'] };
   if (evidence.interruption !== 'none') return { ...base, outcome: 'requires_review', reasonCodes: ['interruption_requires_review'], evaluatedRules: ['interruption_v1'] };
-  if (isOutdated(evidence.historyAgeDays, rule.numericRules.maximumEvidenceAgeDays) || isOutdated(evidence.longestSessionAgeDays, rule.numericRules.maximumEvidenceAgeDays)) return { ...base, outcome: 'insufficient_information', reasonCodes: ['outdated_running_history'], evaluatedRules: ['evidence_freshness_v1'] };
+  // Freshness is only required for evidence the pathway actually uses. The
+  // true-beginner run/walk pathway has no running-history requirement, so an old
+  // historical longest-session date must not block it. For evidence-dependent
+  // pathways an explicit current-capability confirmation can satisfy freshness
+  // without mutating the stored longest-session observation.
+  const maximumEvidenceAgeDays = rule.numericRules.maximumEvidenceAgeDays;
+  const capabilityFresh = evidence.currentCapabilityAgeDays !== undefined
+    && evidence.currentCapabilityAgeDays !== null
+    && !isOutdated(evidence.currentCapabilityAgeDays, maximumEvidenceAgeDays);
+  const requiresLongestSession = rule.requiredEvidence.includes('longest_recent_session_minutes');
+  const requiresRunningHistory = requiresLongestSession
+    || rule.requiredEvidence.includes('weekly_running_minutes')
+    || rule.requiredEvidence.includes('continuous_run_minutes');
+  const historyOutdated = requiresRunningHistory
+    && isOutdated(evidence.historyAgeDays, maximumEvidenceAgeDays)
+    && !capabilityFresh;
+  const longestSessionOutdated = requiresLongestSession
+    && isOutdated(evidence.longestSessionAgeDays, maximumEvidenceAgeDays)
+    && !capabilityFresh;
+  if (historyOutdated || longestSessionOutdated) return { ...base, outcome: 'insufficient_information', reasonCodes: ['outdated_running_history'], evaluatedRules: ['evidence_freshness_v1'] };
   if ((evidence.weeklyRunningMinutes ?? 0) < 0 || (evidence.longestRecentSessionMinutes ?? 0) < 0 || (evidence.continuousRunMinutes ?? 0) < 0) return { ...base, outcome: 'conflicting_evidence', reasonCodes: ['negative_running_history'], evaluatedRules: ['evidence_consistency'] };
   const comparability = compareWeeklyTotalAndLongestSession(
     evidence.weeklyRunningObservation ?? { valueMinutes: evidence.weeklyRunningMinutes, window: { start: null, end: null }, unit: 'unknown', aggregation: 'unknown', includesLongestSession: null },
@@ -86,4 +111,4 @@ function requiredEvidenceMissing(keys: readonly string[], evidence: Beginner5kCa
     }
   });
 }
-function isOutdated(ageDays: number | null, maximumAgeDays: number) { return ageDays !== null && ageDays > maximumAgeDays; }
+function isOutdated(ageDays: number | null, maximumAgeDays: number) { return ageDays !== null && (ageDays < 0 || ageDays > maximumAgeDays); }

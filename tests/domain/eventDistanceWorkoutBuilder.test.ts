@@ -160,6 +160,17 @@ describe('buildDraftEventDistanceWorkout - easy and long roles', () => {
     const workout = buildDraftEventDistanceWorkout(input({ role: 'long', slot: 'long', durationMinutes: 60, pacePrescription: prescription({ paceRanges: [STEADY_RANGE, THRESHOLD_RANGE] }) }));
     expect(workout.steps[0]!.paceRange).toBeUndefined();
   });
+
+  it('uses lower-confidence estimated aggregate ranges for training steps', () => {
+    const estimated = prescription({
+      state: 'estimated',
+      calibration: { ...prescription().calibration, state: 'estimated', source: 'onboarding_aggregate', confidence: 'estimated' },
+    });
+    const easy = buildDraftEventDistanceWorkout(input({ role: 'easy', slot: 'easy', durationMinutes: 30, pacePrescription: estimated }));
+    const long = buildDraftEventDistanceWorkout(input({ role: 'long', slot: 'long', durationMinutes: 45, pacePrescription: estimated }));
+    expect(easy.steps[0]!.paceRange).toEqual(EASY_RANGE);
+    expect(long.steps[0]!.paceRange).toEqual(EASY_RANGE);
+  });
 });
 
 describe('buildDraftEventDistanceWorkout - quality types', () => {

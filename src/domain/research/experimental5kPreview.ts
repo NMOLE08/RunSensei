@@ -11,12 +11,21 @@ import { normalizeRunnerConstraints, type NormalizedRunnerConstraints } from '@/
 import { describeFrequencyCapability, evaluateScheduleFeasibility, type ScheduleFeasibilityResult } from '@/domain/planning/evaluateScheduleFeasibility';
 import { asResearchOnly, type ResearchOnly } from './researchOnly';
 import { beginner5kCalendarAvailability } from '@/domain/planning/beginner5kCalendarAvailability';
+import { isDateOnly } from '@/domain/calendar/dateOnly';
+import { normalizeCoachingEvidence } from '@/domain/coaching/normalizeEvidence';
+import { calculatePacePrescription } from '@/domain/coaching/paceCalculator';
+import type { PersonalizedPaceGuidance } from '@/domain/coaching/coachingEngineContracts';
 
 export type Experimental5kPreview = ResearchOnly<{
   kind: 'preview'; ownerId: string; inputFingerprint: string; strictProductionGate: ReturnType<typeof selectBeginner5kPathway>;
   candidateCompatibility: ReturnType<typeof evaluateBeginner5kCandidateCompatibility>;
   pathway: { id: string; version: string; label: string };
   constraints: NormalizedRunnerConstraints; scheduleAnchor: string; sessions: readonly First5kDraftSession[]; feasibility: Extract<ScheduleFeasibilityResult, { kind: 'feasible' }>;
+  /**
+   * Additive presentation guidance only. It is never a policy-authorized pace
+   * target and never changes the authored run/walk tables or session targets.
+   */
+  personalizedGuidance: PersonalizedPaceGuidance | null;
   systemC: { valid: boolean; violations: readonly string[]; policyReferences: readonly string[] };
 }>;
 
@@ -64,6 +73,7 @@ export function createExperimental5kPreview(input: { ownerId: string; draft: Fit
     researchOnly: true, productionEligible: false, kind: 'preview', ownerId: input.ownerId, inputFingerprint: fingerprint,
     strictProductionGate, candidateCompatibility, pathway: { id: pathway.id, version: pathway.version, label: pathway.label },
     constraints, scheduleAnchor: constraints.scheduling.weekAnchor!, sessions: feasibility.simulation.sessions, feasibility,
+    personalizedGuidance: personalizedPaceGuidance(input.draft, input.nowDate),
     systemC: { valid: feasibility.validation.valid, violations: feasibility.validation.violations.map((item) => item.code), policyReferences: feasibility.validation.appliedPolicyReferences },
   });
 }
@@ -94,12 +104,47 @@ function evidenceFromDraft(draft: FitnessAssessmentDraft, nowDate: string, const
     planStartDate: constraints.scheduling.weekAnchor, availableDays: [...draft.trainingDays],
     weekdayMinuteLimits: Object.fromEntries(draft.trainingDays.map((day) => [day, numeric(draft.minuteLimits[day] ?? '')])),
     continuousRunMinutes: numeric(draft.comfortableRunMinutes), weeklyRunningMinutes: numeric(draft.weeklyMinutes),
-    longestRecentSessionMinutes: numeric(draft.longestSessionMinutes), historyAgeDays: null,
+    longestRecentSessionMinutes: numeric(draft.longestSessionMinutes),
+    historyAgeDays: ageDays(draft.weeklyEvidenceConfirmedAt, nowDate),
     longestSessionAgeDays: ageDays(draft.longestSessionDate, nowDate),
+    currentCapabilityAgeDays: ageDays(draft.currentCapabilityConfirmedAt, nowDate),
+  };
+}
+
+/**
+ * Presentation-only pace guidance from onboarding evidence. It never mutates the
+ * authored run/walk policy and is explicitly not policy-authorized. When the
+ * only evidence is the weekly run/walk/mixed aggregate, confidence stays
+ * estimated rather than precise.
+ */
+export function personalizedPaceGuidance(draft: FitnessAssessmentDraft, nowDate: string): PersonalizedPaceGuidance | null {
+  if (!isDateOnly(nowDate)) return null;
+  const evidence = normalizeCoachingEvidence(draft, nowDate);
+  const prescription = calculatePacePrescription({
+    evidence,
+    targetTimeSeconds: null,
+    targetDistanceMeters: null,
+    evaluationDate: nowDate,
+  });
+  if ((prescription.state !== 'calibrated' && prescription.state !== 'estimated') || prescription.paceRanges.length === 0) return null;
+  const aggregate = prescription.calibration.source === 'onboarding_aggregate';
+  const longestSession = prescription.calibration.source === 'onboarding_longest_session';
+  const reasonCodes = [...prescription.calibration.reasonCodes];
+  if (aggregate && draft.first5kExperience === 'none_or_limited' && !reasonCodes.includes('beginner_run_walk_mixed_aggregate')) {
+    reasonCodes.push('beginner_run_walk_mixed_aggregate');
+  }
+  return {
+    kind: 'personalized_pace_guidance',
+    policyAuthorized: false,
+    source: aggregate ? 'onboarding_aggregate' : longestSession ? 'onboarding_longest_session' : 'performance',
+    confidence: prescription.calibration.confidence === 'reliable' ? 'reliable' : 'estimated',
+    benchmarkSecondsPerKm: prescription.benchmarkSecondsPerKm,
+    ranges: prescription.paceRanges,
+    reasonCodes,
   };
 }
 
 function ageDays(observed: string, nowDate: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(observed) || !/^\d{4}-\d{2}-\d{2}$/.test(nowDate)) return null;
-  return Math.max(0, Math.floor((Date.parse(`${nowDate}T00:00:00Z`) - Date.parse(`${observed}T00:00:00Z`)) / 86_400_000));
+  return Math.floor((Date.parse(`${nowDate}T00:00:00Z`) - Date.parse(`${observed}T00:00:00Z`)) / 86_400_000);
 }

@@ -23,6 +23,18 @@ const calibratedPace: PacePrescription = {
   reasonCodes: [],
 };
 
+const estimatedPace: PacePrescription = {
+  ...calibratedPace,
+  state: 'estimated',
+  calibration: {
+    ...calibratedPace.calibration,
+    state: 'estimated',
+    source: 'onboarding_aggregate',
+    confidence: 'estimated',
+    reasonCodes: ['estimated_from_onboarding_weekly_aggregate'],
+  },
+};
+
 function workload(goalFamily: WorkloadGoalFamily, objective: WorkloadObjective, preferredFrequency: number, fixedEventDate: string | null = null) {
   const result = selectWorkloadPlan({
     goalFamily,
@@ -131,5 +143,22 @@ describe('event-distance successor policy', () => {
 
   it('rejects a workload plan for the wrong goal duration', () => {
     expect(() => buildEventDistanceSuccessorPolicy({ goalFamily: 'marathon', workloadPlan: workload('10k', 'finish', 3), pacePrescription: unavailablePace })).toThrow(/16- or 18-week/);
+  });
+
+  it('attaches estimated onboarding pace across 5K, 10K, half marathon, and marathon', () => {
+    const cases = [
+      { goalFamily: '5k' as const, plan: workload('5k', 'finish', 2) },
+      { goalFamily: '10k' as const, plan: workload('10k', 'finish', 2) },
+      { goalFamily: 'half_marathon' as const, plan: workload('half_marathon', 'finish', 3) },
+      { goalFamily: 'marathon' as const, plan: workload('marathon', 'finish', 3) },
+    ];
+    for (const item of cases) {
+      const policy = buildEventDistanceSuccessorPolicy({ goalFamily: item.goalFamily, workloadPlan: item.plan, pacePrescription: estimatedPace });
+      const easy = policy.weeks[0]!.workouts.find((workout) => workout.role === 'easy');
+      const long = policy.weeks[0]!.workouts.find((workout) => workout.role === 'long');
+      expect(easy?.steps[0]?.paceRange?.label).toBe('easy');
+      expect(long?.steps[0]?.paceRange?.label).toBe('easy');
+      expect(policy.releaseAuthorized).toBe(false);
+    }
   });
 });

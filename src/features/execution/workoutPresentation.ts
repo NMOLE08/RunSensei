@@ -1,8 +1,10 @@
 import type { AuthoredPrescription, AuthoredStep } from '@/domain/training/prescription';
 import type { First5kDraftSession } from '@/domain/planning/first5kPolicyPack';
+import type { PaceRange } from '@/domain/coaching/coachingEngineContracts';
 import type { UnitSystem } from '@/domain/training/entities';
 import { formatTarget } from '@/domain/training/prescription';
 import { metersToDisplay } from '@/domain/units';
+import { formatPaceRange } from './pacePresentation';
 
 export type WorkoutAccent = 'moss' | 'coral' | 'butter' | 'lavender' | 'event';
 export type WorkoutPresentation = Readonly<{
@@ -48,19 +50,25 @@ export function presentAuthoredWorkout(prescription: AuthoredPrescription, role:
   return { title, category, accent, summary: parts.length ? parts.join(' · ') : prescription.purpose, target: formatTarget(prescription, units) };
 }
 
-export function presentPreviewWorkout(session: First5kDraftSession): WorkoutPresentation {
+export function presentPreviewWorkout(session: First5kDraftSession, easyRange: PaceRange | null = null): WorkoutPresentation {
   const event = session.distanceMeters === 5000;
   const run = session.steps.find((step) => step.kind === 'run');
   const walk = session.steps.find((step) => step.kind === 'walk');
   const isRunWalk = Boolean(run && walk);
   const isLonger = session.code === 'C';
-  const running = run ? `${formatSeconds(run.seconds ?? 0)} run${run.repeats > 1 ? ` × ${run.repeats}` : ''}` : null;
+  const runAmount = run ? `${formatSeconds(run.seconds ?? 0)}${run.repeats > 1 ? ` × ${run.repeats}` : ''}` : null;
+  const running = runAmount ? `${runAmount} run` : null;
   const recovery = walk ? `${formatSeconds(walk.seconds ?? 0)} walk${walk.repeats > 1 ? ` × ${walk.repeats}` : ''}` : null;
+  // Pace guidance is additive and only ever attached to running steps. Walking
+  // recovery keeps its effort cue and never receives a fabricated running pace.
+  const pacedRun = !event && runAmount && easyRange
+    ? `Run ${runAmount} at ${formatPaceRange(easyRange)}`
+    : null;
   return {
     title: event ? '5K completion event' : isRunWalk && isLonger ? 'Longer run / walk' : isRunWalk ? 'Run / walk intervals' : 'Easy run',
     category: event ? 'Completion event' : isRunWalk ? 'Run / walk' : 'Easy running',
     accent: event ? 'event' : isRunWalk ? 'coral' : isLonger ? 'moss' : 'lavender',
-    summary: event ? '5K · time is not prescribed' : [running, recovery].filter(Boolean).join(' · '),
+    summary: event ? '5K · time is not prescribed' : [pacedRun ?? running, recovery].filter(Boolean).join(' · '),
     target: event ? '5K' : session.durationSeconds === null ? null : formatSeconds(session.durationSeconds),
   };
 }
@@ -90,7 +98,7 @@ export function previewStepName(kind: First5kDraftSession['steps'][number]['kind
  * ordering and text; it never derives pace, duration, repetitions, or effort.
  */
 export function presentAuthoredTimeline(steps: readonly AuthoredStep[], units: UnitSystem): readonly WorkoutTimelineSection[] {
-  const sections: Array<{ id: string; title: string; detail: string | null; rows: WorkoutTimelineRow[] }> = [];
+  const sections: { id: string; title: string; detail: string | null; rows: WorkoutTimelineRow[] }[] = [];
   for (const [index, step] of steps.entries()) {
     const section = authoredSection(step);
     let destination = sections[sections.length - 1];
@@ -114,8 +122,8 @@ export function presentAuthoredTimeline(steps: readonly AuthoredStep[], units: U
  * The preview has explicit step kinds and repeat counts. A repeat header is
  * therefore shown only when the authored run/walk pair states the same count.
  */
-export function presentPreviewTimeline(session: First5kDraftSession): readonly WorkoutTimelineSection[] {
-  const groups: Array<{ id: string; title: string; rows: WorkoutTimelineRow[]; source: First5kDraftSession['steps'][number][] }> = [];
+export function presentPreviewTimeline(session: First5kDraftSession, easyRange: PaceRange | null = null): readonly WorkoutTimelineSection[] {
+  const groups: { id: string; title: string; rows: WorkoutTimelineRow[]; source: First5kDraftSession['steps'][number][] }[] = [];
   for (const step of session.steps) {
     const section = previewSection(step.kind);
     let destination = groups[groups.length - 1];
@@ -126,12 +134,14 @@ export function presentPreviewTimeline(session: First5kDraftSession): readonly W
     destination.source.push(step);
     const duration = step.seconds === null ? null : formatSeconds(step.seconds);
     const isEvent = step.kind === 'event';
+    const pace = step.kind === 'run' && easyRange ? `Run at ${formatPaceRange(easyRange)}` : null;
+    const effort = step.rpe === null ? null : `Effort · ${step.rpe}`;
     destination.rows.push({
       id: `${destination.rows.length}-${step.kind}`,
       primary: isEvent ? '5K completion event' : `${duration} · ${previewStepName(step.kind)}`,
       secondary: isEvent
         ? '5K · duration not prescribed'
-        : step.rpe === null ? null : `Effort · ${step.rpe}`,
+        : [pace, effort].filter(Boolean).join(' · ') || null,
       indicator: indicatorForPreviewKind(step.kind),
     });
   }

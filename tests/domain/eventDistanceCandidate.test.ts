@@ -115,6 +115,16 @@ describe('event-distance review candidates', () => {
     expect(finalEvent?.steps[0]?.paceRange?.label).toBe('goal');
   });
 
+  it.each(['5k', '10k', 'marathon'] as const)('attaches estimated onboarding pace to the real %s candidate path', (goal) => {
+    const result = generateEventDistanceCandidate(draft(goal, {
+      weeklyDistance: goal === '5k' ? '15' : goal === '10k' ? '25' : '35',
+      weeklyDistanceUnit: 'km',
+    }), assessment);
+    if (!result || result.kind !== 'plan') throw new Error(`Expected paced ${goal} plan`);
+    const easyOrLong = result.weeks[0]?.workouts.find((workout) => workout.role === 'easy' || workout.role === 'long');
+    expect(easyOrLong?.steps[0]?.paceRange?.label).toBe('easy');
+  });
+
   it('uses exact Norwegian structure only outside recovery and taper weeks', () => {
     const result = generateEventDistanceCandidate(draft('10k', { trainingObjective: 'improve_performance' }), assessment);
     if (!result || result.kind !== 'plan') throw new Error('Expected 10K plan');

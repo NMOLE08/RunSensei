@@ -45,6 +45,31 @@ describe('experimental 5K preview', () => {
     expect(preview(draft)).toMatchObject({ kind: 'preview', pathway: { id: 'true_beginner_fixed_12_week_run_walk' } });
   });
 
+  it('does not let a stale historical longest-session date block a true beginner', () => {
+    const draft = makeDraft('account-a', {
+      weeklyMinutes: '', longestSessionMinutes: '', comfortableRunMinutes: '', longestSessionDate: '2025-01-01',
+      currentCapabilityConfirmedAt: '2026-11-01',
+    });
+    expect(preview(draft)).toMatchObject({ kind: 'preview', pathway: { id: 'true_beginner_fixed_12_week_run_walk' } });
+  });
+
+  it('uses a fresh current-capability confirmation for the continuous pathway without changing the longest date', () => {
+    const draft = makeDraft('account-a', {
+      first5kExperience: 'substantial', longestSessionDate: '2025-01-01', currentCapabilityConfirmedAt: '2026-11-01',
+    });
+    expect(preview(draft)).toMatchObject({ kind: 'preview', pathway: { id: 'continuous_running_beginner_fixed_12_week' } });
+  });
+
+  it('exposes additive, non-authorized personalized guidance from the weekly aggregate', () => {
+    const draft = makeDraft('account-a', { weeklyDistance: '8', weeklyDistanceUnit: 'km' });
+    const result = preview(draft);
+    if (result.kind !== 'preview') throw new Error('Preview was unexpectedly blocked');
+    expect(result.personalizedGuidance).toMatchObject({
+      kind: 'personalized_pace_guidance', policyAuthorized: false, source: 'onboarding_aggregate', confidence: 'estimated',
+    });
+    expect(result.personalizedGuidance?.ranges.some((range) => range.label === 'easy')).toBe(true);
+  });
+
   it('keeps health and interruption blocks even when the run/walk policy is available', () => {
     expect(preview(makeDraft('account-a', { healthConcern: true }))).toMatchObject({ kind: 'blocked', reasonCodes: ['health_concern_reported'] });
     expect(preview(makeDraft('account-a', { interruption: 'one_to_four_weeks' }))).toMatchObject({ kind: 'blocked', reasonCodes: ['interruption_requires_review'] });

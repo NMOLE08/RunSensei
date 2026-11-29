@@ -273,9 +273,10 @@ function healthHoldView(health: HealthBlock | null): PreparedPlanHealthHold {
 
 function candidateView(candidate: PreparedPlanCandidate<PreparedPlanPayload>, facts: CurrentAccountPlanFacts, health: HealthBlock | null = null): PreparedPlanCandidateView {
   const currentEvidenceFingerprint = facts.draft ? assessmentEvidenceFingerprint(facts.draft) : candidate.provenance.sourceEvidenceFingerprint;
+  const payload = health ? candidate.payload : enrichPreparedPayloadPresentation(candidate, facts, currentEvidenceFingerprint);
   return {
     candidate,
-    payload: candidate.payload,
+    payload,
     staleAgainstCurrentProfile: {
       changed: candidate.provenance.sourceEvidenceFingerprint !== currentEvidenceFingerprint,
       generatedEvidenceFingerprint: candidate.provenance.sourceEvidenceFingerprint,
@@ -283,6 +284,60 @@ function candidateView(candidate: PreparedPlanCandidate<PreparedPlanPayload>, fa
     },
     healthHold: healthHoldView(health),
   };
+}
+
+/**
+ * Older prepared candidates deliberately remain durable and visible. When the
+ * runner evidence is unchanged, a newer application version may add
+ * presentation-only guidance without replacing the saved calendar. The
+ * structural signature prevents this path from changing dates, durations,
+ * repetitions, or event distances.
+ */
+function enrichPreparedPayloadPresentation(
+  candidate: PreparedPlanCandidate<PreparedPlanPayload>,
+  facts: CurrentAccountPlanFacts,
+  currentEvidenceFingerprint: string,
+): PreparedPlanPayload {
+  if (!facts.draft || candidate.provenance.sourceEvidenceFingerprint !== currentEvidenceFingerprint) return candidate.payload;
+  const generated = generatePayload(facts, candidate.selection, {
+    persist: false,
+    nowDate: candidate.provenance.generatedOn,
+    evaluationDate: candidate.provenance.generatedOn,
+  });
+  if (generated.kind !== 'generated') return candidate.payload;
+  if (calendarStructureSignature(candidate.payload) !== calendarStructureSignature(generated.value.payload)) return candidate.payload;
+  return generated.value.payload;
+}
+
+function calendarStructureSignature(payload: PreparedPlanPayload): string {
+  if (payload.kind === 'experimental_5k') {
+    return JSON.stringify({
+      kind: payload.kind,
+      sessions: payload.preview.sessions.map((session) => ({
+        week: session.week,
+        code: session.code,
+        date: session.date,
+        durationSeconds: session.durationSeconds,
+        distanceMeters: session.distanceMeters,
+        steps: session.steps.map((step) => ({ kind: step.kind, seconds: step.seconds, repeats: step.repeats })),
+      })),
+    });
+  }
+  const weeks = payload.kind === 'event_distance' ? payload.candidate.weeks : payload.simulation.weeks;
+  return JSON.stringify({
+    kind: payload.kind,
+    weeks: weeks.map((week) => ({
+      week: week.week,
+      workouts: week.workouts.map((workout) => ({
+        week: workout.week,
+        slot: workout.slot,
+        role: workout.role,
+        date: workout.date,
+        target: workout.target,
+        steps: workout.steps.map((step) => ({ kind: step.kind, target: step.target, repeats: step.repeats })),
+      })),
+    })),
+  });
 }
 
 function transientView(facts: CurrentAccountPlanFacts, selection: PreparedPlanCandidateSelection, generated: GeneratedPayload): PreparedPlanCandidateView {

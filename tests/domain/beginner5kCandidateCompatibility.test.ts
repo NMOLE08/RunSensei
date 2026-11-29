@@ -43,6 +43,33 @@ describe('beginner 5K v0.4 candidate workload compatibility policy', () => {
     expect(evaluateBeginner5kCandidateCompatibility(continuous, evidence({ weekdayMinuteLimits: { 1: 20, 3: 60, 6: 60 } }))).toMatchObject({ outcome: 'scheduling_incompatible', reasonCodes: ['weekday_time_limit_below_prescribed_session'] });
   });
 
+  it('does not let a stale historical longest-session date block the true-beginner pathway', () => {
+    const result = evaluateBeginner5kCandidateCompatibility(runWalk, evidence({
+      continuousRunMinutes: null, weeklyRunningMinutes: null, longestRecentSessionMinutes: null,
+      historyAgeDays: 120, longestSessionAgeDays: 120,
+    }));
+    expect(result).toMatchObject({ outcome: 'candidate_compatible_draft_only', productionEligible: false });
+  });
+
+  it('accepts a fresh current-capability confirmation for an evidence-dependent pathway without rewriting the longest date', () => {
+    const result = evaluateBeginner5kCandidateCompatibility(continuous, evidence({
+      historyAgeDays: 120, longestSessionAgeDays: 120, currentCapabilityAgeDays: 3,
+    }));
+    expect(result).toMatchObject({ outcome: 'candidate_compatible_draft_only', productionEligible: false });
+  });
+
+  it('still blocks stale evidence-dependent history when no current-capability confirmation is supplied', () => {
+    const result = evaluateBeginner5kCandidateCompatibility(continuous, evidence({ historyAgeDays: 120, longestSessionAgeDays: 120 }));
+    expect(result).toMatchObject({ outcome: 'insufficient_information', reasonCodes: ['outdated_running_history'] });
+  });
+
+  it('does not accept a future current-capability confirmation as fresh evidence', () => {
+    const result = evaluateBeginner5kCandidateCompatibility(continuous, evidence({
+      historyAgeDays: 120, longestSessionAgeDays: 120, currentCapabilityAgeDays: -1,
+    }));
+    expect(result).toMatchObject({ outcome: 'insufficient_information', reasonCodes: ['outdated_running_history'] });
+  });
+
   it('only calls aggregate and longest-session values contradictory when definitions and windows are exactly compatible', () => {
     const sameWindow = { start: '2026-10-01', end: '2026-10-08' };
     const contradictory = evaluateBeginner5kCandidateCompatibility(continuous, evidence({ weeklyRunningMinutes: 10, longestRecentSessionMinutes: 20, weeklyRunningObservation: { valueMinutes: 10, window: sameWindow, unit: 'minutes', aggregation: 'weekly_total', includesLongestSession: true }, longestSessionObservation: { valueMinutes: 20, window: sameWindow, unit: 'minutes', aggregation: 'single_session' } }));

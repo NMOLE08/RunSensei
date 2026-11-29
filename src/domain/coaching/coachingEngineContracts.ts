@@ -57,10 +57,15 @@ export type PaceRange = Readonly<{
   maxSecondsPerKm: number;
 }>;
 
+export type PaceCalibrationSource = 'performance' | 'onboarding_aggregate' | 'onboarding_longest_session' | 'target_time' | 'none';
+export type PaceCalibrationConfidence = 'reliable' | 'estimated' | 'unavailable';
+
 export type PaceCalibration = Readonly<{
-  state: 'calibrated' | 'unavailable';
+  state: 'calibrated' | 'estimated' | 'unavailable';
   reasonCodes: readonly string[];
-  source: 'performance' | 'target_time' | 'none';
+  source: PaceCalibrationSource;
+  /** Optional for backwards compatibility with stored calibration snapshots. */
+  confidence?: PaceCalibrationConfidence;
   performanceDate: string | null;
   ageDays: number | null;
   policyVersion: string;
@@ -69,7 +74,7 @@ export type PaceCalibration = Readonly<{
 }>;
 
 export type PacePrescription = Readonly<{
-  state: 'calibrated' | 'goal_pace_only' | 'unavailable';
+  state: 'calibrated' | 'estimated' | 'goal_pace_only' | 'unavailable';
   policyVersion: string;
   reviewStatus: 'draft';
   releaseBlocked: true;
@@ -82,6 +87,21 @@ export type PacePrescription = Readonly<{
   reasonCodes: readonly string[];
   // Optional labelled goal pace range when target time/distance are positive.
   goalPaceRange: PaceRange | null;
+}>;
+
+/**
+ * Additive, presentation-only guidance derived from onboarding evidence.
+ * It is explicitly not policy-authorized and never changes authored policy
+ * tables, release gates, or workout targets.
+ */
+export type PersonalizedPaceGuidance = Readonly<{
+  kind: 'personalized_pace_guidance';
+  policyAuthorized: false;
+  source: 'performance' | 'onboarding_aggregate' | 'onboarding_longest_session';
+  confidence: 'reliable' | 'estimated';
+  benchmarkSecondsPerKm: number | null;
+  ranges: readonly PaceRange[];
+  reasonCodes: readonly string[];
 }>;
 
 export type StructuredWorkoutStep = Readonly<{
@@ -114,7 +134,7 @@ export type StructuredQualityWorkout = Readonly<{
 }>;
 
 // Named immutable draft pace policy. Formulas are auditable against these values.
-const DRAFT_PACE_POLICY_VERSION = 'pace-calibration.v1.draft';
+const DRAFT_PACE_POLICY_VERSION = 'pace-calibration.v2.draft';
 
 export const draftPacePolicy = Object.freeze({
   easyPaceMultiplier: 1.3,
@@ -123,6 +143,10 @@ export const draftPacePolicy = Object.freeze({
   intervalPaceMultiplier: 0.97,
   paceRangeSpread: 0.03,
   freshnessDays: 56,
+  // Deliberately broad engineering bounds. Values outside this range are more
+  // likely to be unit/input mistakes than useful running calibration evidence.
+  aggregateMinimumSecondsPerKm: 120,
+  aggregateMaximumSecondsPerKm: 1800,
   policyVersion: DRAFT_PACE_POLICY_VERSION,
   reviewStatus: 'draft' as const,
   releaseBlocked: true as const,

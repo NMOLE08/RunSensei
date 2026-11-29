@@ -1,7 +1,33 @@
+import type { PacePrescription } from '@/domain/coaching/coachingEngineContracts';
+import { buildEventDistanceSuccessorPolicy } from '@/domain/coaching/eventDistanceSuccessorPolicy';
+import { selectWorkloadPlan, type WorkloadGoalFamily, type WorkloadObjective } from '@/domain/coaching/workloadEngine';
 import { simulateFirst5kDraft } from '@/domain/planning/first5kPolicyPack';
 import { generateCurrentFoundationProgram } from '@/domain/planning/foundationProgram';
 import { simulateHalfMarathonDraft } from '@/domain/planning/halfMarathonDraft';
 import { calendarDaysForPlan, presentBeginner5kPlan, presentPolicyResearchPlan, presentPolicyWorkout, programmeSelectionIdentity } from '@/features/execution/researchPlanPresentation';
+
+const estimatedPace: PacePrescription = {
+  state: 'estimated', policyVersion: 'test', reviewStatus: 'draft', releaseBlocked: true, draftOnly: true, notForProduction: true,
+  benchmarkSecondsPerKm: 390,
+  paceRanges: [
+    { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 },
+    { label: 'steady', description: null, minSecondsPerKm: 336, maxSecondsPerKm: 362 },
+    { label: 'threshold', description: null, minSecondsPerKm: 315, maxSecondsPerKm: 339 },
+    { label: 'interval', description: null, minSecondsPerKm: 291, maxSecondsPerKm: 313 },
+  ],
+  calibration: { state: 'estimated', reasonCodes: ['estimated_from_onboarding_weekly_aggregate'], source: 'onboarding_aggregate', confidence: 'estimated', performanceDate: null, ageDays: null, policyVersion: 'test', reviewStatus: 'draft', releaseBlocked: true },
+  goalPaceSecondsPerKm: null, reasonCodes: [], goalPaceRange: null,
+};
+
+function workload(goalFamily: WorkloadGoalFamily, objective: WorkloadObjective, preferredFrequency: number) {
+  const result = selectWorkloadPlan({
+    goalFamily, objective, availableDays: preferredFrequency === 2 ? [1, 5] : [1, 3, 6], preferredFrequency,
+    runnerBand: 'established', startDate: '2027-01-04', fixedEventDate: null,
+    healthHeld: false, reassessmentHeld: false, qualityEligible: true,
+  });
+  if (result.kind !== 'plan') throw new Error(`Expected workload plan: ${result.reasonCodes.join(',')}`);
+  return result;
+}
 
 describe('research plan presentation', () => {
   it('retains all authored beginner 5K sessions and their ordered targets', () => {
@@ -60,8 +86,8 @@ describe('research plan presentation', () => {
     expect(workout.title).toContain('Recommended');
     expect(workout.requirement).toBe('recommended');
     const rows = workout.timeline.flatMap((section) => section.rows);
-    expect(rows[1]?.secondary).toContain('5:30–6:00 /km');
-    expect(rows[0]?.secondary ?? '').not.toContain('/km');
+    expect(rows[1]?.secondary).toContain('5:30-6:00 min/km (10.0-10.9 km/h)');
+    expect(rows[0]?.secondary ?? '').not.toContain('min/km');
     expect(rows[0]?.secondary ?? '').not.toContain('0:00');
 
     const legacy = presentPolicyWorkout({
@@ -71,5 +97,64 @@ describe('research plan presentation', () => {
     expect(legacy.title).toBe('Easy run');
     expect(legacy.requirement).toBe('required');
     expect(legacy.title).not.toContain('Recommended');
+  });
+
+  it('keeps a long-run duration authoritative while adding expected distance and pace guidance', () => {
+    const base = { week: 1, date: '2027-01-05' as const, phase: 'training', purpose: 'Long conversational run.', protected: true, policyReferences: ['test@1'] };
+    const easyRange = { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 };
+    const workout = presentPolicyWorkout({
+      ...base, slot: 'long', role: 'long',
+      target: { kind: 'duration_seconds', value: 2700 },
+      steps: [{ kind: 'work', instruction: 'Long conversational run.', purpose: 'long', effort: 'easy', target: { kind: 'duration_seconds', value: 2700 }, repeats: 1, paceRange: easyRange }],
+    });
+    expect(workout.target).toBe('45 min');
+    expect(workout.expectedDistanceKm?.minKm).toBeCloseTo(6.43, 1);
+    expect(workout.expectedDistanceKm?.maxKm).toBeCloseTo(6.92, 1);
+    expect(workout.paceGuidance).toContain('45 min');
+    expect(workout.paceGuidance).toContain('6:30-7:00 min/km (8.6-9.2 km/h)');
+    expect(workout.timeline.flatMap((section) => section.rows)[0]?.secondary).toContain('Expected');
+  });
+
+  it('presents min/km and km/h guidance for every generated goal family', () => {
+    const cases = [
+      { goalFamily: '5k' as const, frequency: 2 },
+      { goalFamily: '10k' as const, frequency: 2 },
+      { goalFamily: 'half_marathon' as const, frequency: 3 },
+      { goalFamily: 'marathon' as const, frequency: 3 },
+    ];
+    for (const item of cases) {
+      const policy = buildEventDistanceSuccessorPolicy({
+        goalFamily: item.goalFamily,
+        workloadPlan: workload(item.goalFamily, 'finish', item.frequency),
+        pacePrescription: estimatedPace,
+      });
+      const easy = policy.weeks[0]!.workouts.find((workout) => workout.role === 'easy')!;
+      const presented = presentPolicyWorkout({ ...easy, week: 1, date: '2027-01-04', policyReferences: ['test@1'] });
+      expect(presented.paceGuidance).toContain('min/km');
+      expect(presented.paceGuidance).toContain('km/h');
+      expect(presented.timeline.flatMap((section) => section.rows)[0]?.secondary).toContain('km/h');
+    }
+  });
+
+  it('presents additive beginner pace on runs while keeping walking recovery effort-only', () => {
+    const simulation = simulateFirst5kDraft('2026-11-02', [0, 3, 5]);
+    if (simulation.kind !== 'draft_simulation') throw new Error('Expected draft simulation');
+    const plan = presentBeginner5kPlan({
+      inputFingerprint: 'fingerprint',
+      pathway: { id: 'true_beginner_fixed_12_week_run_walk', version: '1' },
+      scheduleAnchor: '2026-11-02', sessions: simulation.sessions, feasibility: { selectedWeekdays: [0, 3, 5] },
+      personalizedGuidance: {
+        kind: 'personalized_pace_guidance', policyAuthorized: false, source: 'onboarding_aggregate', confidence: 'estimated',
+        benchmarkSecondsPerKm: 450,
+        ranges: [{ label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 }],
+        reasonCodes: ['estimated_from_onboarding_weekly_aggregate'],
+      },
+    });
+    const session = plan.workouts[0]!;
+    expect(session.paceGuidance).toContain('lower confidence');
+    const rows = session.timeline.flatMap((section) => section.rows);
+    expect(rows.find((row) => row.indicator === 'RUN')?.secondary).toContain('6:30-7:00 min/km (8.6-9.2 km/h)');
+    expect(rows.find((row) => row.primary.includes('Walking recovery'))?.secondary ?? '').not.toContain('min/km');
+    expect(plan.workouts.find((workout) => workout.target === '5K')?.paceGuidance).toBeNull();
   });
 });

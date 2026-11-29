@@ -30,7 +30,9 @@ export function evaluateBeginner5kProductionCompatibility(draft: FitnessAssessme
     healthConcern: draft.healthConcern, interruption: draft.interruption, planStartDate: preview.scheduleAnchor,
     availableDays: draft.trainingDays, weekdayMinuteLimits: {}, continuousRunMinutes: numeric(draft.comfortableRunMinutes),
     weeklyRunningMinutes: numeric(draft.weeklyMinutes), longestRecentSessionMinutes: numeric(draft.longestSessionMinutes),
-    historyAgeDays: Math.max(age(draft.weeklyEvidenceConfirmedAt), age(draft.currentCapabilityConfirmedAt)), longestSessionAgeDays: age(draft.longestSessionDate),
+    historyAgeDays: Math.max(age(draft.weeklyEvidenceConfirmedAt), age(draft.currentCapabilityConfirmedAt)),
+    longestSessionAgeDays: age(draft.longestSessionDate),
+    currentCapabilityAgeDays: age(draft.currentCapabilityConfirmedAt),
   }, beginner5kCalendarAvailability);
   if (result.outcome !== 'candidate_compatible_draft_only') return blocked(result.reasonCodes);
   return { kind: 'compatible_under_verified_release' as const, evaluatedRules: result.evaluatedRules, references: release.references };

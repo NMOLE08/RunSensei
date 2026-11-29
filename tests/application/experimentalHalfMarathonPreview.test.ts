@@ -128,7 +128,7 @@ describe('experimental half-marathon preview application adapter', () => {
     if (result.value.kind === 'simulation') expect(result.value.weeks).toHaveLength(14);
   });
 
-  it('adds pace ranges only from reliable recent performance evidence', async () => {
+  it('prioritizes reliable recent performance evidence for pace ranges', async () => {
     const value = facts('paced-half', {
       trainingObjective: 'improve_performance', preferredTrainingFrequency: 3,
       performanceDistanceMeters: '5000', performanceSeconds: '1500', performanceDate: '2026-12-20',
@@ -139,6 +139,17 @@ describe('experimental half-marathon preview application adapter', () => {
     const result = await openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01');
     if (result.value.kind !== 'simulation') throw new Error('Expected paced half-marathon simulation');
     expect(result.value.weeks[0]?.workouts.find((workout) => workout.role === 'easy')?.steps[0]?.paceRange?.label).toBe('easy');
+  });
+  it('adds estimated pace ranges from onboarding time and distance when performance evidence is unavailable', async () => {
+    const value = facts('aggregate-paced-half', { weeklyDistance: '18', weeklyDistanceUnit: 'km' });
+    value.assessment = assessFitness(value.draft, '2027-01-01T00:00:00.000Z');
+    mockedFacts.mockResolvedValue(value);
+    const result = await openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01');
+    if (result.value.kind !== 'simulation') throw new Error('Expected paced half-marathon simulation');
+    const easy = result.value.weeks[0]?.workouts.find((workout) => workout.role === 'easy');
+    const long = result.value.weeks[0]?.workouts.find((workout) => workout.role === 'long');
+    expect(easy?.steps[0]?.paceRange?.label).toBe('easy');
+    expect(long?.steps[0]?.paceRange?.label).toBe('easy');
   });
   it('requires an explicit objective when it is unknown', async () => {
     const trainingObjective = 'unknown' as const;
