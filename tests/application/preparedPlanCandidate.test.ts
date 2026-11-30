@@ -22,6 +22,19 @@ function containsPaceGuidance(payload: PreparedPlanPayload): boolean {
   return weeks.some((week) => week.workouts.some((workout) => workout.steps.some((step) => step.paceRange !== undefined)));
 }
 
+function storedCandidateWeeks(payload: any): any[] {
+  return payload?.kind === 'event_distance' ? payload.candidate?.weeks ?? [] : payload?.simulation?.weeks ?? [];
+}
+
+async function saveLegacyPayloadWithoutPace(database: MemoryDatabase, mutate?: (payload: any) => void): Promise<{ row: { payload_json: string }; json: string; payload: any }> {
+  const row = database.table('prepared_plan_candidates')[0]!;
+  const stored = JSON.parse(String(row.payload_json));
+  removeStoredPaceGuidance(stored.candidatePayload);
+  mutate?.(stored.candidatePayload);
+  row.payload_json = JSON.stringify(stored);
+  return { row, json: String(row.payload_json), payload: stored.candidatePayload };
+}
+
 async function setup(ownerId = 'account-a') {
   const database = new MemoryDatabase();
   await migrate(database, '2027-01-01T00:00:00.000Z');
@@ -240,6 +253,111 @@ describe('prepared plan candidate resolution', () => {
     expect(containsPaceGuidance(reopened.value.payload)).toBe(true);
     expect(row.payload_json).toBe(legacyJson);
     expect(database.table('prepared_plan_candidates')).toHaveLength(1);
+  });
+
+  it.each(['10k', 'half_marathon', 'marathon'] as const)('adds presentation-only pace to a structurally different saved %s payload without rewriting it', async (goal) => {
+    const { database, repository } = await setup();
+    const draft = preparedDraft(goal, 'account-a', { weeklyDistance: '25', weeklyDistanceUnit: 'km' });
+    const facts = preparedFacts(goal, { draft, assessment: assessFitness(draft, '2027-01-01T00:00:00.000Z') });
+    const first = await resolve(facts, repository);
+    if (first.kind !== 'candidate') throw new Error('Expected a prepared candidate');
+
+    const originalTargets = new Map<string, { date: string; target: unknown; stepTarget: unknown }>();
+    const legacy = await saveLegacyPayloadWithoutPace(database, (payload) => {
+      const weeks = storedCandidateWeeks(payload);
+      for (const week of weeks) {
+        for (const workout of week.workouts ?? []) {
+          if (workout.role !== 'easy' && workout.role !== 'long') continue;
+          workout.date = '2027-01-05';
+          workout.target = { ...workout.target, value: workout.target.value + 120 };
+          workout.steps[0].target = { ...workout.steps[0].target, value: workout.steps[0].target.value + 60 };
+          originalTargets.set(`${week.week}:${workout.slot}`, { date: workout.date, target: workout.target, stepTarget: workout.steps[0].target });
+          return;
+        }
+      }
+    });
+    expect(originalTargets.size).toBeGreaterThan(0);
+
+    const reopened = await resolve(facts, repository);
+    if (reopened.kind !== 'candidate') throw new Error('Expected the legacy candidate');
+    expect(containsPaceGuidance(reopened.value.payload)).toBe(true);
+    const enrichedWeeks = storedCandidateWeeks(reopened.value.payload);
+    let checked = 0;
+    for (const week of enrichedWeeks) {
+      for (const workout of week.workouts ?? []) {
+        const original = originalTargets.get(`${week.week}:${workout.slot}`);
+        if (!original) continue;
+        checked += 1;
+        expect(workout.date).toBe(original.date);
+        expect(workout.target).toEqual(original.target);
+        expect(workout.steps[0].target).toEqual(original.stepTarget);
+        expect(workout.steps[0].paceRange?.label).toBe('easy');
+      }
+    }
+    expect(checked).toBe(originalTargets.size);
+    // No goal time was supplied, so the event remains effort-only.
+    for (const workout of enrichedWeeks.flatMap((week) => week.workouts ?? [])) {
+      if (workout.role === 'event') expect(workout.steps.every((step: any) => step.paceRange === undefined)).toBe(true);
+    }
+    expect(legacy.row.payload_json).toBe(legacy.json);
+    expect(database.table('prepared_plan_candidates')).toHaveLength(1);
+  });
+
+  it('does not enrich a saved payload when the runner evidence fingerprint changed', async () => {
+    const { database, repository } = await setup();
+    const draft = preparedDraft('10k', 'account-a', { weeklyDistance: '25', weeklyDistanceUnit: 'km' });
+    const first = await resolve(preparedFacts('10k', { draft, assessment: assessFitness(draft, '2027-01-01T00:00:00.000Z') }), repository);
+    if (first.kind !== 'candidate') throw new Error('Expected a prepared candidate');
+    const legacy = await saveLegacyPayloadWithoutPace(database);
+
+    const changedDraft = { ...draft, weeklyMinutes: '180' };
+    const changed = await resolve(preparedFacts('10k', { draft: changedDraft, assessment: assessFitness(changedDraft, '2027-01-01T00:00:00.000Z') }), repository, { createdAt: '2027-01-02T00:00:00.000Z' });
+    if (changed.kind !== 'candidate') throw new Error('Expected the saved calendar');
+    expect(changed.value.staleAgainstCurrentProfile.changed).toBe(true);
+    expect(containsPaceGuidance(changed.value.payload)).toBe(false);
+    expect(changed.value.payload).toEqual(legacy.payload);
+    expect(legacy.row.payload_json).toBe(legacy.json);
+  });
+
+  it.each(goals)('does not enrich a saved %s payload while a health hold is active', async (goal) => {
+    const { database, repository } = await setup();
+    const draft = preparedDraft(goal, 'account-a', goal === '5k' ? {} : { weeklyDistance: '25', weeklyDistanceUnit: 'km' });
+    const first = await resolve(preparedFacts(goal, { draft, assessment: assessFitness(draft, '2027-01-01T00:00:00.000Z') }), repository);
+    if (first.kind !== 'candidate') throw new Error('Expected a prepared candidate');
+    const legacy = await saveLegacyPayloadWithoutPace(database);
+
+    const healthDraft = { ...draft, healthConcern: true };
+    const held = await resolve(preparedFacts(goal, { draft: healthDraft, assessment: assessFitness(healthDraft, '2027-01-01T00:00:00.000Z') }), repository, { createdAt: '2027-01-02T00:00:00.000Z' });
+    if (held.kind !== 'candidate') throw new Error('Expected the saved calendar to remain visible');
+    expect(held.value.healthHold.active).toBe(true);
+    expect(containsPaceGuidance(held.value.payload)).toBe(false);
+    expect(held.value.payload).toEqual(legacy.payload);
+    expect(legacy.row.payload_json).toBe(legacy.json);
+  });
+
+  it('leaves walking recovery unpaced when enriching an existing saved payload', async () => {
+    const { database, repository } = await setup();
+    const draft = preparedDraft('10k', 'account-a', { weeklyDistance: '25', weeklyDistanceUnit: 'km' });
+    const facts = preparedFacts('10k', { draft, assessment: assessFitness(draft, '2027-01-01T00:00:00.000Z') });
+    const first = await resolve(facts, repository);
+    if (first.kind !== 'candidate') throw new Error('Expected a prepared candidate');
+    let slot: string | null = null;
+    await saveLegacyPayloadWithoutPace(database, (payload) => {
+      const workout = storedCandidateWeeks(payload)[0]?.workouts?.find((item: any) => item.role === 'easy' || item.role === 'quality');
+      if (!workout) throw new Error('Expected a training workout');
+      slot = workout.slot;
+      workout.steps = [
+        ...workout.steps,
+        { kind: 'recovery', instruction: 'Walking recovery', purpose: 'recovery', effort: 'easy', target: { kind: 'duration_seconds', value: 120 }, repeats: 1 },
+      ];
+    });
+
+    const reopened = await resolve(facts, repository);
+    if (reopened.kind !== 'candidate') throw new Error('Expected the legacy candidate');
+    const workout = storedCandidateWeeks(reopened.value.payload)[0].workouts.find((item: any) => item.slot === slot);
+    expect(workout.steps.some((step: any) => step.kind === 'work' && step.paceRange !== undefined)).toBe(true);
+    const recovery = workout.steps.find((step: any) => step.kind === 'recovery');
+    expect(recovery?.paceRange).toBeUndefined();
   });
 
   it('rejects a structurally corrupted stored payload instead of rendering it', async () => {

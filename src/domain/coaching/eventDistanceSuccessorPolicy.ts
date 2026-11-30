@@ -1,185 +1,181 @@
-import type { MultiDistanceTrainingPolicy, PolicyWeek } from '@/domain/planning/multiDistancePolicy';
-import type { PacePrescription, WorkloadPlan } from './coachingEngineContracts';
+// Calendar-only event-distance successor policy.
+//
+// Builds an immutable MultiDistanceTrainingPolicy for event-distance goal
+// families (5K, 10K, half marathon, marathon) from a WorkloadPlan plus a
+// PacePrescription. The workload engine supplies structure only; authored
+// session content is emitted verbatim and never rewritten. Personal time
+// feasibility is outside this successor policy's scope:
+// `availabilityTimeRequirement: 'not_collected'`, no confirmed-day-limit
+// evidence, nothing inferred about a runner's time. Pace attaches only from
+// reliable performance calibration or the lower-confidence onboarding
+// estimate; events carry only optional goal pace. This successor is never
+// release-authorized; invalid inputs throw.
+
+import type { GoalFamily, MultiDistanceTrainingPolicy, PolicyWeek, PolicyWorkout } from '@/domain/planning/multiDistancePolicy';
+import type { PacePrescription, PlannedSession, SessionRequirement, WorkloadPlan, WorkloadQualityType } from './coachingEngineContracts';
 import { buildDraftEventDistanceWorkout } from './eventDistanceWorkoutBuilder';
 
-type SupportedGoal = '5k' | '10k' | 'half_marathon' | 'marathon';
+export type EventDistanceSuccessorGoalFamily = GoalFamily;
 
-type DurationEntry = number | Readonly<{ eventDistanceMeters: number; label: string }>;
-
-export type EventDistanceSuccessorPolicyInput = Readonly<{
-  goalFamily: SupportedGoal;
+export type BuildEventDistanceSuccessorPolicyInput = Readonly<{
+  goalFamily: EventDistanceSuccessorGoalFamily;
   workloadPlan: WorkloadPlan;
   pacePrescription: PacePrescription;
 }>;
 
-const tenKilometreDurations = Object.freeze({
-  quality: [50, 62, 40, 71, 55, 62, 55, 74, 55, 55, 42, 30] as const,
-  easy: [23, 26, 36, 28, 27, 26, 28, 24, 28, 28, 28, 14] as const,
-  long: [
-    40,
-    50,
-    50,
-    { eventDistanceMeters: 5_000, label: '5K time trial or race' },
-    60,
-    50,
-    60,
-    { eventDistanceMeters: 8_000, label: '8K / 5-mile time trial or race' },
-    60,
-    50,
-    40,
-    { eventDistanceMeters: 10_000, label: '10K goal event' },
-  ] as const satisfies readonly DurationEntry[],
-});
+export const EVENT_DISTANCE_SUCCESSOR_POLICY_ID_PREFIX = 'runsensei.event_distance_successor' as const;
+export const EVENT_DISTANCE_SUCCESSOR_POLICY_VERSION = '2.0.0-draft' as const;
+export const EVENT_DISTANCE_SUCCESSOR_LIFECYCLE = 'under_review' as const;
+export const EVENT_DISTANCE_SUCCESSOR_AVAILABILITY_TIME_REQUIREMENT = 'not_collected' as const;
+export const EVENT_DISTANCE_SUCCESSOR_TIME_WARNING = 'personal_time_availability_not_assessed' as const;
+export const EVENT_DISTANCE_SUCCESSOR_REMOVED_EVIDENCE = 'confirmed_day_limits' as const;
 
-const fiveKilometreDurations = Object.freeze({
-  quality: [30, 32, 35, 30, 38, 40, 35, 42, 45, 38, 35, 25] as const,
-  easy: [25, 28, 30, 25, 30, 32, 28, 35, 35, 30, 25, 20] as const,
-  long: [35, 40, 45, 35, 50, 55, 45, 60, 65, 50, 40, { eventDistanceMeters: 5_000, label: '5K goal event' }] as const satisfies readonly DurationEntry[],
-});
+const GOAL_FAMILIES: readonly EventDistanceSuccessorGoalFamily[] = ['5k', '10k', 'half_marathon', 'marathon'];
+const EVENT_DISTANCE_METERS: Readonly<Record<EventDistanceSuccessorGoalFamily, number>> = {
+  '5k': 5_000,
+  '10k': 10_000,
+  half_marathon: 21_097.5,
+  marathon: 42_195,
+};
 
-const marathon18Durations = Object.freeze({
-  quality: [20, 35, 30, 30, 40, 40, 40, 40, 40, 45, 45, 45, 40, 45, 45, 40, 40, 30] as const,
-  easy: [30, 35, 30, 30, 30, 40, 40, 45, 30, 30, 45, 45, 45, 45, 45, 45, 30, 20] as const,
-  long: [40, 50, 60, 60, 70, 80, 90, 60, 100, 110, 120, 90, 135, 150, 165, 75, 60, { eventDistanceMeters: 42_195, label: 'Marathon goal event' }] as const satisfies readonly DurationEntry[],
-});
-
-// Independent short-horizon draft. It is intentionally a separate progression,
-// not an automatic compression of the 18-week arrays.
-const marathon16Durations = Object.freeze({
-  quality: [20, 35, 30, 30, 40, 40, 40, 35, 40, 45, 45, 40, 45, 40, 35, 25] as const,
-  easy: [30, 35, 30, 30, 30, 40, 40, 35, 30, 45, 45, 40, 45, 40, 30, 20] as const,
-  long: [40, 50, 60, 60, 70, 80, 90, 60, 100, 110, 120, 90, 135, 150, 75, { eventDistanceMeters: 42_195, label: 'Marathon goal event' }] as const satisfies readonly DurationEntry[],
-});
-
-const halfMarathon14Durations = Object.freeze({
-  quality: [35, 40, 45, 35, 45, 50, 40, 50, 55, 45, 55, 45, 35, 25] as const,
-  easy: [25, 30, 30, 30, 35, 35, 30, 40, 40, 35, 45, 40, 30, 25] as const,
-  long: [45, 55, 65, 50, 75, 85, 60, 95, 105, 75, 115, 125, 75, { eventDistanceMeters: 21_097.5, label: 'Half-marathon goal event' }] as const satisfies readonly DurationEntry[],
-});
-
-const halfMarathon16Durations = Object.freeze({
-  quality: [35, 40, 45, 45, 35, 45, 50, 40, 50, 55, 45, 55, 50, 45, 35, 25] as const,
-  easy: [25, 30, 30, 35, 30, 35, 40, 35, 40, 45, 35, 45, 45, 40, 30, 25] as const,
-  long: [45, 50, 55, 65, 50, 75, 85, 60, 95, 105, 75, 115, 125, 135, 80, { eventDistanceMeters: 21_097.5, label: 'Half-marathon goal event' }] as const satisfies readonly DurationEntry[],
-});
+// Conservative authored durations for timed sessions. The workload engine
+// supplies structure, not minutes; every timed target stays internally
+// consistent with its steps. Norwegian 4x4 is a fixed 2700s structure.
+const EASY_MINUTES = 30;
+const QUALITY_MINUTES = 45;
+const LONG_MINUTES = 60;
 
 function fail(message: string): never {
   throw new Error(`buildEventDistanceSuccessorPolicy: ${message}`);
 }
 
-function phaseForWeek(week: number, totalWeeks: number): string {
-  if (week === totalWeeks) return 'event';
-  if (week >= totalWeeks - 2) return 'taper';
-  if (week <= 4) return 'base';
-  return 'development';
-}
+export function buildEventDistanceSuccessorPolicy(input: BuildEventDistanceSuccessorPolicyInput): MultiDistanceTrainingPolicy {
+  if (input === null || typeof input !== 'object') fail('input is required');
+  const goalFamily = input.goalFamily;
+  if (!GOAL_FAMILIES.includes(goalFamily)) fail(`goalFamily must be one of ${GOAL_FAMILIES.join(', ')}`);
+  const workloadPlan = input.workloadPlan;
+  if (workloadPlan === null || typeof workloadPlan !== 'object') fail('workloadPlan is required');
+  if (workloadPlan.kind === 'blocked') fail('workloadPlan is blocked');
+  if (typeof workloadPlan.weeks !== 'number' || !Number.isInteger(workloadPlan.weeks) || workloadPlan.weeks < 1) fail('workloadPlan.weeks must be a positive integer');
+  if (!Array.isArray(workloadPlan.sessions)) fail('workloadPlan.sessions must be an array');
+  const pacePrescription = input.pacePrescription;
+  if (pacePrescription === null || typeof pacePrescription !== 'object') fail('pacePrescription is required');
 
-export function buildEventDistanceSuccessorPolicy(input: EventDistanceSuccessorPolicyInput): MultiDistanceTrainingPolicy {
-  const { goalFamily, workloadPlan, pacePrescription } = input;
-  const expectedWeeks = goalFamily === '5k' || goalFamily === '10k' ? 12 : workloadPlan.weeks;
-  if (goalFamily === 'half_marathon' && expectedWeeks !== 14 && expectedWeeks !== 16) fail('half marathon requires a 14- or 16-week workload plan');
-  if (goalFamily === 'marathon' && expectedWeeks !== 16 && expectedWeeks !== 18) fail('marathon requires a 16- or 18-week workload plan');
-  if (expectedWeeks === null) fail('workload plan duration is required');
-  if (workloadPlan.kind !== 'plan' || workloadPlan.weeks !== expectedWeeks) fail(`expected a ${expectedWeeks}-week workload plan`);
-  if (workloadPlan.sessionsPerWeek === null) fail('sessionsPerWeek is required');
-  if ((goalFamily === '5k' || goalFamily === '10k') && workloadPlan.sessionsPerWeek !== 2 && workloadPlan.sessionsPerWeek !== 3) fail(`${goalFamily} requires two or three weekly sessions`);
-  if (goalFamily === 'half_marathon' && workloadPlan.sessionsPerWeek !== 2 && workloadPlan.sessionsPerWeek !== 3) fail('half marathon requires two or three weekly sessions');
-  if (goalFamily === 'marathon' && workloadPlan.sessionsPerWeek !== 3) fail('marathon requires three weekly sessions');
-  if (workloadPlan.weekMetadata.length !== expectedWeeks) fail('week metadata is incomplete');
+  const totalWeeks = workloadPlan.weeks;
+  const recoverySet = new Set(workloadPlan.recoveryWeeks ?? []);
+  const taperSet = new Set(workloadPlan.taperWeeks ?? []);
+  const metadataByWeek = new Map((workloadPlan.weekMetadata ?? []).map((item) => [item.weekNumber, item]));
 
-  const durations = goalFamily === '5k'
-    ? fiveKilometreDurations
-    : goalFamily === '10k'
-    ? tenKilometreDurations
-    : goalFamily === 'marathon'
-      ? expectedWeeks === 16 ? marathon16Durations : marathon18Durations
-      : expectedWeeks === 14
-        ? halfMarathon14Durations
-        : halfMarathon16Durations;
-  const weeks: PolicyWeek[] = [];
-  for (let weekNumber = 1; weekNumber <= expectedWeeks; weekNumber += 1) {
-    const metadata = workloadPlan.weekMetadata[weekNumber - 1];
-    if (!metadata || metadata.weekNumber !== weekNumber) fail(`week ${weekNumber} metadata is missing`);
-    const sessions = workloadPlan.sessions.filter((session) => session.weekNumber === weekNumber);
-    if (sessions.length !== workloadPlan.sessionsPerWeek) fail(`week ${weekNumber} session count is inconsistent`);
-    const phase = phaseForWeek(weekNumber, expectedWeeks);
-    const workouts = sessions.map((session) => {
-      if (session.role === 'easy') {
-        return buildDraftEventDistanceWorkout({
-          slot: `easy-w${weekNumber}`,
-          role: 'easy',
-          phase,
-          purpose: 'Easy conversational running.',
-          requirement: session.requirement,
-          durationMinutes: durations.easy[weekNumber - 1]!,
-          eventDistanceMeters: null,
-          qualityType: 'none',
-          pacePrescription,
-        });
-      }
-      if (session.role === 'quality') {
-        return buildDraftEventDistanceWorkout({
-          slot: `quality-w${weekNumber}`,
-          role: 'quality',
-          phase,
-          purpose: metadata.quality === 'norwegian_4x4' ? 'Norwegian-inspired 4 × 4 interval session.' : metadata.quality === 'controlled_steady' ? 'Controlled steady running.' : 'Controlled quality running.',
-          requirement: session.requirement,
-          durationMinutes: metadata.quality === 'norwegian_4x4' ? null : durations.quality[weekNumber - 1]!,
-          eventDistanceMeters: null,
-          qualityType: metadata.quality,
-          pacePrescription,
-        });
-      }
-      if (session.role === 'long') {
-        const entry = durations.long[weekNumber - 1]!;
-        if (typeof entry !== 'number') {
-          return buildDraftEventDistanceWorkout({
-            slot: `event-w${weekNumber}`,
-            role: 'event',
-            phase,
-            purpose: entry.label,
-            requirement: session.requirement,
-            durationMinutes: null,
-            eventDistanceMeters: entry.eventDistanceMeters,
-            qualityType: 'none',
-            pacePrescription,
-          });
-        }
-        return buildDraftEventDistanceWorkout({
-          slot: `long-w${weekNumber}`,
-          role: 'long',
-          phase,
-          purpose: 'Long conversational run.',
-          requirement: session.requirement,
-          durationMinutes: entry,
-          eventDistanceMeters: null,
-          qualityType: 'none',
-          pacePrescription,
-        });
-      }
-      fail(`unsupported workload role ${session.role}`);
-    });
-    weeks.push({
-      week: weekNumber,
-      phase,
-      workouts,
-      recoveryWeek: metadata.recoveryWeek,
-      taper: metadata.taperWeek,
-    });
+  const sessionsByWeek = new Map<number, PlannedSession[]>();
+  for (const session of workloadPlan.sessions) {
+    const weekNumber = session.weekNumber;
+    if (weekNumber === null || !Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > totalWeeks) continue;
+    const list = sessionsByWeek.get(weekNumber) ?? [];
+    list.push(session);
+    sessionsByWeek.set(weekNumber, list);
   }
 
+  const eventDistanceMeters = EVENT_DISTANCE_METERS[goalFamily];
+  const weeks: PolicyWeek[] = [];
+  for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber += 1) {
+    const metadata = metadataByWeek.get(weekNumber);
+    const recoveryWeek = recoverySet.has(weekNumber) || metadata?.recoveryWeek === true;
+    const taperWeek = taperSet.has(weekNumber) || metadata?.taperWeek === true;
+    const isFinalWeek = weekNumber === totalWeeks;
+    const phase = isFinalWeek ? 'event' : taperWeek ? 'taper' : recoveryWeek ? 'recovery' : 'training';
+    const qualityType = qualityForWeek(metadata?.quality);
+    const weekSessions = sessionsByWeek.get(weekNumber) ?? [];
+
+    const workouts: PolicyWorkout[] = [];
+    for (const session of weekSessions) {
+      const role = roleFor(session.role);
+      if (role === null) continue; // workload event sessions are replaced by the explicit final event below
+      if (isFinalWeek && role === 'long') continue; // the goal event replaces the long run in the final week
+      workouts.push(workoutFor(role, sessionRequirement(session.requirement), phase, pacePrescription, qualityType));
+    }
+
+    if (isFinalWeek) {
+      // Exactly one event keeps the final-week frequency stable; place it last
+      // so calendar placement can honour a fixed goal date.
+      workouts.push(
+        buildDraftEventDistanceWorkout({
+          slot: 'event',
+          role: 'event',
+          phase: 'event',
+          purpose: `${goalFamily} goal event`,
+          requirement: 'required',
+          durationMinutes: null,
+          eventDistanceMeters,
+          qualityType: 'none',
+          pacePrescription,
+        }),
+      );
+    }
+
+    weeks.push({ week: weekNumber, phase, recoveryWeek, taper: taperWeek, workouts });
+  }
+
+  if (weeks.some((week) => week.workouts.length === 0)) fail('every week must contain at least one workout');
+
+  const supportedFrequency = [...new Set(weeks.map((week) => week.workouts.length))].sort((a, b) => a - b);
+
   return {
-    id: goalFamily === '5k' ? 'torto.5k.established.workload_pace' : goalFamily === '10k' ? 'torto.10k.workload_pace' : goalFamily === 'half_marathon' ? 'torto.half_marathon.workload_pace' : 'torto.marathon.workload_pace',
-    version: '2.0.0-draft',
+    id: `${EVENT_DISTANCE_SUCCESSOR_POLICY_ID_PREFIX}.${goalFamily}`,
+    version: EVENT_DISTANCE_SUCCESSOR_POLICY_VERSION,
     goalFamily,
-    lifecycle: 'under_review',
+    lifecycle: EVENT_DISTANCE_SUCCESSOR_LIFECYCLE,
     releaseAuthorized: false,
-    supportedFrequency: [workloadPlan.sessionsPerWeek],
-    minimumRecoveryDays: 1,
-    availabilityTimeRequirement: 'not_collected',
-    sourceReferences: [goalFamily === '5k' ? 'torto-original-established-5k-12-draft-v1' : goalFamily === '10k' ? 'nyrr-10k-conservative-v1' : goalFamily === 'half_marathon' ? 'torto-original-half-marathon-14-16-draft-v1' : 'nyrr-marathon-conservative-v1'],
+    supportedFrequency,
+    minimumRecoveryDays: 0,
+    availabilityTimeRequirement: EVENT_DISTANCE_SUCCESSOR_AVAILABILITY_TIME_REQUIREMENT,
+    sourceReferences: [`${workloadPlan.version}`, `${workloadPlan.policyVersion}`, `${pacePrescription.policyVersion}`],
     requiredEvidence: ['current_weekly_minutes', 'current_longest_session_minutes', 'comfortable_run_minutes', 'current_capacity_confirmation', 'available_days'],
-    missingCapabilities: ['qualified_coaching_review', 'exact_version_release_authorization', 'automatic_adaptation'],
+    missingCapabilities: ['coach_review_required', 'no_automatic_adaptation', EVENT_DISTANCE_SUCCESSOR_TIME_WARNING],
     weeks,
   };
+}
+
+function qualityForWeek(quality: WorkloadQualityType | undefined): WorkloadQualityType {
+  return quality ?? 'none';
+}
+
+function sessionRequirement(value: SessionRequirement | undefined): SessionRequirement {
+  return value === 'recommended' ? 'recommended' : 'required';
+}
+
+function roleFor(role: PlannedSession['role']): 'easy' | 'quality' | 'long' | null {
+  if (role === 'quality') return 'quality';
+  if (role === 'long') return 'long';
+  if (role === 'event') return null; // handled by the explicit final event
+  return 'easy'; // 'easy' and any recovery work map to easy running
+}
+
+function workoutFor(role: 'easy' | 'quality' | 'long', requirement: SessionRequirement, phase: string, pacePrescription: PacePrescription, qualityType: WorkloadQualityType): PolicyWorkout {
+  if (role === 'quality') {
+    const effectiveQuality: Exclude<WorkloadQualityType, 'none'> = qualityType === 'none' ? 'controlled_quality' : qualityType;
+    const norwegian = effectiveQuality === 'norwegian_4x4';
+    return buildDraftEventDistanceWorkout({
+      slot: 'quality',
+      role: 'quality',
+      phase,
+      purpose: `Quality session (${effectiveQuality})`,
+      requirement,
+      durationMinutes: norwegian ? null : QUALITY_MINUTES,
+      eventDistanceMeters: null,
+      qualityType: effectiveQuality,
+      pacePrescription,
+    });
+  }
+  const minutes = role === 'long' ? LONG_MINUTES : EASY_MINUTES;
+  return buildDraftEventDistanceWorkout({
+    slot: role,
+    role,
+    phase,
+    purpose: role === 'long' ? 'Long conversational run' : 'Easy running',
+    requirement,
+    durationMinutes: minutes,
+    eventDistanceMeters: null,
+    qualityType: 'none',
+    pacePrescription,
+  });
 }

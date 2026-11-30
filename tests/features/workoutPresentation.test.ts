@@ -87,9 +87,10 @@ describe('workout presentation', () => {
     const session = simulation.sessions[0]!;
     const easyRange = { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 };
     const rows = presentPreviewTimeline(session, easyRange).flatMap((section) => section.rows);
-    expect(rows.find((row) => row.indicator === 'RUN')?.secondary).toContain('Run at 6:30-7:00 min/km (8.6-9.2 km/h)');
+    expect(rows.find((row) => row.indicator === 'RUN')?.secondary).toContain('Run at 6:30–7:00 min/km');
+    expect(rows.find((row) => row.indicator === 'RUN')?.secondary).not.toContain('km/h');
     expect(rows.find((row) => row.primary.includes('Walking recovery'))?.secondary ?? '').not.toContain('min/km');
-    expect(presentPreviewWorkout(session, easyRange).summary).toContain('min/km');
+    expect(presentPreviewWorkout(session, easyRange).summary).not.toContain('min/km');
   });
 
   it('never attaches a running pace to the 5K completion event', () => {

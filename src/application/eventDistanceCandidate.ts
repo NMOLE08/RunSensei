@@ -128,8 +128,8 @@ export function createMarathonCandidatePolicy(): MultiDistanceTrainingPolicy {
   }), ['nyrr-marathon-conservative-v1']);
 }
 
-function policy(id: string, version: string, goalFamily: GoalFamily, weeks: MultiDistanceTrainingPolicy['weeks'], sourceReferences: readonly string[]): MultiDistanceTrainingPolicy {
-  return { id, version, goalFamily, lifecycle: 'under_review', releaseAuthorized: false, supportedFrequency: [3, 4], minimumRecoveryDays: 0, availabilityTimeRequirement: 'not_collected', sourceReferences, requiredEvidence: ['current_weekly_minutes', 'current_longest_session_minutes', 'comfortable_run_minutes', 'current_capacity_confirmation', 'available_days'], missingCapabilities: ['final_trainer_hash_and_signature', 'automatic_adaptation'], weeks };
+function policy(id: string, version: string, goalFamily: GoalFamily, weeks: MultiDistanceTrainingPolicy['weeks'], sourceReferences: readonly string[], supportedFrequency: readonly number[] = [3, 4]): MultiDistanceTrainingPolicy {
+  return { id, version, goalFamily, lifecycle: 'under_review', releaseAuthorized: false, supportedFrequency, minimumRecoveryDays: 0, availabilityTimeRequirement: 'not_collected', sourceReferences, requiredEvidence: ['current_weekly_minutes', 'current_longest_session_minutes', 'comfortable_run_minutes', 'current_capacity_confirmation', 'available_days'], missingCapabilities: ['final_trainer_hash_and_signature', 'automatic_adaptation'], weeks };
 }
 
 function timed(role: string, minutes: number, purpose: string, effort: string): PolicyWorkout {

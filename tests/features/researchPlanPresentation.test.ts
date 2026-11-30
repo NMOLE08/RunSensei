@@ -1,33 +1,7 @@
-import type { PacePrescription } from '@/domain/coaching/coachingEngineContracts';
-import { buildEventDistanceSuccessorPolicy } from '@/domain/coaching/eventDistanceSuccessorPolicy';
-import { selectWorkloadPlan, type WorkloadGoalFamily, type WorkloadObjective } from '@/domain/coaching/workloadEngine';
 import { simulateFirst5kDraft } from '@/domain/planning/first5kPolicyPack';
 import { generateCurrentFoundationProgram } from '@/domain/planning/foundationProgram';
 import { simulateHalfMarathonDraft } from '@/domain/planning/halfMarathonDraft';
 import { calendarDaysForPlan, presentBeginner5kPlan, presentPolicyResearchPlan, presentPolicyWorkout, programmeSelectionIdentity } from '@/features/execution/researchPlanPresentation';
-
-const estimatedPace: PacePrescription = {
-  state: 'estimated', policyVersion: 'test', reviewStatus: 'draft', releaseBlocked: true, draftOnly: true, notForProduction: true,
-  benchmarkSecondsPerKm: 390,
-  paceRanges: [
-    { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 },
-    { label: 'steady', description: null, minSecondsPerKm: 336, maxSecondsPerKm: 362 },
-    { label: 'threshold', description: null, minSecondsPerKm: 315, maxSecondsPerKm: 339 },
-    { label: 'interval', description: null, minSecondsPerKm: 291, maxSecondsPerKm: 313 },
-  ],
-  calibration: { state: 'estimated', reasonCodes: ['estimated_from_onboarding_weekly_aggregate'], source: 'onboarding_aggregate', confidence: 'estimated', performanceDate: null, ageDays: null, policyVersion: 'test', reviewStatus: 'draft', releaseBlocked: true },
-  goalPaceSecondsPerKm: null, reasonCodes: [], goalPaceRange: null,
-};
-
-function workload(goalFamily: WorkloadGoalFamily, objective: WorkloadObjective, preferredFrequency: number) {
-  const result = selectWorkloadPlan({
-    goalFamily, objective, availableDays: preferredFrequency === 2 ? [1, 5] : [1, 3, 6], preferredFrequency,
-    runnerBand: 'established', startDate: '2027-01-04', fixedEventDate: null,
-    healthHeld: false, reassessmentHeld: false, qualityEligible: true,
-  });
-  if (result.kind !== 'plan') throw new Error(`Expected workload plan: ${result.reasonCodes.join(',')}`);
-  return result;
-}
 
 describe('research plan presentation', () => {
   it('retains all authored beginner 5K sessions and their ordered targets', () => {
@@ -86,7 +60,8 @@ describe('research plan presentation', () => {
     expect(workout.title).toContain('Recommended');
     expect(workout.requirement).toBe('recommended');
     const rows = workout.timeline.flatMap((section) => section.rows);
-    expect(rows[1]?.secondary).toContain('5:30-6:00 min/km (10.0-10.9 km/h)');
+    expect(rows[1]?.secondary).toContain('5:30–6:00 min/km');
+    expect(rows[1]?.secondary).not.toContain('km/h');
     expect(rows[0]?.secondary ?? '').not.toContain('min/km');
     expect(rows[0]?.secondary ?? '').not.toContain('0:00');
 
@@ -110,29 +85,29 @@ describe('research plan presentation', () => {
     expect(workout.target).toBe('45 min');
     expect(workout.expectedDistanceKm?.minKm).toBeCloseTo(6.43, 1);
     expect(workout.expectedDistanceKm?.maxKm).toBeCloseTo(6.92, 1);
-    expect(workout.paceGuidance).toContain('45 min');
-    expect(workout.paceGuidance).toContain('6:30-7:00 min/km (8.6-9.2 km/h)');
+    expect(workout.paceGuidance).toBe('Pace · 6:30–7:00 min/km · est. 6.4–6.9 km');
+    expect(workout.paceGuidance).not.toContain('km/h');
     expect(workout.timeline.flatMap((section) => section.rows)[0]?.secondary).toContain('Expected');
   });
 
-  it('presents min/km and km/h guidance for every generated goal family', () => {
+  it('presents compact min/km-only guidance for every generated goal family', () => {
     const cases = [
-      { goalFamily: '5k' as const, frequency: 2 },
-      { goalFamily: '10k' as const, frequency: 2 },
-      { goalFamily: 'half_marathon' as const, frequency: 3 },
-      { goalFamily: 'marathon' as const, frequency: 3 },
+      { goalFamily: '5k' as const, paceMinSecondsPerKm: 390, paceMaxSecondsPerKm: 420 },
+      { goalFamily: '10k' as const, paceMinSecondsPerKm: 360, paceMaxSecondsPerKm: 390 },
+      { goalFamily: 'half_marathon' as const, paceMinSecondsPerKm: 390, paceMaxSecondsPerKm: 420 },
+      { goalFamily: 'marathon' as const, paceMinSecondsPerKm: 360, paceMaxSecondsPerKm: 390 },
     ];
     for (const item of cases) {
-      const policy = buildEventDistanceSuccessorPolicy({
-        goalFamily: item.goalFamily,
-        workloadPlan: workload(item.goalFamily, 'finish', item.frequency),
-        pacePrescription: estimatedPace,
+      const presented = presentPolicyWorkout({
+        week: 1, date: '2027-01-04' as const, phase: 'training', purpose: 'Aerobic', protected: false, policyReferences: ['test@1'],
+        slot: 'easy', role: 'easy', requirement: 'required',
+        target: { kind: 'duration_seconds' as const, value: 1800 },
+        steps: [{ kind: 'work' as const, instruction: 'Easy run', purpose: 'aerobic', effort: 'easy', target: { kind: 'duration_seconds' as const, value: 1800 }, repeats: 1, paceRange: { label: 'easy', description: null, minSecondsPerKm: item.paceMinSecondsPerKm, maxSecondsPerKm: item.paceMaxSecondsPerKm } }],
       });
-      const easy = policy.weeks[0]!.workouts.find((workout) => workout.role === 'easy')!;
-      const presented = presentPolicyWorkout({ ...easy, week: 1, date: '2027-01-04', policyReferences: ['test@1'] });
-      expect(presented.paceGuidance).toContain('min/km');
-      expect(presented.paceGuidance).toContain('km/h');
-      expect(presented.timeline.flatMap((section) => section.rows)[0]?.secondary).toContain('km/h');
+      expect(presented.paceGuidance).toMatch(/^Pace · \d+:\d{2}–\d+:\d{2} min\/km$/);
+      expect(presented.paceGuidance).not.toContain('km/h');
+      expect(presented.timeline.flatMap((section) => section.rows)[0]?.secondary).toContain('min/km');
+      expect(presented.timeline.flatMap((section) => section.rows)[0]?.secondary).not.toContain('km/h');
     }
   });
 
@@ -151,10 +126,54 @@ describe('research plan presentation', () => {
       },
     });
     const session = plan.workouts[0]!;
-    expect(session.paceGuidance).toContain('lower confidence');
+    expect(session.paceGuidance).toContain('Pace · 6:30–7:00 min/km');
+    expect(session.paceGuidance).not.toContain('km/h');
+    expect(session.paceGuidance).not.toContain('est.');
+    expect(session.summary).not.toContain('min/km');
+    const longerSession = plan.workouts.find((workout) => workout.id === '1:C');
+    expect(longerSession?.paceGuidance).toContain('est.');
     const rows = session.timeline.flatMap((section) => section.rows);
-    expect(rows.find((row) => row.indicator === 'RUN')?.secondary).toContain('6:30-7:00 min/km (8.6-9.2 km/h)');
+    expect(rows.find((row) => row.indicator === 'RUN')?.secondary).toContain('6:30–7:00 min/km');
+    expect(rows.find((row) => row.indicator === 'RUN')?.secondary).not.toContain('km/h');
     expect(rows.find((row) => row.primary.includes('Walking recovery'))?.secondary ?? '').not.toContain('min/km');
     expect(plan.workouts.find((workout) => workout.target === '5K')?.paceGuidance).toBeNull();
+  });
+
+  it('keeps the programme summary free of pace prose', () => {
+    const simulation = simulateFirst5kDraft('2026-11-02', [0, 3, 5]);
+    if (simulation.kind !== 'draft_simulation') throw new Error('Expected draft simulation');
+    const plan = presentBeginner5kPlan({
+      inputFingerprint: 'fingerprint',
+      pathway: { id: 'true_beginner_fixed_12_week_run_walk', version: '1' },
+      scheduleAnchor: '2026-11-02', sessions: simulation.sessions, feasibility: { selectedWeekdays: [0, 3, 5] },
+      personalizedGuidance: {
+        kind: 'personalized_pace_guidance', policyAuthorized: false, source: 'onboarding_aggregate', confidence: 'estimated',
+        benchmarkSecondsPerKm: 450,
+        ranges: [{ label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 }],
+        reasonCodes: ['estimated_from_onboarding_weekly_aggregate'],
+      },
+    });
+    expect(plan.purpose.toLowerCase()).not.toContain('pace');
+    expect(plan.purpose.toLowerCase()).not.toContain('min/km');
+  });
+
+  it('keeps walking recovery unpaced and event pace absent without a goal pace', () => {
+    const base = { week: 1, date: '2027-01-05' as const, phase: 'training', purpose: 'Session', protected: false, policyReferences: ['test@1'] };
+    const walking = presentPolicyWorkout({
+      ...base, slot: 'quality', role: 'quality',
+      target: { kind: 'duration_seconds', value: 1800 },
+      steps: [
+        { kind: 'work', instruction: 'Controlled work', purpose: 'quality', effort: 'controlled', target: { kind: 'duration_seconds', value: 600 }, repeats: 1, paceRange: { label: 'threshold', description: null, minSecondsPerKm: 330, maxSecondsPerKm: 360 } },
+        { kind: 'recovery', instruction: 'Walking recovery', purpose: 'recovery', effort: 'easy', target: { kind: 'duration_seconds', value: 300 }, repeats: 1 },
+      ],
+    });
+    const recoveryRow = walking.timeline.flatMap((section) => section.rows).find((row) => row.primary.includes('Walking recovery'));
+    expect(recoveryRow?.secondary ?? '').not.toContain('min/km');
+    const event = presentPolicyWorkout({
+      ...base, slot: 'event', role: 'event', phase: 'event',
+      target: { kind: 'distance_meters', value: 10_000 },
+      steps: [{ kind: 'event', instruction: '10K', purpose: 'event', effort: null, target: { kind: 'distance_meters', value: 10_000 }, repeats: 1 }],
+    });
+    expect(event.paceGuidance).toBeNull();
   });
 });

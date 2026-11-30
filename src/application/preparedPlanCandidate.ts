@@ -1,8 +1,11 @@
 import { assessmentEvidenceFingerprint } from '@/domain/assessment/assessmentEvidence';
 import type { FitnessAssessmentDraft } from '@/domain/assessment/types';
 import { isDateOnly } from '@/domain/calendar/dateOnly';
+import type { PacePrescription, PaceRange } from '@/domain/coaching/coachingEngineContracts';
+import { normalizeCoachingEvidence } from '@/domain/coaching/normalizeEvidence';
+import { calculatePacePrescription } from '@/domain/coaching/paceCalculator';
 import type { HalfMarathonResearchSimulation } from '@/domain/planning/halfMarathonDraft';
-import { validateMultiDistancePolicy } from '@/domain/planning/multiDistancePolicy';
+import { validateMultiDistancePolicy, type PolicyWorkoutStep, type ScheduledPolicyWorkout } from '@/domain/planning/multiDistancePolicy';
 import {
   preparedPlanCandidateIdentityKey,
   type PreparedPlanCandidate,
@@ -289,9 +292,12 @@ function candidateView(candidate: PreparedPlanCandidate<PreparedPlanPayload>, fa
 /**
  * Older prepared candidates deliberately remain durable and visible. When the
  * runner evidence is unchanged, a newer application version may add
- * presentation-only guidance without replacing the saved calendar. The
- * structural signature prevents this path from changing dates, durations,
- * repetitions, or event distances.
+ * presentation-only guidance without replacing the saved calendar. For
+ * event-distance and half-marathon payloads, pace is mapped onto the existing
+ * authored steps directly: a newer generator may legitimately have a different
+ * structural calendar, so matching a generated successor is not required.
+ * Nothing here writes to the repository or changes dates, targets, durations,
+ * repetitions, requirements, or policies.
  */
 function enrichPreparedPayloadPresentation(
   candidate: PreparedPlanCandidate<PreparedPlanPayload>,
@@ -299,14 +305,128 @@ function enrichPreparedPayloadPresentation(
   currentEvidenceFingerprint: string,
 ): PreparedPlanPayload {
   if (!facts.draft || candidate.provenance.sourceEvidenceFingerprint !== currentEvidenceFingerprint) return candidate.payload;
-  const generated = generatePayload(facts, candidate.selection, {
-    persist: false,
-    nowDate: candidate.provenance.generatedOn,
-    evaluationDate: candidate.provenance.generatedOn,
+  if (candidate.payload.kind === 'experimental_5k') {
+    const generated = generatePayload(facts, candidate.selection, {
+      persist: false,
+      nowDate: candidate.provenance.generatedOn,
+      evaluationDate: candidate.provenance.generatedOn,
+    });
+    if (generated.kind !== 'generated') return candidate.payload;
+    if (calendarStructureSignature(candidate.payload) !== calendarStructureSignature(generated.value.payload)) return candidate.payload;
+    return generated.value.payload;
+  }
+  const evaluationDate = candidate.provenance.generatedOn;
+  const targetDistanceMeters = targetDistanceMetersForPayload(candidate.payload);
+  if (!isDateOnly(evaluationDate) || targetDistanceMeters === null) return candidate.payload;
+  const evidence = normalizeCoachingEvidence(facts.draft, evaluationDate);
+  const prescription = calculatePacePrescription({
+    evidence,
+    targetTimeSeconds: positiveNumber(facts.draft.targetTimeSeconds),
+    targetDistanceMeters,
+    evaluationDate,
   });
-  if (generated.kind !== 'generated') return candidate.payload;
-  if (calendarStructureSignature(candidate.payload) !== calendarStructureSignature(generated.value.payload)) return candidate.payload;
-  return generated.value.payload;
+  return addPresentationPaceToPayload(candidate.payload, prescription);
+}
+
+function targetDistanceMetersForPayload(payload: PreparedPlanPayload): number | null {
+  if (payload.kind === 'event_distance') {
+    return payload.candidate.goalFamily === '5k' ? 5_000 : payload.candidate.goalFamily === '10k' ? 10_000 : 42_195;
+  }
+  if (payload.kind === 'half_marathon') return 21_097.5;
+  return null;
+}
+
+type TrainingPaceRanges = Readonly<{
+  easy: PaceRange | null;
+  steady: PaceRange | null;
+  threshold: PaceRange | null;
+  interval: PaceRange | null;
+}>;
+
+function trainingPaceRanges(prescription: PacePrescription): TrainingPaceRanges {
+  // Preserve the engine's evidence priority: only calibrated or estimated
+  // prescriptions carry training ranges. Goal pace is handled separately.
+  const available = (prescription.state === 'calibrated' || prescription.state === 'estimated')
+    && prescription.paceRanges.length > 0;
+  const find = (label: string): PaceRange | null => available
+    ? prescription.paceRanges.find((range) => range.label === label) ?? null
+    : null;
+  return { easy: find('easy'), steady: find('steady'), threshold: find('threshold'), interval: find('interval') };
+}
+
+function addPresentationPaceToPayload(payload: PreparedPlanPayload, prescription: PacePrescription): PreparedPlanPayload {
+  const ranges = trainingPaceRanges(prescription);
+  const goalPaceRange = prescription.goalPaceRange ?? null;
+  if (payload.kind === 'event_distance') {
+    const weeks = payload.candidate.weeks.map((week) => ({
+      ...week,
+      workouts: week.workouts.map((workout) => addPresentationPaceToWorkout(workout, ranges, goalPaceRange)),
+    }));
+    return { ...payload, candidate: { ...payload.candidate, weeks } };
+  }
+  if (payload.kind === 'half_marathon') {
+    const weeks = payload.simulation.weeks.map((week) => ({
+      ...week,
+      workouts: week.workouts.map((workout) => addPresentationPaceToWorkout(workout, ranges, goalPaceRange)),
+    }));
+    return { ...payload, simulation: { ...payload.simulation, weeks } };
+  }
+  return payload;
+}
+
+function addPresentationPaceToWorkout(
+  workout: ScheduledPolicyWorkout,
+  ranges: TrainingPaceRanges,
+  goalPaceRange: PaceRange | null,
+): ScheduledPolicyWorkout {
+  const norwegian = isNorwegianWorkout(workout);
+  let changed = false;
+  const steps = workout.steps.map((step) => {
+    if (step.paceRange !== undefined) return step;
+    const paceRange = paceRangeForStep(workout, step, ranges, goalPaceRange, norwegian);
+    if (paceRange === null) return step;
+    changed = true;
+    return { ...step, paceRange };
+  });
+  return changed ? { ...workout, steps } : workout;
+}
+
+function paceRangeForStep(
+  workout: ScheduledPolicyWorkout,
+  step: PolicyWorkoutStep,
+  ranges: TrainingPaceRanges,
+  goalPaceRange: PaceRange | null,
+  norwegian: boolean,
+): PaceRange | null {
+  const stepKind: string = step.kind;
+  const text = `${workout.role} ${workout.purpose} ${stepKind} ${step.purpose} ${step.instruction} ${step.effort ?? ''}`.toLowerCase();
+  // A walking recovery keeps its effort cue and never receives a running pace.
+  if (stepKind === 'walk' || /\bwalk/.test(text)) return null;
+  // Event pace comes only from an actual goalPaceRange; training ranges never
+  // substitute for it.
+  if (workout.role === 'event' || stepKind === 'event') return goalPaceRange;
+  if (stepKind === 'warmup' || stepKind === 'cooldown') return null;
+  if (stepKind === 'recovery') return ranges.easy;
+  if (stepKind !== 'work') return null;
+  if (workout.role === 'tempo' || /\bsteady\b|\btempo\b/.test(text)) return ranges.steady;
+  if (workout.role === 'quality') {
+    if (norwegian || /\bnorwegian\b|\binterval\b/.test(text)) return ranges.interval;
+    return ranges.threshold;
+  }
+  return ranges.easy;
+}
+
+function isNorwegianWorkout(workout: ScheduledPolicyWorkout): boolean {
+  if (workout.role !== 'quality') return false;
+  const text = `${workout.purpose} ${workout.steps.map((step) => `${step.instruction} ${step.purpose}`).join(' ')}`.toLowerCase();
+  if (text.includes('norwegian')) return true;
+  return workout.steps.filter((step) => step.kind === 'work').length >= 4
+    && workout.steps.filter((step) => step.kind === 'recovery').length >= 3;
+}
+
+function positiveNumber(value: string): number | null {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 function calendarStructureSignature(payload: PreparedPlanPayload): string {

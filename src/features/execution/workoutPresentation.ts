@@ -50,7 +50,7 @@ export function presentAuthoredWorkout(prescription: AuthoredPrescription, role:
   return { title, category, accent, summary: parts.length ? parts.join(' · ') : prescription.purpose, target: formatTarget(prescription, units) };
 }
 
-export function presentPreviewWorkout(session: First5kDraftSession, easyRange: PaceRange | null = null): WorkoutPresentation {
+export function presentPreviewWorkout(session: First5kDraftSession, _easyRange: PaceRange | null = null): WorkoutPresentation {
   const event = session.distanceMeters === 5000;
   const run = session.steps.find((step) => step.kind === 'run');
   const walk = session.steps.find((step) => step.kind === 'walk');
@@ -59,16 +59,11 @@ export function presentPreviewWorkout(session: First5kDraftSession, easyRange: P
   const runAmount = run ? `${formatSeconds(run.seconds ?? 0)}${run.repeats > 1 ? ` × ${run.repeats}` : ''}` : null;
   const running = runAmount ? `${runAmount} run` : null;
   const recovery = walk ? `${formatSeconds(walk.seconds ?? 0)} walk${walk.repeats > 1 ? ` × ${walk.repeats}` : ''}` : null;
-  // Pace guidance is additive and only ever attached to running steps. Walking
-  // recovery keeps its effort cue and never receives a fabricated running pace.
-  const pacedRun = !event && runAmount && easyRange
-    ? `Run ${runAmount} at ${formatPaceRange(easyRange)}`
-    : null;
   return {
     title: event ? '5K completion event' : isRunWalk && isLonger ? 'Longer run / walk' : isRunWalk ? 'Run / walk intervals' : 'Easy run',
     category: event ? 'Completion event' : isRunWalk ? 'Run / walk' : 'Easy running',
     accent: event ? 'event' : isRunWalk ? 'coral' : isLonger ? 'moss' : 'lavender',
-    summary: event ? '5K · time is not prescribed' : [pacedRun ?? running, recovery].filter(Boolean).join(' · '),
+    summary: event ? '5K · time is not prescribed' : [running, recovery].filter(Boolean).join(' · '),
     target: event ? '5K' : session.durationSeconds === null ? null : formatSeconds(session.durationSeconds),
   };
 }

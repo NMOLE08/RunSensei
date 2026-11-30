@@ -18,7 +18,7 @@ export type ResearchPlanWorkout = Readonly<{
   accent: WorkoutAccent;
   timeline: readonly WorkoutTimelineSection[];
   requirement: SessionRequirement;
-  /** Additive pace wording, e.g. min/km with an equivalent km/h. */
+  /** Compact additive pace wording, e.g. Pace · 6:30–7:00 min/km. */
   paceGuidance: string | null;
   /** Estimated distance for a duration-authored long run; the duration stays authoritative. */
   expectedDistanceKm: { minKm: number; maxKm: number } | null;
@@ -48,32 +48,25 @@ export function displayGoal(goal: string): string {
 
 export function presentBeginner5kPlan(value: { inputFingerprint: string; pathway: { id: string; version: string }; scheduleAnchor: string; sessions: readonly First5kDraftSession[]; feasibility: { selectedWeekdays: readonly number[] }; personalizedGuidance?: PersonalizedPaceGuidance | null }): ResearchPlanPresentation {
   const easyRange = value.personalizedGuidance?.ranges.find((range) => range.label === 'easy') ?? null;
-  const guidanceLabel = easyRange === null
-    ? null
-    : value.personalizedGuidance?.confidence === 'estimated'
-      ? `Estimated at ${formatPaceRange(easyRange)} (lower confidence).`
-      : `At ${formatPaceRange(easyRange)}.`;
   return {
     id: `${value.inputFingerprint}:${value.pathway.id}@${value.pathway.version}:${value.scheduleAnchor}:${value.sessions[0]?.date ?? ''}`,
     kind: 'beginner_5k', goalLabel: '5K', title: 'Beginner 5K · Run/Walk',
-    purpose: easyRange
-      ? 'Twelve-week calendar with effort cues and personalized pace estimates.'
-      : 'Twelve-week calendar paced by comfortable effort because suitable pace evidence is not available.',
+    purpose: 'Twelve-week calendar with authored run/walk sessions and effort cues.',
     policyReference: `${value.pathway.id}@${value.pathway.version}`,
     researchOnly: true, weeks: 12, trainingFrequency: value.feasibility.selectedWeekdays.length, transition: null,
     workouts: value.sessions.map((session) => {
-      const workout = presentPreviewWorkout(session, easyRange);
+      const workout = presentPreviewWorkout(session);
       const runSeconds = session.steps
         .filter((step) => step.kind === 'run' && step.seconds !== null)
         .reduce((total, step) => total + (step.seconds ?? 0) * step.repeats, 0);
-      const expectedDistanceKm = easyRange && runSeconds > 0
+      const expectedDistanceKm = easyRange && runSeconds > 0 && session.code === 'C'
         ? expectedDistanceRange(runSeconds, easyRange)
         : null;
-      const paceGuidance = session.distanceMeters === 5000 || guidanceLabel === null
+      const paceGuidance = session.distanceMeters === 5000 || easyRange === null
         ? null
         : expectedDistanceKm
-          ? `${guidanceLabel} Estimated running distance ${formatDistanceRange(expectedDistanceKm)}; walking distance is excluded.`
-          : guidanceLabel;
+          ? `Pace · ${formatPaceRange(easyRange)} · est. ${formatDistanceRange(expectedDistanceKm)}`
+          : `Pace · ${formatPaceRange(easyRange)}`;
       return {
         id: `${session.week}:${session.code}`, date: session.date, week: session.week, ...workout,
         timeline: presentPreviewTimeline(session, easyRange),
@@ -107,12 +100,11 @@ export function presentPolicyWorkout(workout: ScheduledPolicyWorkout): ResearchP
   const expectedDistanceKm = workout.role === 'long' && durationTarget !== null && firstPace !== null
     ? expectedDistanceRange(durationTarget, firstPace)
     : null;
-  const paceLabel = workout.role === 'event' ? 'Goal pace' : workout.role === 'long' ? 'Long-run pace' : workout.role === 'quality' ? 'Quality pace' : 'Easy pace';
   const paceGuidance = firstPace === null
     ? null
-    : expectedDistanceKm !== null && durationTarget !== null
-      ? `Expected ${formatDistanceRange(expectedDistanceKm)} in ${formatSeconds(durationTarget)} at ${formatPaceRange(firstPace)}.`
-      : `${paceLabel} ${formatPaceRange(firstPace)}.`;
+    : expectedDistanceKm !== null
+      ? `Pace · ${formatPaceRange(firstPace)} · est. ${formatDistanceRange(expectedDistanceKm)}`
+      : `Pace · ${formatPaceRange(firstPace)}`;
   return {
     id: `${workout.week}:${workout.slot}:${workout.date}`, date: workout.date, week: workout.week, title, category,
     summary: workout.purpose, target: workout.target.kind === 'duration_seconds' ? formatSeconds(workout.target.value) : workout.target.kind === 'distance_meters' ? `${(workout.target.value / 1000).toFixed(workout.target.value % 1000 === 0 ? 0 : 3)} km` : total === null ? null : formatSeconds(total),
