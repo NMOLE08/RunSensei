@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
+import { trackerOnly } from '@/config/productMode';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -9,6 +10,8 @@ import { colors, fontFamily } from '@/design/tokens';
 import '@/application/backgroundGpsTask';
 
 export default function RootLayout() {
+  const segments = useSegments();
+  const darkTracker = trackerOnly && (segments[0] === '(tabs)' || segments[0] === 'run' || segments[0] === 'activity');
   useEffect(() => {
     void import('@/ai/runtime/localModel').then(async ({ localModelManager }) => {
       const state = await localModelManager.inspect();
@@ -29,7 +32,8 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[sessionId]" options={{ title: 'Workout detail' }} />
         <Stack.Screen name="training/[sessionId]" options={{ title: 'Start workout' }} />
-        <Stack.Screen name="run" options={{ title: 'Outdoor run' }} />
+        <Stack.Screen name="run" options={{ headerShown: false }} />
+        <Stack.Screen name="activity/[activityId]" options={{ headerShown: false }} />
         <Stack.Screen name="research-guided/[blockId]/[assignmentId]" options={{ title: 'Guided workout' }} />
         <Stack.Screen name="integrations/strava" options={{ title: 'Connected apps' }} />
         <Stack.Screen name="ai/model" options={{ title: 'Local AI model' }} />
@@ -43,7 +47,7 @@ export default function RootLayout() {
         <Stack.Screen name="developer/plan-generation-lab" options={{ title: 'Plan Generation Lab' }} />
         <Stack.Screen name="developer/talking-jett-lab" options={{ title: 'Talking Jett Lab' }} />
       </Stack></AuthBoundary></AuthProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={darkTracker ? 'light' : 'dark'} />
     </SafeAreaProvider>
   );
 }
