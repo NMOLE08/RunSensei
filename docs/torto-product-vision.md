@@ -24,4 +24,4 @@ Competitor parity has four separate dimensions: feature availability, usability,
 
 Use original signed APKs to inspect packaged implementation, device exploration to verify visible transitions, official documentation to explain intended behavior, and measured outdoor tests to establish recording quality. Keep these evidence types distinct. Server-side training algorithms and remote feature flags may remain unknown even after APK inspection.
 
-See [the competitor investigation](strava-runna-tracker-comparison.md) for the evidence status and initial gaps. Existing policy review, data ownership, historical metrics and migration safeguards remain in force while working toward this vision.
+See [the tracker improvement plan](tracking-improvement-plan.md) for the reviewed delivery scope and evidence boundaries. Existing policy review, data ownership, historical metrics and migration safeguards remain in force while working toward this vision.

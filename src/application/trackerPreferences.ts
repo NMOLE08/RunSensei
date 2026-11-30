@@ -4,10 +4,14 @@ import { migrate } from '@/data/migrations';
 import { TrainingRepository } from '@/data/repositories';
 import type { UnitSystem } from '@/domain/training/entities';
 
+export function trackerUnitsSettingKey(ownerId: string): string {
+  return `tracker:${ownerId}:units`;
+}
+
 async function preferences(ownerId: string) {
   const db = await openAppDatabase();
   await migrate(db, new Date().toISOString());
-  return { repository: new TrainingRepository(db), key: `tracker:${ownerId}:units` };
+  return { repository: new TrainingRepository(db), key: trackerUnitsSettingKey(ownerId) };
 }
 // Shared across screen hook instances: a focus read after a Settings save must
 // wait for that write, even while Settings is still completing its identity read.

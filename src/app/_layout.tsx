@@ -11,7 +11,8 @@ import '@/application/backgroundGpsTask';
 
 export default function RootLayout() {
   const segments = useSegments();
-  const darkTracker = trackerOnly && (segments[0] === '(tabs)' || segments[0] === 'run' || segments[0] === 'activity');
+  const rootSegment = String(segments[0] ?? '');
+  const darkTracker = trackerOnly && ['(tabs)', 'run', 'activity'].includes(rootSegment);
   useEffect(() => {
     void import('@/ai/runtime/localModel').then(async ({ localModelManager }) => {
       const state = await localModelManager.inspect();

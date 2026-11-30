@@ -31,7 +31,7 @@ No invented weather, calories, heart rate, readiness, shoe mileage or targets. N
 | Native build/UI capture | Coordinator runtime status recorded in the capture manifest beside the screenshots | An absent or fixture screenshot must never be described as a full authenticated/GPS workflow |
 | Local Postgres | Architecture and proposed contracts below | A deployed or already-operational backend |
 
-Primary research files are under /Users/adityajadhav/projects/torto/competitor-research/. Keep APKs and proprietary decompiler output out of the app's Git history; cite retained Evidence IDs in review notes. The older comparison document contains historical web-documentation material; the competitor implementation conclusions used here come from APK evidence only.
+Raw APKs, proprietary decompiler output and machine-specific research workspaces are intentionally excluded from the app's Git history. Competitor implementation conclusions remain research evidence rather than Torto runtime guarantees.
 
 ## 2. APK-only findings that matter
 

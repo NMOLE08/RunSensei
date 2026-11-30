@@ -33,7 +33,9 @@ export default function RunScreen() {
   const finish = () => run(async () => {
     const saved = await finishTracker();
     const checkIn = saved.researchCheckIn ?? (params.researchBlockId && params.assignmentId ? { blockId: params.researchBlockId, assignmentId: params.assignmentId } : null);
-    router.replace(checkIn ? researchWorkoutReturnRoute({ ...checkIn, trackingSessionId: saved.session.id }) as Href : { pathname: '/activity/[activityId]', params: { activityId: saved.session.id } } as Href);
+    router.replace(checkIn
+      ? researchWorkoutReturnRoute({ ...checkIn, trackingSessionId: saved.session.id }) as Href
+      : `/activity/${encodeURIComponent(saved.session.id)}` as Href);
   }, 'finishing');
   const discard = () => Alert.alert('Discard this recording?', 'The run will not appear in local History.', [{ text: 'Keep recording', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { void run(async () => { await discardTracker(); router.replace('/'); }, 'discarding'); } }]);
   const metrics = tracker ? liveRunMetrics(tracker, now) : null;
