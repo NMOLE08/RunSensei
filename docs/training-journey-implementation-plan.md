@@ -31,11 +31,11 @@ Make the approved active Plan screen answer: where the runner is, what is due to
 
 - TypeScript and ESLint on changed files passed. The journey model, execution view model, and workout presentation tests passed.
 - The full Jest run passed 161 of 163 suites. Two older suites still assert retired rollout copy and the former global color palette; those expectations predate this journey work.
-- The Android emulator is 360 dp wide and currently displays a saved half-marathon preview. Reloading confirmed that the preview branch still renders. This account has no active approved plan, so the new active journey, recovery selection, enlarged-text layout, and return from logging could not be inspected visually without changing account data.
+- The Android emulator is 360 dp wide and currently displays a saved half-marathon preview. This account has no active approved plan, so active resolution states and return from logging could not be inspected visually without changing account data.
 - No workouts or activity results were logged during verification.
 
 ## Route-first correction after emulator review
 
 The earlier active-only screen left the user's half-marathon preview on its old calendar. The follow-up implementation uses one workout route for every available event-plan preview (beginner 5K, 10K, half marathon, marathon) and for saved active assignments. Each authored workout is a numbered stop on a vertical winding course. The selected stop has a coral outline and an attached detail panel with its real target, pace guidance when present, and authored steps. Preview stops are never shown as completed. Active stops use saved resolution states and retain direct full-workout and result-logging actions. Blocked, loading, offline, health-hold, and foundation-only branches remain separate.
 
-The Pixel emulator displayed the half-marathon route and confirmed that tapping stop 2 changed the detail panel and opened its steps. A later font-scale restart surfaced development-build native-module/sign-in errors before the enlarged-text Plan view could be inspected; the font scale was restored to 1.0.
+The Pixel emulator displayed the half-marathon route and confirmed that tapping stop 2 changed the detail panel and opened its steps. The Plan route was also inspected at 1.3× system font scale: the week controls, selected stop, target, pace, and step action remained readable. The font scale was restored to 1.0. Development-build native-module/sign-in warnings appeared during intermediate reloads, then the saved account and Plan view restored on relaunch.
