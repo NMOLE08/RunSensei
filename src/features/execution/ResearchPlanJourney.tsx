@@ -11,7 +11,7 @@ import type { ExecutionState } from './viewModel';
 const ROW_HEIGHT = 142;
 const NODE_SIZE = 78;
 const POSITIONS = [0.24, 0.67, 0.78, 0.43, 0.21, 0.60] as const;
-const TITLE_TINTS = ['#FFFDF5', '#F4F0DC', '#E8EFDF'] as const;
+const TITLE_SHADES = ['#F4F0DC', '#D8D2B6', '#FFFBEA'] as const;
 
 type Props = {
   plan: Pick<ResearchPlanPresentation, 'goalLabel' | 'weeks'> & { workouts: readonly (ResearchPlanWorkout & { effortCue?: string })[] };
@@ -136,7 +136,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
             <Pressable accessibilityRole="button" accessibilityLabel={`Workout stop ${index + 1} of ${workouts.length}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${states?.[workout.id] ? `, ${statusLabel(states[workout.id])}` : ''}${next ? ', next scheduled workout' : ''}${active ? ', selected' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Shows this workout's details below the course" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, states?.[workout.id] === 'completed' && styles.stopComplete, states?.[workout.id] === 'partial' && styles.stopPartial, states?.[workout.id] === 'skipped' && styles.stopSkipped, states?.[workout.id] === 'past_unresolved' && styles.stopReview, active && styles.stopSelected, next && !active && styles.stopNext, pressed && styles.stopPressed]}>
               <AppText style={[styles.stopNumber, active && styles.stopNumberSelected]}>{states?.[workout.id] === 'completed' ? '✓' : index + 1}</AppText>
             </Pressable>
-            <AppText numberOfLines={2} style={[styles.stopName, { color: TITLE_TINTS[index % TITLE_TINTS.length] }]}>{workout.title}</AppText>
+            <AppText numberOfLines={2} style={[styles.stopName, { color: TITLE_SHADES[index % TITLE_SHADES.length] }]}>{workout.title}</AppText>
             {states?.[workout.id] && states[workout.id] !== 'future' && states[workout.id] !== 'scheduled' ? <AppText style={styles.nextTag}>{statusLabel(states[workout.id])}</AppText> : next && <AppText style={styles.nextTag}>NEXT RUN</AppText>}
           </View>;
         })}
