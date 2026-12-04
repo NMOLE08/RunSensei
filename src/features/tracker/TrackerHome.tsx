@@ -99,10 +99,12 @@ function PlanNextStep({ availability }: { availability: NonNullable<ReturnType<t
 function formatWorkoutDate(date: string) { return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }); }
 
 function WorkoutDetails({ workout }: { workout: ResearchPlanWorkout }) {
+  const normalize = (value: string | undefined) => (value ?? '').trim().toLowerCase().replace(/running/g, 'run');
+  const summary = normalize(workout.summary);
+  const showSummary = summary !== '' && summary !== normalize(workout.title) && summary !== normalize(workout.category);
   return <View style={styles.workout}>
-    <AppText style={styles.workoutCategory}>{workout.category}</AppText>
     <AppText style={styles.workoutTitle}>{workout.title}</AppText>
-    <AppText style={styles.copy}>{workout.summary}</AppText>
+    {showSummary && <AppText style={styles.copy}>{workout.summary}</AppText>}
     <AppText style={styles.copy}>Target: {workout.target ?? '—'}</AppText>
     {workout.paceGuidance && <AppText style={styles.copy}>{workout.paceGuidance}</AppText>}
   </View>;
