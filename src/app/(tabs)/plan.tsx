@@ -10,6 +10,7 @@ import { assignmentsForWeek, dayStripDates, localDateOnly, sessionsForDate, week
 import { SessionCard, StateCard } from '@/features/execution/components';
 import { journeyWorkoutSummary, presentAuthoredWorkout } from '@/features/execution/workoutPresentation';
 import { TrainingJourneyOverview } from '@/features/execution/TrainingJourneyOverview';
+import { ActiveTrainingJourney } from '@/features/execution/ActiveTrainingJourney';
 import { nextScheduledAssignments, publishedWeekStops } from '@/features/execution/trainingJourney';
 import { usePlanAvailability } from '@/features/execution/usePlanAvailability';
 import { PlanAvailabilityCard } from '@/features/execution/PlanAvailabilityCard';
@@ -109,7 +110,8 @@ function AccountPlanScreen() {
     if (experimental5kPreviewEnabled && goal === '5k' && publication?.preview) {
       const preview = publication.preview;
       const programmeIdentity = programmeSelectionIdentity(previewIdentity, { kind: 'beginner_5k', policyReference: `${preview.pathway.id}@${preview.pathway.version}`, id: `${preview.scheduleAnchor}:${preview.sessions[0]?.date ?? ''}:${preview.sessions.at(-1)?.date ?? ''}` });
-      return <Screen><PreparedPlanCandidateNotice value={preparedCandidate} /><Experimental5kPreviewCard value={preview} selectedWeek={selectedPreviewWeek(previewWeeks, programmeIdentity, 12)} onSelectedWeekChange={(week) => selectPreviewWeek(programmeIdentity, 12, week)} onRegenerate={regeneratePreparedPlan} canPublish={publication.canPublish} onPublish={publishWeekOne} publishing={publishing} publicationError={publicationError} /></Screen>;
+      const card = <Experimental5kPreviewCard value={preview} selectedWeek={selectedPreviewWeek(previewWeeks, programmeIdentity, 12)} onSelectedWeekChange={(week) => selectPreviewWeek(programmeIdentity, 12, week)} onRegenerate={regeneratePreparedPlan} canPublish={publication.canPublish} onPublish={publishWeekOne} publishing={publishing} publicationError={publicationError} leading={<PreparedPlanCandidateNotice value={preparedCandidate} />} />;
+      return preview.kind === 'preview' ? card : <Screen><PreparedPlanCandidateNotice value={preparedCandidate} />{card}</Screen>;
     }
     const eventDistanceCandidate = availability.data.eventDistanceCandidate;
     if ((goal === '10k' || goal === 'marathon') && eventDistanceCandidate) {
@@ -117,14 +119,15 @@ function AccountPlanScreen() {
         ? programmeSelectionIdentity(previewIdentity, { kind: eventDistanceCandidate.goalFamily, policyReference: `${eventDistanceCandidate.policy.id}@${eventDistanceCandidate.policy.version}`, id: `${eventDistanceCandidate.weeks[0]?.workouts[0]?.date ?? ''}:${eventDistanceCandidate.weeks.at(-1)?.workouts.at(-1)?.date ?? ''}` })
         : `${previewIdentity}:${eventDistanceCandidate.goalFamily}:blocked:${eventDistanceCandidate.reasonCodes.join(':')}`;
       const maximumWeek = eventDistanceCandidate.kind === 'plan' ? eventDistanceCandidate.weeks.length : 1;
-      return <Screen><PreparedPlanCandidateNotice value={preparedCandidate} /><EventDistancePlanCard value={eventDistanceCandidate} selectedWeek={selectedPreviewWeek(previewWeeks, candidateIdentity, maximumWeek)} onSelectedWeekChange={(week, max) => selectPreviewWeek(candidateIdentity, max, week)} onRegenerate={regeneratePreparedPlan} /></Screen>;
+      const card = <EventDistancePlanCard value={eventDistanceCandidate} selectedWeek={selectedPreviewWeek(previewWeeks, candidateIdentity, maximumWeek)} onSelectedWeekChange={(week, max) => selectPreviewWeek(candidateIdentity, max, week)} onRegenerate={regeneratePreparedPlan} leading={<PreparedPlanCandidateNotice value={preparedCandidate} />} />;
+      return eventDistanceCandidate.kind === 'plan' ? card : <Screen><PreparedPlanCandidateNotice value={preparedCandidate} />{card}</Screen>;
     }
     const halfSimulation = preparedCandidate?.payload.kind === 'half_marathon' ? preparedCandidate.payload.simulation : null;
     if (goal === 'half_marathon' && halfSimulation && previewContext?.pathwayChoice !== 'foundation') {
       const preview = halfSimulation;
       const candidateIdentity = programmeSelectionIdentity(previewIdentity, { kind: 'half_marathon', policyReference: `${preview.policy.id}@${preview.policy.version}`, id: `${preview.weeks[0]?.workouts[0]?.date ?? ''}:${preview.weeks.at(-1)?.workouts.at(-1)?.date ?? ''}` });
       const maximumWeek = preview.weeks.length;
-      return <Screen><PreparedPlanCandidateNotice value={preparedCandidate} />{researchHistory}<ExperimentalHalfMarathonPreviewCard value={preview} selectedWeek={selectedPreviewWeek(previewWeeks, candidateIdentity, maximumWeek)} onSelectedWeekChange={(week, max) => selectPreviewWeek(candidateIdentity, max, week)} onRegenerate={regenerateHalfMarathonPlan} showPathwaySelector={false} pathwayChoice={previewContext?.pathwayChoice ?? null} pathwaySaving={pathwaySaving} pathwayError={pathwayError} onPathwayChoice={choosePathway} /></Screen>;
+      return <ExperimentalHalfMarathonPreviewCard value={preview} selectedWeek={selectedPreviewWeek(previewWeeks, candidateIdentity, maximumWeek)} onSelectedWeekChange={(week, max) => selectPreviewWeek(candidateIdentity, max, week)} onRegenerate={regenerateHalfMarathonPlan} showPathwaySelector={false} pathwayChoice={previewContext?.pathwayChoice ?? null} pathwaySaving={pathwaySaving} pathwayError={pathwayError} onPathwayChoice={choosePathway} leading={<><PreparedPlanCandidateNotice value={preparedCandidate} />{researchHistory}</>} />;
     }
     const blockedHalfCandidate = availability.data.halfMarathonCandidate;
     if (goal === 'half_marathon' && blockedHalfCandidate && previewContext?.pathwayChoice !== 'foundation') {
@@ -140,7 +143,8 @@ function AccountPlanScreen() {
           ? { kind: 'half_marathon', policyReference: `${preview.policy.id}@${preview.policy.version}`, id: `${preview.weeks[0]?.workouts[0]?.date ?? ''}:${preview.weeks.at(-1)?.workouts.at(-1)?.date ?? ''}` }
           : { kind: 'foundation', policyReference: 'blocked', id: preview.reasonCodes.join(':') });
       const maximumWeek = preview.kind === 'foundation_program' ? preview.weeks.length : preview.kind === 'simulation' ? preview.weeks.length : 1;
-      return <Screen><PreparedPlanCandidateNotice value={preparedCandidate} />{researchHistory}<ExperimentalHalfMarathonPreviewCard value={preview} selectedWeek={selectedPreviewWeek(previewWeeks, programmeIdentity, maximumWeek)} onSelectedWeekChange={(week, max) => selectPreviewWeek(programmeIdentity, max, week)} foundation={researchPreview.foundation} showPathwaySelector={false} onRegenerate={regenerateHalfMarathonPlan} pathwayChoice={previewContext?.pathwayChoice ?? null} pathwaySaving={pathwaySaving} pathwayError={pathwayError} onPathwayChoice={choosePathway} /></Screen>;
+      const card = <ExperimentalHalfMarathonPreviewCard value={preview} selectedWeek={selectedPreviewWeek(previewWeeks, programmeIdentity, maximumWeek)} onSelectedWeekChange={(week, max) => selectPreviewWeek(programmeIdentity, max, week)} foundation={researchPreview.foundation} showPathwaySelector={false} onRegenerate={regenerateHalfMarathonPlan} pathwayChoice={previewContext?.pathwayChoice ?? null} pathwaySaving={pathwaySaving} pathwayError={pathwayError} onPathwayChoice={choosePathway} leading={<><PreparedPlanCandidateNotice value={preparedCandidate} />{researchHistory}</>} />;
+      return preview.kind === 'simulation' ? card : <Screen><PreparedPlanCandidateNotice value={preparedCandidate} />{researchHistory}{card}</Screen>;
     }
     if (researchPreview.kind === 'loading') return <Screen>{researchHistory}<AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training plan</AppText><StateCard title="Building your calendar">Comparing your saved information with the available training pathways.</StateCard></Screen>;
     if (researchPreview.kind === 'error') return <Screen>{researchHistory}<AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training plan</AppText><StateCard actionLabel="Try again" onAction={reloadExperimentalHalfPreview} title="Training plan unavailable">{researchPreview.message}</StateCard></Screen>;
@@ -152,7 +156,9 @@ function AccountPlanScreen() {
   if (!data) return <Screen><AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training calendar</AppText><StateCard title="No active plan yet">Your calendar will appear here after an eligible plan is created and activated.</StateCard></Screen>;
   if (data.snapshot.plan.recommendationState !== 'active') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard actionLabel="Review plan" onAction={() => router.push('/plan-review' as Href)} title={data.snapshot.plan.recommendationState === 'health_hold' ? 'Training is paused' : 'Plan needs review'}>{data.snapshot.plan.recommendationState === 'health_hold' ? 'A reported concern keeps future workout recommendations paused.' : 'Review the saved activity and validate the remaining schedule before training continues.'}</StateCard></Screen>;
 
-  return <ActiveJourney data={data} selectedDate={selectedDate} linkedDate={Boolean(date && isDateOnly(date))} />;
+  return data.snapshot.assignments.length
+    ? <ActiveTrainingJourney data={data} selectedDate={selectedDate} />
+    : <ActiveJourney data={data} selectedDate={selectedDate} linkedDate={Boolean(date && isDateOnly(date))} />;
 }
 
 type ActivePlanData = NonNullable<ReturnType<typeof useActivePlan>['data']>;

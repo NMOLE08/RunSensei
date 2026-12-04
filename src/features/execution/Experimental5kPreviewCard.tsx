@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { AppText, Button, Card, Disclosure } from '@/design/components';
@@ -6,8 +6,7 @@ import type { CurrentExperimental5kPreview } from '@/application/experimental5kP
 import type { First5kDraftSession } from '@/domain/planning/first5kPolicyPack';
 import { colors, spacing } from '@/design/tokens';
 import { editPathForRequirement, targetForOnboardingRequirement, type OnboardingRequirement } from '@/domain/assessment/onboardingRequirements';
-import { formatSeconds } from './workoutPresentation';
-import { PlanSummaryCard, PlanWeekCalendar, PlanWorkoutSummaryCard } from './ResearchPlanComponents';
+import { ResearchPlanJourney } from './ResearchPlanJourney';
 import { presentBeginner5kPlan } from './researchPlanPresentation';
 import { internalBeginner5kCoachingReview } from '@/config/internalCoachingReview';
 
@@ -43,9 +42,9 @@ const reasonCopy: Record<string, string> = {
   longest_session_below_candidate_minimum: 'The continuous-running draft requires a longer recent session. Torto will not substitute a workload.',
 };
 
-export function Experimental5kPreviewCard({ value, selectedWeek, onSelectedWeekChange, onRegenerate, canPublish = false, onPublish, publishing = false, publicationError = null }: { value: CurrentExperimental5kPreview; selectedWeek?: number; onSelectedWeekChange?: (week: number) => void; onRegenerate: () => void; canPublish?: boolean; onPublish?: () => void; publishing?: boolean; publicationError?: string | null }) {
+export function Experimental5kPreviewCard({ value, selectedWeek, onSelectedWeekChange, onRegenerate, canPublish = false, onPublish, publishing = false, publicationError = null, leading }: { value: CurrentExperimental5kPreview; selectedWeek?: number; onSelectedWeekChange?: (week: number) => void; onRegenerate: () => void; canPublish?: boolean; onPublish?: () => void; publishing?: boolean; publicationError?: string | null; leading?: ReactNode }) {
   if (value.kind !== 'preview') return <BlockedPreview value={value} onRegenerate={onRegenerate} />;
-  return <Preview value={value} selectedWeek={selectedWeek} onSelectedWeekChange={onSelectedWeekChange} onRegenerate={onRegenerate} canPublish={canPublish} onPublish={onPublish} publishing={publishing} publicationError={publicationError} />;
+  return <Preview value={value} selectedWeek={selectedWeek} onSelectedWeekChange={onSelectedWeekChange} onRegenerate={onRegenerate} canPublish={canPublish} onPublish={onPublish} publishing={publishing} publicationError={publicationError} leading={leading} />;
 }
 
 function BlockedPreview({ value, onRegenerate }: { value: Exclude<CurrentExperimental5kPreview, { kind: 'preview' }>; onRegenerate: () => void }) {
@@ -88,26 +87,26 @@ function requirementFor5kReason(reasons: readonly string[]): OnboardingRequireme
   return null;
 }
 
-function Preview({ value, selectedWeek, onSelectedWeekChange, onRegenerate, canPublish, onPublish, publishing, publicationError }: { value: Extract<CurrentExperimental5kPreview, { kind: 'preview' }>; selectedWeek?: number; onSelectedWeekChange?: (week: number) => void; onRegenerate: () => void; canPublish: boolean; onPublish?: () => void; publishing: boolean; publicationError: string | null }) {
-  const [uncontrolledWeek, setUncontrolledWeek] = useState(initialPreviewWeek); const [expanded, setExpanded] = useState<string | null>(null);
+function Preview({ value, selectedWeek, onSelectedWeekChange, onRegenerate, canPublish, onPublish, publishing, publicationError, leading }: { value: Extract<CurrentExperimental5kPreview, { kind: 'preview' }>; selectedWeek?: number; onSelectedWeekChange?: (week: number) => void; onRegenerate: () => void; canPublish: boolean; onPublish?: () => void; publishing: boolean; publicationError: string | null; leading?: ReactNode }) {
+  const [uncontrolledWeek, setUncontrolledWeek] = useState(initialPreviewWeek);
   const plan = useMemo(() => presentBeginner5kPlan(value), [value]);
   const week = Math.max(1, Math.min(12, selectedWeek ?? uncontrolledWeek));
   const setWeek = (next: number) => onSelectedWeekChange ? onSelectedWeekChange(Math.max(1, Math.min(12, next))) : setUncontrolledWeek(Math.max(1, Math.min(12, next)));
-  const sessions = value.sessions.filter((session) => session.week === week);
-  const recoveryWeek = week === 4 || week === 8;
-  const weekTotal = sessions.reduce((total, session) => total + (session.durationSeconds ?? 0), 0);
-  return <>
-    <PlanSummaryCard plan={plan} status="Personalized calendar generated from your saved profile." />
-    <Card style={styles.experimentalCard}>
-      <View style={styles.heroTop}><View style={styles.heroCopy}><AppText variant="meta">{previewPathwayLabel(value.pathway.id)}</AppText><AppText variant="title">Your training plan</AppText><AppText style={styles.heroDescription}>Three sessions each week with progressive run/walk training and comfortable-effort cues.</AppText></View><View style={styles.heroWeek}><AppText variant="label">12</AppText><AppText variant="meta">WEEKS</AppText></View></View>
+  return <ResearchPlanJourney
+    plan={plan}
+    leading={leading}
+    selectedWeek={week}
+    onWeekChange={setWeek}
+    primaryAction={canPublish && onPublish ? { label: publishing ? 'Activating plan…' : 'Activate approved Week 1', disabled: publishing, onPress: onPublish } : undefined}
+    footer={<Card>
       <AppText variant="meta">TRAINING DAYS · {value.feasibility.selectedWeekdays.map((day) => days[day]).join(' · ')}</AppText>
+      {publicationError && <AppText style={styles.error}>{publicationError}</AppText>}
       {__DEV__ && <Disclosure title="Technical details" summary="Developer-only plan information"><AppText variant="meta">STRICT GATE · {value.strictProductionGate.kind.replaceAll('_', ' ').toUpperCase()}</AppText><AppText variant="meta">CURRENT POLICY · {value.pathway.id}@{value.pathway.version}</AppText><AppText variant="meta">SUPPLIED REVIEW REFERENCE · {internalBeginner5kCoachingReview.reviewedPolicy}</AppText><AppText variant="meta">REVIEWER · {internalBeginner5kCoachingReview.reviewerId} · {internalBeginner5kCoachingReview.decision.toUpperCase()}</AppText><AppText variant="meta">EXACT POLICY / CRYPTOGRAPHIC MATCH · INCOMPLETE</AppText></Disclosure>}
-    </Card>
-    <PlanWeekCalendar plan={plan} week={week} onWeekChange={setWeek} selectedWorkoutId={expanded} onSelectWorkout={(id) => setExpanded((current) => current === id ? null : id)} recoveryLabel={recoveryWeek ? 'Recovery week' : null} />
-    {weekTotal > 0 && <Card style={styles.weekCard}><View style={styles.weekFacts}><AppText variant="meta">{sessions.length} SESSIONS</AppText><AppText variant="meta">{formatSeconds(weekTotal)} SCHEDULED</AppText></View>{recoveryWeek && <AppText style={styles.recovery}>Recovery week: this protected lower-load structure comes from the draft policy pack.</AppText>}</Card>}
-    {plan.workouts.filter((workout) => workout.week === week).map((workout) => <PlanWorkoutSummaryCard key={workout.id} workout={workout} expanded={expanded === workout.id} onToggle={() => setExpanded((current) => current === workout.id ? null : workout.id)} />)}
-    <Card>{publicationError && <AppText style={styles.error}>{publicationError}</AppText>}{canPublish && onPublish && <Button label={publishing ? 'Activating plan…' : 'Activate approved Week 1'} disabled={publishing} onPress={onPublish} />}<Button label="Refresh plan" tone="secondary" disabled={publishing} onPress={onRegenerate} /><Button label="Edit running information" tone="secondary" disabled={publishing} onPress={() => router.push('/onboarding/running?returnTo=/plan' as Href)} /><Button label="Start a run" disabled={publishing} onPress={() => router.push('/run?mode=run' as Href)} /></Card>
-  </>;
+      <Button label="Refresh plan" tone="secondary" disabled={publishing} onPress={onRegenerate} />
+      <Button label="Edit running information" tone="secondary" disabled={publishing} onPress={() => router.push('/onboarding/running?returnTo=/plan' as Href)} />
+      <Button label="Start a run" disabled={publishing} onPress={() => router.push('/run?mode=run' as Href)} />
+    </Card>}
+  />;
 }
 
 export function initialPreviewWeek() { return 1; }

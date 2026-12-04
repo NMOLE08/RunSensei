@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { router, type Href } from 'expo-router';
 import { AppText, Button, Card } from '@/design/components';
 import type { EventDistanceCandidate } from '@/application/eventDistanceCandidate';
-import { PlanSummaryCard, PlanWeekCalendar, PlanWorkoutSummaryCard } from './ResearchPlanComponents';
+import { ResearchPlanJourney } from './ResearchPlanJourney';
 import { planBlockerExplanation, primaryPlanBlockerFor } from './planBlockerRouting';
 import { presentPolicyResearchPlan } from './researchPlanPresentation';
 
@@ -20,12 +20,12 @@ const reasonCopy: Record<string, string> = {
   health_hold: 'A health-related answer requires review before Torto can show this programme.',
 };
 
-export function EventDistancePlanCard({ value, selectedWeek, onSelectedWeekChange, onRegenerate }: { value: EventDistanceCandidate; selectedWeek: number; onSelectedWeekChange: (week: number, maximumWeek: number) => void; onRegenerate: () => void }) {
+export function EventDistancePlanCard({ value, selectedWeek, onSelectedWeekChange, onRegenerate, leading }: { value: EventDistanceCandidate; selectedWeek: number; onSelectedWeekChange: (week: number, maximumWeek: number) => void; onRegenerate: () => void; leading?: ReactNode }) {
   if (value.kind === 'blocked') return <Blocked value={value} onRegenerate={onRegenerate} />;
-  return <Calendar value={value} selectedWeek={selectedWeek} onSelectedWeekChange={onSelectedWeekChange} />;
+  return <Calendar value={value} selectedWeek={selectedWeek} onSelectedWeekChange={onSelectedWeekChange} leading={leading} />;
 }
 
-function Calendar({ value, selectedWeek, onSelectedWeekChange }: { value: Extract<EventDistanceCandidate, { kind: 'plan' }>; selectedWeek: number; onSelectedWeekChange: (week: number, maximumWeek: number) => void }) {
+function Calendar({ value, selectedWeek, onSelectedWeekChange, leading }: { value: Extract<EventDistanceCandidate, { kind: 'plan' }>; selectedWeek: number; onSelectedWeekChange: (week: number, maximumWeek: number) => void; leading?: ReactNode }) {
   const plan = useMemo(() => presentPolicyResearchPlan({
     id: `${value.policy.id}@${value.policy.version}:${value.weeks[0]?.workouts[0]?.date ?? ''}`,
     kind: value.goalFamily,
@@ -38,15 +38,8 @@ function Calendar({ value, selectedWeek, onSelectedWeekChange }: { value: Extrac
     transition: null,
     workouts: value.weeks.flatMap((week) => week.workouts),
   }), [value]);
-  const [expanded, setExpanded] = useState<string | null>(null);
   const week = Math.max(1, Math.min(plan.weeks, selectedWeek));
-  const current = value.weeks[week - 1];
-  const workouts = plan.workouts.filter((workout) => workout.week === week);
-  return <>
-    <PlanSummaryCard plan={plan} status="Personalized calendar generated from your saved profile." />
-    <PlanWeekCalendar plan={plan} week={week} onWeekChange={(next) => onSelectedWeekChange(next, plan.weeks)} selectedWorkoutId={expanded} onSelectWorkout={(id) => setExpanded((currentId) => currentId === id ? null : id)} recoveryLabel={current?.recoveryWeek ? 'Recovery week' : current?.taper ? 'Taper' : null} />
-    {workouts.map((workout) => <PlanWorkoutSummaryCard key={workout.id} workout={workout} expanded={expanded === workout.id} onToggle={() => setExpanded((currentId) => currentId === workout.id ? null : workout.id)} />)}
-  </>;
+  return <ResearchPlanJourney plan={plan} selectedWeek={week} onWeekChange={(next) => onSelectedWeekChange(next, plan.weeks)} leading={leading} />;
 }
 
 function Blocked({ value, onRegenerate }: { value: Extract<EventDistanceCandidate, { kind: 'blocked' }>; onRegenerate: () => void }) {
