@@ -11,6 +11,7 @@ import type { ExecutionState } from './viewModel';
 const ROW_HEIGHT = 142;
 const NODE_SIZE = 78;
 const POSITIONS = [0.24, 0.67, 0.78, 0.43, 0.21, 0.60] as const;
+const TITLE_TINTS = ['#FFFDF5', '#F4F0DC', '#E8EFDF'] as const;
 
 type Props = {
   plan: Pick<ResearchPlanPresentation, 'goalLabel' | 'weeks'> & { workouts: readonly (ResearchPlanWorkout & { effortCue?: string })[] };
@@ -135,7 +136,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
             <Pressable accessibilityRole="button" accessibilityLabel={`Workout stop ${index + 1} of ${workouts.length}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${states?.[workout.id] ? `, ${statusLabel(states[workout.id])}` : ''}${next ? ', next scheduled workout' : ''}${active ? ', selected' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Shows this workout's details below the course" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, states?.[workout.id] === 'completed' && styles.stopComplete, states?.[workout.id] === 'partial' && styles.stopPartial, states?.[workout.id] === 'skipped' && styles.stopSkipped, states?.[workout.id] === 'past_unresolved' && styles.stopReview, active && styles.stopSelected, next && !active && styles.stopNext, pressed && styles.stopPressed]}>
               <AppText style={[styles.stopNumber, active && styles.stopNumberSelected]}>{states?.[workout.id] === 'completed' ? '✓' : index + 1}</AppText>
             </Pressable>
-            <AppText numberOfLines={2} style={styles.stopName}>{workout.title}</AppText>
+            <AppText numberOfLines={2} style={[styles.stopName, { color: TITLE_TINTS[index % TITLE_TINTS.length] }]}>{workout.title}</AppText>
             {states?.[workout.id] && states[workout.id] !== 'future' && states[workout.id] !== 'scheduled' ? <AppText style={styles.nextTag}>{statusLabel(states[workout.id])}</AppText> : next && <AppText style={styles.nextTag}>NEXT RUN</AppText>}
           </View>;
         })}
@@ -177,7 +178,7 @@ const styles = StyleSheet.create({
   stop: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.butter, borderRadius: 40, borderWidth: 4, elevation: 6, height: NODE_SIZE, justifyContent: 'center', shadowColor: '#111612', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.3, shadowRadius: 0, width: NODE_SIZE },
   stopSelected: { backgroundColor: colors.butter, borderColor: colors.coral, borderWidth: 5, elevation: 10 }, stopNext: { borderColor: colors.coral }, stopPressed: { opacity: 0.75 },
   stopComplete: { backgroundColor: '#65735B', borderColor: '#B8C2B2' }, stopPartial: { backgroundColor: colors.butter }, stopSkipped: { backgroundColor: '#4A4F49', borderColor: '#B8C2B2' }, stopReview: { borderColor: colors.coral },
-  stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberSelected: { color: '#202522' }, stopName: { backgroundColor: '#202722', borderRadius: 7, color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { color: colors.butter, fontSize: 9, fontWeight: '800', marginTop: 2 },
+  stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberSelected: { color: '#202522' }, stopName: { backgroundColor: '#202722', borderRadius: 7, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { color: colors.butter, fontSize: 9, fontWeight: '800', marginTop: 2 },
   detail: { backgroundColor: colors.surface, borderColor: colors.butter, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, elevation: 16, gap: 6, maxHeight: '55%', paddingBottom: 12, paddingHorizontal: 20, paddingTop: 15 },
   detailTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: 6 }, detailEyebrow: { color: colors.butter, flex: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }, detailWeek: { color: colors.mutedInk, fontSize: 10, fontWeight: '700' }, detailTitle: { color: colors.ink, fontSize: 22, fontWeight: '800' }, detailTarget: { color: colors.ink, fontSize: 14, lineHeight: 20 }, detailPace: { color: colors.mutedInk, fontSize: 13, lineHeight: 18 },
   detailAction: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: 12, justifyContent: 'center', marginTop: 5, minHeight: 44 }, detailActionText: { color: '#202522', fontSize: 15, fontWeight: '800' },
