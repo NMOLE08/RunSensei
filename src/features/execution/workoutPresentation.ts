@@ -15,6 +15,16 @@ export type WorkoutPresentation = Readonly<{
   target: string | null;
 }>;
 
+/** Omit a summary only when the title or category already says the same thing. */
+export function journeyWorkoutSummary(workout: WorkoutPresentation): string | null {
+  const summary = workout.summary.trim();
+  if (!summary) return null;
+  const normalized = summary.toLocaleLowerCase();
+  return normalized === workout.title.trim().toLocaleLowerCase()
+    || normalized === workout.category.trim().toLocaleLowerCase()
+    ? null : summary;
+}
+
 export type WorkoutStepIndicator = 'RUN' | 'WALK' | 'REST' | 'EVENT' | 'STEP';
 export type WorkoutTimelineRow = Readonly<{
   id: string;

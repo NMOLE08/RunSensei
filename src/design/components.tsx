@@ -1,5 +1,5 @@
-import { cloneElement, useEffect, useState, type PropsWithChildren, type ReactElement, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
+import { cloneElement, useEffect, useState, type PropsWithChildren, type ReactElement, type ReactNode, type Ref } from 'react';
+import { AccessibilityInfo, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, elevation, fontFamily, motion, premiumRadius, radius, spacing, typography } from '@/design/tokens';
 import type { FixtureSession, FixtureState } from '@/design/fixtures';
@@ -7,9 +7,9 @@ import type { FixtureSession, FixtureState } from '@/design/fixtures';
 type AppTextVariant = 'body' | 'title' | 'section' | 'hero' | 'display' | 'meta' | 'label';
 export function AppText({ variant = 'body', style, ...props }: TextProps & { variant?: AppTextVariant }) { return <Text {...props} maxFontSizeMultiplier={props.maxFontSizeMultiplier ?? 2} style={[styles.text, textVariants[variant], style]} />; }
 
-export function Screen({ children, scroll = true, compact = false, avoidKeyboardOnAndroid = false, backgroundColor = colors.canvas }: PropsWithChildren<{ scroll?: boolean; compact?: boolean; avoidKeyboardOnAndroid?: boolean; backgroundColor?: string }>) {
+export function Screen({ children, scroll = true, compact = false, avoidKeyboardOnAndroid = false, backgroundColor = colors.canvas, scrollRef }: PropsWithChildren<{ scroll?: boolean; compact?: boolean; avoidKeyboardOnAndroid?: boolean; backgroundColor?: string; scrollRef?: Ref<ScrollViewInstance> }>) {
   const body = <View style={[styles.content, compact && styles.contentCompact]}>{children}</View>;
-  const content = scroll ? <ScrollView contentContainerStyle={styles.scrollContent} keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false}>{body}</ScrollView> : <View style={styles.fill}>{body}</View>;
+  const content = scroll ? <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false}>{body}</ScrollView> : <View style={styles.fill}>{body}</View>;
   return <SafeAreaView edges={['left', 'right']} style={[styles.safeArea, { backgroundColor }]}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : avoidKeyboardOnAndroid ? 'height' : undefined} style={styles.fill}>{content}</KeyboardAvoidingView></SafeAreaView>;
 }
 export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) { return <View style={styles.pageHeader}><View style={styles.pageHeaderCopy}>{eyebrow && <AppText variant="meta" style={styles.eyebrow}>{eyebrow}</AppText>}<AppText variant="hero">{title}</AppText>{description && <AppText style={styles.pageDescription}>{description}</AppText>}</View>{action}</View>; }

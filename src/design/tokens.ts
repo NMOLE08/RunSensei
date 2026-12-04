@@ -50,6 +50,17 @@ export const colors = {
   accentWash: '#34211B',
 } as const;
 
+/** Scoped to the active Plan training journey; other surfaces keep the app palette. */
+export const journey = {
+  canvas: '#F2EBDD',
+  surface: '#FFFDF8',
+  ink: '#202522',
+  mutedInk: '#5E665F',
+  divider: '#CFC5B4',
+  moss: '#65735B',
+  coral: '#F16447',
+} as const;
+
 export const spacing = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 24, xl: 32, xxl: 48, section: 40 } as const;
 export const radius = { small: 8, medium: 12, large: 18, pill: 999 } as const;
 export const premiumRadius = { control: 16, card: 24, hero: 32 } as const;

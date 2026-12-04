@@ -1,12 +1,16 @@
-import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { AppText, Button, Card, PageHeader, Screen, SectionHeader } from '@/design/components';
+import { Link, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { AppText, Button, Screen } from '@/design/components';
 import { addCalendarDays } from '@/domain/calendar/operations';
-import { colors, spacing } from '@/design/tokens';
+import { isDateOnly, type DateOnly } from '@/domain/calendar/dateOnly';
+import { journey, spacing } from '@/design/tokens';
 import { useActivePlan } from '@/features/execution/useActivePlan';
 import { assignmentsForWeek, dayStripDates, localDateOnly, sessionsForDate, weekProgressSummary } from '@/features/execution/viewModel';
 import { SessionCard, StateCard } from '@/features/execution/components';
+import { journeyWorkoutSummary, presentAuthoredWorkout } from '@/features/execution/workoutPresentation';
+import { TrainingJourneyOverview } from '@/features/execution/TrainingJourneyOverview';
+import { nextScheduledAssignments, publishedWeekStops } from '@/features/execution/trainingJourney';
 import { usePlanAvailability } from '@/features/execution/usePlanAvailability';
 import { PlanAvailabilityCard } from '@/features/execution/PlanAvailabilityCard';
 import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
@@ -25,15 +29,13 @@ import { acquirePathwaySave, releasePathwaySave } from '@/features/execution/pat
 import { EventDistancePlanCard } from '@/features/execution/EventDistancePlanCard';
 import { PreparedPlanCandidateNotice } from '@/features/execution/PreparedPlanCandidateNotice';
 
-const asDate = (value: string) => value as `${number}-${number}-${number}`;
-
 export default function PlanScreen() {
   const { user } = useAuth();
   return <AccountPlanScreen key={user?.id ?? 'signed-out'} />;
 }
 function AccountPlanScreen() {
   const { date } = useLocalSearchParams<{ date?: string }>();
-  const selectedDate = date ?? localDateOnly();
+  const selectedDate = date && isDateOnly(date) ? date : localDateOnly() as DateOnly;
   const { status, data, error, reload } = useActivePlan();
   const availability = usePlanAvailability();
   const previewContext = availability.data?.previewContext;
@@ -150,76 +152,142 @@ function AccountPlanScreen() {
   if (!data) return <Screen><AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training calendar</AppText><StateCard title="No active plan yet">Your calendar will appear here after an eligible plan is created and activated.</StateCard></Screen>;
   if (data.snapshot.plan.recommendationState !== 'active') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard actionLabel="Review plan" onAction={() => router.push('/plan-review' as Href)} title={data.snapshot.plan.recommendationState === 'health_hold' ? 'Training is paused' : 'Plan needs review'}>{data.snapshot.plan.recommendationState === 'health_hold' ? 'A reported concern keeps future workout recommendations paused.' : 'Review the saved activity and validate the remaining schedule before training continues.'}</StateCard></Screen>;
 
+  return <ActiveJourney data={data} selectedDate={selectedDate} linkedDate={Boolean(date && isDateOnly(date))} />;
+}
+
+type ActivePlanData = NonNullable<ReturnType<typeof useActivePlan>['data']>;
+
+function ActiveJourney({ data, selectedDate, linkedDate }: { data: ActivePlanData; selectedDate: DateOnly; linkedDate: boolean }) {
+  const today = localDateOnly() as DateOnly;
+  const assignments = data.snapshot.assignments;
   const days = dayStripDates(selectedDate);
-  const week = assignmentsForWeek(data.snapshot.assignments, selectedDate);
+  const week = assignmentsForWeek(assignments, selectedDate);
+  const stops = publishedWeekStops(assignments);
+  const progress = weekProgressSummary(assignments, data.resolutions, selectedDate, today);
+  const selectedSessions = sessionsForDate(assignments, data.resolutions, selectedDate, today);
+  const nextAssignments = selectedSessions.length ? [] : nextScheduledAssignments(assignments, selectedDate);
+  const focusSessions = selectedSessions.length
+    ? selectedSessions
+    : nextAssignments.flatMap((assignment) => sessionsForDate([assignment], data.resolutions, assignment.plannedDate, today));
+  const focusDate = focusSessions[0]?.assignment.plannedDate;
   const weekStart = days[0]?.date ?? selectedDate;
   const weekEnd = days[6]?.date ?? selectedDate;
-  const weekHeading = `${new Date(`${weekStart}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })} – ${new Date(`${weekEnd}T12:00:00`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`;
-  const progress = weekProgressSummary(data.snapshot.assignments, data.resolutions, selectedDate, localDateOnly());
-  const selectDate = (next: string) => router.replace(`/plan?date=${next}` as Href);
+  const weekHeading = `${shortDate(weekStart)} – ${shortDate(weekEnd)}`;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const trailTop = useRef<number | null>(null);
+  const rowPositions = useRef(new Map<string, number>());
+  const lastScrolled = useRef<string | null>(null);
+  const [layoutVersion, setLayoutVersion] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(true);
 
-  return <Screen>
-    <PageHeader eyebrow="YOUR PLAN" title="Training plan" description="Your week at a glance." action={<View style={styles.progressBadge}><AppText style={styles.weekCount}>{week.length ? `${progress.completed}/${progress.scheduled}` : '—'}</AppText><AppText variant="meta">DONE</AppText></View>} />
-    <Card style={styles.planOverview}><View style={styles.overviewTop}><View><AppText variant="meta">CURRENT SCHEDULE</AppText><AppText variant="section">{week.length ? `${week.length} workouts this week` : 'No workouts this week'}</AppText></View><AppText variant="meta">{progress.completed ? `${progress.completed} COMPLETED` : 'STARTING OUT'}</AppText></View><AppText style={styles.overviewCopy}>{progress.partial ? `${progress.partial} partially completed session${progress.partial === 1 ? '' : 's'} recorded.` : progress.unreported ? 'A past session has not been reported yet.' : 'Choose a workout below to see its complete steps.'}</AppText></Card>
+  useEffect(() => {
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (mounted) setReduceMotion(value); });
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => { mounted = false; subscription.remove(); };
+  }, []);
+  useEffect(() => {
+    if (!linkedDate || lastScrolled.current === selectedDate) return;
+    const row = rowPositions.current.get(selectedDate);
+    if (trailTop.current === null || row === undefined) return;
+    scrollRef.current?.scrollTo({ y: Math.max(0, trailTop.current + row - 24), animated: !reduceMotion });
+    lastScrolled.current = selectedDate;
+  }, [layoutVersion, linkedDate, reduceMotion, selectedDate]);
 
-    <Card style={styles.weekCard}>
+  const selectDate = (next: string) => {
+    if (!isDateOnly(next)) return;
+    if (next === selectedDate) {
+      const row = rowPositions.current.get(next);
+      if (trailTop.current !== null && row !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, trailTop.current + row - 24), animated: !reduceMotion });
+      return;
+    }
+    lastScrolled.current = null;
+    router.replace(`/plan?date=${next}` as Href);
+  };
+
+  return <Screen backgroundColor={journey.canvas} scrollRef={scrollRef}>
+    <View style={styles.journeyHeader}>
+      <AppText variant="meta" style={styles.journeyEyebrow}>YOUR PLAN</AppText>
+      <AppText style={styles.journeyTitle}>Your training journey</AppText>
+      <AppText style={styles.journeyIntro}>See where you are and what comes next.</AppText>
+    </View>
+
+    <TrainingJourneyOverview stops={stops} selectedDate={selectedDate} today={today} resolutions={data.resolutions} onSelectWeek={selectDate} />
+
+    <View style={styles.focusCard}>
+      <AppText variant="meta" style={styles.focusEyebrow}>{selectedDate === today ? 'TODAY' : fullDate(selectedDate)}</AppText>
+      <AppText style={styles.focusTitle}>{selectedSessions.length ? selectedSessions.length === 1 ? 'Your workout' : `${selectedSessions.length} workouts` : 'Recovery day'}</AppText>
+      {!selectedSessions.length && <AppText style={styles.focusCopy}>No workout is scheduled for {selectedDate === today ? 'today' : 'this day'}. Recovery is part of the plan.</AppText>}
+      {!selectedSessions.length && focusDate && <AppText variant="meta" style={styles.nextLabel}>NEXT WORKOUT · {fullDate(focusDate)}</AppText>}
+      {focusSessions.map((session) => {
+        const workout = presentAuthoredWorkout(session.prescription, session.assignment.role, data.units);
+        const detail = [workout.target, journeyWorkoutSummary(workout)].filter(Boolean).join(' · ');
+        const destination = { pathname: '/workout/[sessionId]', params: { sessionId: session.assignment.id } } as unknown as Href;
+        return <View key={session.assignment.id} style={styles.focusWorkout}>
+          <View style={styles.focusWorkoutCopy}>
+            <AppText style={styles.focusCategory}>{workout.category}</AppText>
+            <AppText style={styles.focusWorkoutTitle}>{workout.title}</AppText>
+            {detail && <AppText style={styles.focusSummary}>{detail}</AppText>}
+          </View>
+          <Link href={destination} asChild><Pressable accessibilityRole="button" accessibilityLabel={`View ${workout.title} workout on ${fullDate(session.assignment.plannedDate)}`} style={styles.focusAction}><AppText style={styles.focusActionText}>View workout ›</AppText></Pressable></Link>
+        </View>;
+      })}
+      {!selectedSessions.length && focusDate && <Pressable accessibilityRole="button" accessibilityLabel={`Show ${fullDate(focusDate)} in the training week`} onPress={() => selectDate(focusDate)} style={styles.showDay}><AppText style={styles.showDayText}>Show that day in the journey ›</AppText></Pressable>}
+      {!selectedSessions.length && !focusDate && <AppText style={styles.focusCopy}>No later workout has been published yet.</AppText>}
+    </View>
+
+    <View style={styles.weekCard}>
       <View style={styles.weekTop}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous week" hitSlop={8} onPress={() => selectDate(addCalendarDays(asDate(selectedDate), -7))} style={styles.weekArrow}><AppText variant="title">‹</AppText></Pressable>
-        <AppText variant="label" accessibilityLiveRegion="polite">{weekHeading}</AppText>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next week" hitSlop={8} onPress={() => selectDate(addCalendarDays(asDate(selectedDate), 7))} style={styles.weekArrow}><AppText variant="title">›</AppText></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous week" onPress={() => selectDate(addCalendarDays(selectedDate, -7))} style={styles.weekArrow}><AppText style={styles.weekArrowText}>‹</AppText></Pressable>
+        <View style={styles.weekCenter}><AppText style={styles.weekRange}>{weekHeading}</AppText><AppText style={styles.weekProgress}>{progress.scheduled ? `${progress.completed} of ${progress.scheduled} complete` : 'No workouts published this week'}</AppText></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next week" onPress={() => selectDate(addCalendarDays(selectedDate, 7))} style={styles.weekArrow}><AppText style={styles.weekArrowText}>›</AppText></Pressable>
       </View>
+      {(progress.partial > 0 || progress.unreported > 0) && <AppText style={styles.progressDetail}>{[progress.partial ? `${progress.partial} partial` : null, progress.unreported ? `${progress.unreported} need a check-in` : null].filter(Boolean).join(' · ')}</AppText>}
       <View style={styles.dayStrip} accessibilityLabel="Seven day training calendar">
         {days.map(({ day, date: dayDate }) => {
-          const entries = sessionsForDate(data.snapshot.assignments, data.resolutions, dayDate, localDateOnly());
-          const isSelected = selectedDate === dayDate;
-          const hasWorkout = entries.length > 0;
-          const done = entries.some((entry) => entry.state === 'completed');
-          return <Pressable key={dayDate} accessibilityRole="button" accessibilityLabel={`${day} ${dayDate}${hasWorkout ? `, ${entries.length} workout${entries.length === 1 ? '' : 's'}` : ', rest day'}${done ? ', completed' : ''}${isSelected ? ', selected' : ''}`} accessibilityState={{ selected: isSelected }} onPress={() => selectDate(dayDate)} style={({ pressed }) => [styles.day, isSelected && styles.daySelected, pressed && styles.pressed]}>
-            <AppText variant="meta" style={isSelected && styles.selectedText}>{day}</AppText>
-            <AppText variant="label" style={isSelected && styles.selectedText}>{dayDate.slice(-2)}</AppText>
-            <View style={[styles.dayMark, hasWorkout && styles.workoutMark, done && styles.doneMark, isSelected && !hasWorkout && styles.selectedRestMark]} />
+          const entries = sessionsForDate(assignments, data.resolutions, dayDate, today);
+          const selected = selectedDate === dayDate;
+          const isToday = today === dayDate;
+          const completed = entries.length > 0 && entries.every((entry) => entry.state === 'completed');
+          const status = completed ? 'completed' : entries.some((entry) => entry.state === 'partial') ? 'partially completed' : entries.some((entry) => entry.state === 'skipped') ? 'skipped' : entries.some((entry) => entry.state === 'past_unresolved') ? 'check-in needed' : entries.length ? 'scheduled' : 'recovery day';
+          return <Pressable key={dayDate} accessibilityRole="button" accessibilityLabel={`${day} ${fullDate(dayDate)}, ${entries.length ? `${entries.length} workout${entries.length === 1 ? '' : 's'}, ` : ''}${status}${isToday ? ', today' : ''}${selected ? ', selected' : ''}`} accessibilityState={{ selected }} onPress={() => selectDate(dayDate)} style={[styles.day, isToday && styles.dayToday, selected && styles.daySelected]}>
+            <AppText style={styles.dayName}>{day}</AppText><AppText style={styles.dayNumber}>{dayDate.slice(-2)}</AppText><AppText style={[styles.dayStatus, completed && styles.dayDone]}>{completed ? '✓' : entries.length ? '•' : '–'}</AppText>
           </Pressable>;
         })}
       </View>
-      <View style={styles.legend}><View style={styles.legendItem}><View style={styles.workoutMark} /><AppText variant="meta">WORKOUT</AppText></View><View style={styles.legendItem}><View style={styles.dayMark} /><AppText variant="meta">REST</AppText></View><View style={styles.legendItem}><View style={styles.doneMark} /><AppText variant="meta">COMPLETED</AppText></View></View>
-    </Card>
+    </View>
 
-    {week.length === 0 && <StateCard title="No scheduled workouts this week">There are no assignments in this calendar week.</StateCard>}
-    <SectionHeader title="This week" detail={`${week.length} SCHEDULED`} />
-    {days.map(({ day, date: dayDate }) => {
-      const sessions = sessionsForDate(data.snapshot.assignments, data.resolutions, dayDate, localDateOnly());
-      const dateLabel = new Date(`${dayDate}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      return <View key={dayDate} style={styles.daySection}>
-        <View style={styles.dayHeading}><AppText variant="label">{day}</AppText><AppText variant="meta">{dateLabel}</AppText></View>
-        {sessions.length > 0 ? sessions.map((session) => <View key={session.assignment.id} style={styles.sessionGroup}><SessionCard session={session} units={data.units} showMenu /></View>) : <View style={styles.restRow}><View style={styles.restLine} /><AppText variant="meta">RECOVERY DAY</AppText><View style={styles.restLine} /></View>}
-      </View>;
-    })}
+    <View style={styles.trailHeading}><AppText style={styles.trailTitle}>This week</AppText><AppText style={styles.trailCount}>{week.length} WORKOUT{week.length === 1 ? '' : 'S'}</AppText></View>
+    <View style={styles.trail} onLayout={(event) => { trailTop.current = event.nativeEvent.layout.y; setLayoutVersion((value) => value + 1); }}>
+      <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.railLine} />
+      {days.map(({ day, date: dayDate }) => {
+        const sessions = sessionsForDate(assignments, data.resolutions, dayDate, today);
+        const selected = selectedDate === dayDate;
+        const isToday = today === dayDate;
+        return <View key={dayDate} style={styles.daySection} onLayout={(event) => { rowPositions.current.set(dayDate, event.nativeEvent.layout.y); setLayoutVersion((value) => value + 1); }}>
+          <View style={styles.dayHeading}><AppText style={styles.dayHeadingText}>{day} · {shortDate(dayDate)}</AppText>{isToday && <AppText style={styles.todayLabel}>TODAY</AppText>}{selected && <AppText style={styles.selectedLabel}>SELECTED</AppText>}</View>
+          {sessions.length ? sessions.map((session) => <View key={session.assignment.id} style={styles.trailRow}>
+            <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.markerSlot}><View style={[styles.marker, session.state === 'completed' && styles.markerCompleted, session.state === 'partial' && styles.markerPartial, session.state === 'skipped' && styles.markerSkipped, session.state === 'past_unresolved' && styles.markerReview]}>{session.state === 'completed' && <AppText style={styles.markerCheck}>✓</AppText>}</View></View>
+            <View style={styles.sessionGroup}><SessionCard session={session} units={data.units} showMenu appearance="journey" selected={selected} /></View>
+          </View>) : <View style={styles.recoveryRow}><View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.markerSlot}><View style={styles.recoveryMarker} /></View><AppText style={styles.recoveryText}>Recovery day · no workout scheduled</AppText></View>}
+        </View>;
+      })}
+    </View>
   </Screen>;
 }
 
+function shortDate(date: string): string { return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+function fullDate(date: string): string { return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }); }
+
 const styles = StyleSheet.create({
-  heading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  progressBadge: { alignItems: 'center', backgroundColor: colors.butterWash, borderRadius: 18, minWidth: 72, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-  weekCount: { color: colors.periwinkle, fontFamily: 'PixelifySans', fontSize: 36, lineHeight: 42 },
-  subheading: { color: colors.mutedInk, marginTop: -spacing.md },
-  planOverview: { backgroundColor: colors.mossWash, gap: spacing.xs, padding: spacing.md }, overviewTop: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between' }, overviewCopy: { color: colors.mossDark, fontSize: 14, lineHeight: 20 },
-  weekCard: { padding: spacing.md },
-  weekTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  weekArrow: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
-  dayStrip: { flexDirection: 'row', gap: 3, justifyContent: 'space-between' },
-  day: { alignItems: 'center', borderColor: colors.divider, borderRadius: 12, borderWidth: 1, flex: 1, gap: 4, justifyContent: 'center', minHeight: 64, paddingVertical: spacing.xs },
-  daySelected: { backgroundColor: colors.butter, borderColor: colors.butter },
-  selectedText: { color: colors.onInk },
-  dayMark: { backgroundColor: colors.divider, borderRadius: 4, height: 6, width: 6 },
-  workoutMark: { backgroundColor: colors.coral, borderRadius: 4, height: 7, width: 7 },
-  doneMark: { backgroundColor: colors.success, borderRadius: 4, height: 7, width: 7 },
-  selectedRestMark: { backgroundColor: colors.onInk },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  legendItem: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
-  sectionHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  daySection: { gap: spacing.xs },
-  sessionGroup: { gap: spacing.xs },
-  dayHeading: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, paddingTop: spacing.sm },
-  restRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 38 }, restLine: { backgroundColor: colors.divider, flex: 1, height: StyleSheet.hairlineWidth },
-  pressed: { opacity: 0.75 },
+  journeyHeader: { gap: 4 }, journeyEyebrow: { color: journey.moss }, journeyTitle: { color: journey.ink, fontSize: 32, fontWeight: '800', letterSpacing: -0.8, lineHeight: 38 }, journeyIntro: { color: journey.mutedInk, fontSize: 15, lineHeight: 22 },
+  focusCard: { backgroundColor: journey.surface, borderColor: journey.divider, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, gap: spacing.sm, padding: spacing.md },
+  focusEyebrow: { color: journey.moss }, focusTitle: { color: journey.ink, fontSize: 23, fontWeight: '700', lineHeight: 29 }, focusCopy: { color: journey.mutedInk, fontSize: 14, lineHeight: 20 }, nextLabel: { color: journey.moss, marginTop: spacing.xs },
+  focusWorkout: { borderTopColor: journey.divider, borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.xs, paddingTop: spacing.sm }, focusWorkoutCopy: { gap: 3 }, focusCategory: { color: journey.moss, fontSize: 12, fontWeight: '700' }, focusWorkoutTitle: { color: journey.ink, fontSize: 18, fontWeight: '700' }, focusSummary: { color: journey.mutedInk, fontSize: 14, lineHeight: 20 },
+  focusAction: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs }, focusActionText: { color: journey.coral, fontSize: 15, fontWeight: '700' }, showDay: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs }, showDayText: { color: journey.moss, fontSize: 14, fontWeight: '700' },
+  weekCard: { backgroundColor: journey.surface, borderColor: journey.divider, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, gap: spacing.sm, padding: spacing.sm }, weekTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, weekArrow: { alignItems: 'center', justifyContent: 'center', minHeight: 48, minWidth: 48 }, weekArrowText: { color: journey.ink, fontSize: 31, lineHeight: 34 }, weekCenter: { alignItems: 'center', flex: 1, gap: 2 }, weekRange: { color: journey.ink, fontSize: 16, fontWeight: '700', textAlign: 'center' }, weekProgress: { color: journey.mutedInk, fontSize: 12, textAlign: 'center' }, progressDetail: { color: journey.moss, fontSize: 12, textAlign: 'center' },
+  dayStrip: { flexDirection: 'row', gap: 3, justifyContent: 'space-between' }, day: { alignItems: 'center', backgroundColor: journey.surface, borderColor: journey.divider, borderRadius: 11, borderWidth: 1, flex: 1, gap: 1, justifyContent: 'center', minHeight: 72, minWidth: 40, paddingVertical: 4 }, dayToday: { backgroundColor: '#E8EDDF', borderColor: journey.moss }, daySelected: { borderColor: journey.coral, borderWidth: 2 }, dayName: { color: journey.mutedInk, fontSize: 10, fontWeight: '700' }, dayNumber: { color: journey.ink, fontSize: 17, fontWeight: '700' }, dayStatus: { color: journey.mutedInk, fontSize: 15, lineHeight: 18 }, dayDone: { color: journey.moss },
+  trailHeading: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', marginBottom: -spacing.sm }, trailTitle: { color: journey.ink, fontSize: 22, fontWeight: '700' }, trailCount: { color: journey.mutedInk, fontSize: 11, fontWeight: '700' }, trail: { gap: spacing.sm, paddingBottom: spacing.lg, position: 'relative' }, railLine: { backgroundColor: journey.divider, bottom: 12, left: 11, position: 'absolute', top: 14, width: 2 }, daySection: { gap: spacing.xs }, dayHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, minHeight: 34, paddingLeft: 36 }, dayHeadingText: { color: journey.ink, fontSize: 14, fontWeight: '700' }, todayLabel: { color: journey.moss, fontSize: 10, fontWeight: '700' }, selectedLabel: { color: journey.coral, fontSize: 10, fontWeight: '700' },
+  trailRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.xs }, markerSlot: { alignItems: 'center', justifyContent: 'flex-start', paddingTop: 18, width: 24 }, marker: { alignItems: 'center', backgroundColor: journey.surface, borderColor: journey.moss, borderRadius: 11, borderWidth: 2, height: 22, justifyContent: 'center', width: 22 }, markerCompleted: { backgroundColor: journey.moss }, markerPartial: { backgroundColor: '#F9D442', borderColor: '#A68300' }, markerSkipped: { backgroundColor: journey.divider, borderColor: journey.mutedInk }, markerReview: { borderColor: journey.coral }, markerCheck: { color: journey.surface, fontSize: 13, fontWeight: '800', lineHeight: 16 }, sessionGroup: { flex: 1, minWidth: 0 },
+  recoveryRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, minHeight: 44 }, recoveryMarker: { backgroundColor: journey.divider, borderRadius: 5, height: 10, width: 10 }, recoveryText: { color: journey.mutedInk, fontSize: 13, lineHeight: 18 },
 });

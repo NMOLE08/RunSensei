@@ -1,9 +1,15 @@
-import { displayStepName, formatSeconds, presentAuthoredTimeline, presentAuthoredWorkout, presentPreviewTimeline, presentPreviewWorkout, previewStepName } from '@/features/execution/workoutPresentation';
+import { displayStepName, formatSeconds, journeyWorkoutSummary, presentAuthoredTimeline, presentAuthoredWorkout, presentPreviewTimeline, presentPreviewWorkout, previewStepName } from '@/features/execution/workoutPresentation';
 import { simulateFirst5kDraft } from '@/domain/planning/first5kPolicyPack';
 
 describe('workout presentation', () => {
   const simulation = simulateFirst5kDraft('2026-11-02', [0, 3, 5]);
   if (simulation.kind !== 'draft_simulation') throw new Error('Expected bundled draft sessions');
+
+  it('keeps authored detail in the journey while omitting a repeated easy-running label', () => {
+    const easy = { title: 'Easy run', category: 'Easy running', accent: 'moss' as const, target: '30 min', summary: 'Easy running' };
+    expect(journeyWorkoutSummary(easy)).toBeNull();
+    expect(journeyWorkoutSummary({ ...easy, summary: '5 min warm-up · 20 min easy · 5 min cool-down' })).toBe('5 min warm-up · 20 min easy · 5 min cool-down');
+  });
 
   it('turns authored run/walk structure into a descriptive card without creating pace or distance values', () => {
     const session = simulation.sessions[0]!;
