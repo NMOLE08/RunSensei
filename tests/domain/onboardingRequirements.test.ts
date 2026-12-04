@@ -1,18 +1,24 @@
-import { editPathForRequirement, isReadyForCoachSelection, missingOnboardingRequirements, missingRequirementsForStep, requiresCurrentCapacityConfirmation, requiresCurrentTrainingContext, requirementsForOnboardingFocus, targetForAssessmentMissing, validationIssueForRequirement } from '@/domain/assessment/onboardingRequirements';
+import { editPathForRequirement, isReadyForCoachSelection, missingOnboardingRequirements, missingRequirementsForStep, requiresCurrentCapacityConfirmation, requiresCurrentTrainingContext, requiresEstablishedRunningEvidence, requiresWeeklyPacePair, requirementsForOnboardingFocus, targetForAssessmentMissing, validationIssueForRequirement } from '@/domain/assessment/onboardingRequirements';
 import { emptyFitnessAssessmentDraft } from '@/domain/assessment/types';
 
 function completeDraft() {
   return {
     ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'),
     weeklyMinutes: '90', longestSessionMinutes: '30', longestSessionDate: '2026-10-30', comfortableRunMinutes: '20', interruption: 'none' as const,
+    weeklyDistance: '12', trainingObjective: 'finish' as const,
     adultAgeConfirmed: true, canWalk30MinutesComfortably: true, first5kExperience: 'none_or_limited' as const,
     planStartDate: '2026-11-10', trainingDays: [1, 3, 6], minuteLimits: { 1: '30', 3: '30', 6: '40' }, minuteLimitConfirmedDays: [1, 3, 6],
   };
 }
 
 it('blocks the running step when the assessment-required longest-session evidence is blank', () => {
-  const draft = { ...completeDraft(), longestSessionMinutes: '', longestSessionDate: '' };
+  const draft = { ...completeDraft(), first5kExperience: 'substantial' as const, longestSessionMinutes: '', longestSessionDate: '' };
   expect(missingRequirementsForStep(draft, 'running')).toEqual(expect.arrayContaining(['longest_session_minutes', 'longest_session_date']));
+});
+
+it('does not force a true beginner 5K runner to invent established-running evidence', () => {
+  const draft = { ...completeDraft(), weeklyMinutes: '', weeklyDistance: '', longestSessionMinutes: '', longestSessionDate: '', comfortableRunMinutes: '' };
+  expect(missingOnboardingRequirements(draft)).not.toEqual(expect.arrayContaining(['recent_weekly_running', 'longest_session_minutes', 'longest_session_date', 'comfortable_running_minutes']));
 });
 
 it('treats an explicit no-interruption answer as complete rather than unknown', () => {
@@ -58,8 +64,51 @@ it('requests minutes explicitly when only distance is supplied for a current hal
   expect(missing).toContain('current_capacity_confirmation');
 });
 
+it('requires an explicit objective and paired time-distance evidence for an established runner', () => {
+  const missing = missingOnboardingRequirements({
+    ...completeDraft(),
+    goal: '10k',
+    currentTrainingStatus: 'currently_training',
+    currentCapabilityConfirmedAt: '2026-11-29',
+    trainingObjective: 'unknown',
+    weeklyDistance: '',
+  });
+  expect(missing).toEqual(expect.arrayContaining(['training_objective', 'weekly_running_distance']));
+});
+
+it.each(['5k', '10k', 'half_marathon', 'marathon', 'habit'] as const)('requires both weekly pace values for an established %s runner', (goal) => {
+  const draft = { ...completeDraft(), goal, first5kExperience: 'substantial' as const };
+  expect(requiresWeeklyPacePair(draft)).toBe(true);
+  expect(missingOnboardingRequirements({ ...draft, weeklyDistance: '' })).toContain('weekly_running_distance');
+  expect(missingOnboardingRequirements({ ...draft, weeklyMinutes: '' })).toContain('weekly_running_minutes');
+  expect(missingOnboardingRequirements({ ...draft, weeklyMinutes: '', weeklyDistance: '' })).toContain('recent_weekly_running');
+});
+
+it('keeps the weekly pace pair for an unresolved 5K experience until the beginner pathway is explicit', () => {
+  const unresolved = { ...completeDraft(), goal: '5k' as const, first5kExperience: 'unknown' as const, weeklyDistance: '' };
+  expect(requiresWeeklyPacePair(unresolved)).toBe(true);
+  expect(missingOnboardingRequirements(unresolved)).toContain('weekly_running_distance');
+});
+
+it('keeps a true beginner 5K free of the weekly pace pair but not other goal intent', () => {
+  const beginner = { ...completeDraft(), goal: '5k' as const, first5kExperience: 'none_or_limited' as const, weeklyMinutes: '', weeklyDistance: '', trainingObjective: 'unknown' as const };
+  expect(requiresWeeklyPacePair(beginner)).toBe(false);
+  const missing = missingOnboardingRequirements(beginner);
+  expect(missing).not.toEqual(expect.arrayContaining(['recent_weekly_running', 'weekly_running_minutes', 'weekly_running_distance']));
+  expect(missing).toContain('training_objective');
+});
+
+it('keeps the finish/improve objective independent of an optional target time', () => {
+  const performance = { ...completeDraft(), trainingObjective: 'improve_performance' as const, targetTimeSeconds: '' };
+  expect(missingOnboardingRequirements(performance)).not.toContain('training_objective');
+
+  const targetOnly = { ...completeDraft(), trainingObjective: 'unknown' as const, targetTimeSeconds: '1200' };
+  expect(missingOnboardingRequirements(targetOnly)).toContain('training_objective');
+  expect(missingOnboardingRequirements({ ...targetOnly, trainingObjective: 'finish' })).not.toContain('training_objective');
+});
+
 it('maps a weekly-running validation route to the specific missing requirement and message', () => {
-  expect(requirementsForOnboardingFocus('weekly-running')).toEqual(['weekly_running_minutes', 'recent_weekly_running']);
+  expect(requirementsForOnboardingFocus('weekly-running')).toEqual(['weekly_running_minutes', 'weekly_running_distance', 'recent_weekly_running']);
   expect(validationIssueForRequirement('weekly_running_minutes')).toMatchObject({
     target: { step: 'running', focus: 'weekly-running' },
     message: 'Enter your recent weekly running time for this event-preparation check.',
@@ -110,6 +159,30 @@ it('requires current-capacity confirmation only for the established 5K event pat
   expect(missingOnboardingRequirements(established)).toContain('current_capacity_confirmation');
   expect(requiresCurrentCapacityConfirmation(beginner)).toBe(false);
   expect(missingOnboardingRequirements(beginner)).not.toContain('current_capacity_confirmation');
+});
+
+it('keeps established evidence and current-training context for an unresolved 5K pathway', () => {
+  const unresolved = {
+    ...completeDraft(),
+    goal: '5k' as const,
+    first5kExperience: 'unknown' as const,
+    currentTrainingStatus: 'unknown' as const,
+    weeklyMinutes: '',
+    weeklyDistance: '',
+    longestSessionMinutes: '',
+    longestSessionDate: '',
+    comfortableRunMinutes: '',
+  };
+  expect(requiresEstablishedRunningEvidence(unresolved)).toBe(true);
+  expect(requiresCurrentTrainingContext(unresolved)).toBe(true);
+  expect(missingOnboardingRequirements(unresolved)).toEqual(expect.arrayContaining(['recent_weekly_running', 'weekly_running_distance', 'current_training_context']));
+});
+
+it('uses the established-running context for habit without requiring event current-capacity confirmation', () => {
+  const habit = { ...completeDraft(), goal: 'habit' as const, currentTrainingStatus: 'unknown' as const };
+  expect(requiresCurrentTrainingContext(habit)).toBe(true);
+  expect(missingOnboardingRequirements(habit)).toContain('current_training_context');
+  expect(requiresCurrentCapacityConfirmation({ ...habit, currentTrainingStatus: 'currently_training' })).toBe(false);
 });
 
 it('never asks a returning or first-time event runner to certify historical capacity as current', () => {

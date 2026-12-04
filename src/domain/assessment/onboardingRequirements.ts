@@ -6,6 +6,7 @@ export type OnboardingStep = typeof onboardingSteps[number];
 export type OnboardingRequirement =
   | 'recent_weekly_running'
   | 'weekly_running_minutes'
+  | 'weekly_running_distance'
   | 'current_training_context'
   | 'current_capacity_confirmation'
   | 'longest_session_minutes'
@@ -16,6 +17,7 @@ export type OnboardingRequirement =
   | 'walking_comfort'
   | 'first_5k_experience'
   | 'goal'
+  | 'training_objective'
   | 'plan_start_date'
   | 'goal_date'
   | 'training_days'
@@ -33,6 +35,7 @@ export type OnboardingValidationIssue = Readonly<{
 
 const targets: Record<OnboardingRequirement, OnboardingRequirementTarget> = {
   weekly_running_minutes: { step: 'running', focus: 'weekly-running', label: 'weekly running minutes (needed for event-preparation checks)' },
+  weekly_running_distance: { step: 'running', focus: 'weekly-running', label: 'weekly running distance (needed for personalized pace guidance)' },
   current_training_context: { step: 'running', focus: 'current-training-context', label: 'current running context' },
   current_capacity_confirmation: { step: 'running', focus: 'running-evidence-confirmation', label: 'confirmation of current running capacity' },
   recent_weekly_running: { step: 'running', focus: 'weekly-running', label: 'recent weekly running' },
@@ -44,6 +47,7 @@ const targets: Record<OnboardingRequirement, OnboardingRequirementTarget> = {
   walking_comfort: { step: 'running', focus: 'walking-comfort', label: 'walking comfort' },
   first_5k_experience: { step: 'running', focus: 'first-5k-experience', label: 'first-5K experience' },
   goal: { step: 'goal', focus: 'goal', label: 'goal' },
+  training_objective: { step: 'goal', focus: 'training-objective', label: 'training objective' },
   plan_start_date: { step: 'goal', focus: 'plan-start-date', label: 'plan start date' },
   goal_date: { step: 'goal', focus: 'goal-date', label: 'goal date' },
   training_days: { step: 'availability', focus: 'training-days', label: 'training days' },
@@ -56,6 +60,7 @@ const targets: Record<OnboardingRequirement, OnboardingRequirementTarget> = {
 const messages: Record<OnboardingRequirement, string> = {
   recent_weekly_running: 'Enter recent weekly running time, or add a positive weekly distance.',
   weekly_running_minutes: 'Enter your recent weekly running time for this event-preparation check.',
+  weekly_running_distance: 'Enter your recent weekly running distance so pace guidance can use your own evidence.',
   current_training_context: 'Choose whether you are currently training, returning after a break, or starting for the first time.',
   current_capacity_confirmation: 'Confirm that these running-capacity details are current.',
   longest_session_minutes: 'Enter the duration of your longest recent session.',
@@ -66,6 +71,7 @@ const messages: Record<OnboardingRequirement, string> = {
   walking_comfort: 'Answer whether you can comfortably walk for 30 minutes.',
   first_5k_experience: 'Choose the option that best describes your first-5K experience.',
   goal: 'Choose the goal you want to work toward.',
+  training_objective: 'Choose whether you want to finish the event or improve performance.',
   plan_start_date: 'Select when you would like your plan to begin.',
   goal_date: 'Select the fixed event date, or turn off the fixed-date option.',
   training_days: 'Choose at least one day you can genuinely train.',
@@ -92,10 +98,28 @@ export function requiresCurrentCapacityConfirmation(draft: FitnessAssessmentDraf
   return draft.goal === '5k' && draft.first5kExperience === 'substantial';
 }
 
-/** Mirrors the event-distance candidate's explicit current-training gate. */
+/** Established evidence needs an explicit current-training context; true beginners do not. */
 export function requiresCurrentTrainingContext(draft: FitnessAssessmentDraft): boolean {
-  if (draft.goal === '10k' || draft.goal === 'half_marathon' || draft.goal === 'marathon') return true;
-  return draft.goal === '5k' && draft.first5kExperience === 'substantial';
+  return requiresEstablishedRunningEvidence(draft);
+}
+
+/**
+ * Only an explicit first-5K beginner answer skips established running history.
+ * Unknown or legacy answers keep the established evidence visible until the
+ * runner selects the pathway that actually applies to them.
+ */
+export function requiresEstablishedRunningEvidence(draft: FitnessAssessmentDraft): boolean {
+  return !(draft.goal === '5k' && draft.first5kExperience === 'none_or_limited');
+}
+
+/**
+ * Numerical pace guidance for an established runner is only honest when both
+ * the recent weekly time and distance are supplied. A true beginner 5K has no
+ * weekly history to invent and is exempt; an unresolved 5K answer still needs
+ * the pair until the runner selects the beginner pathway.
+ */
+export function requiresWeeklyPacePair(draft: FitnessAssessmentDraft): boolean {
+  return requiresEstablishedRunningEvidence(draft);
 }
 
 /**
@@ -104,10 +128,14 @@ export function requiresCurrentTrainingContext(draft: FitnessAssessmentDraft): b
  */
 export function missingOnboardingRequirements(draft: FitnessAssessmentDraft): OnboardingRequirement[] {
   const missing: OnboardingRequirement[] = [];
-  if (!positive(draft.weeklyMinutes) && !positive(draft.weeklyDistance)) missing.push('recent_weekly_running');
-  if (!positive(draft.longestSessionMinutes)) missing.push('longest_session_minutes');
-  if (!date(draft.longestSessionDate)) missing.push('longest_session_date');
-  if (!positive(draft.comfortableRunMinutes)) missing.push('comfortable_running_minutes');
+  if (requiresEstablishedRunningEvidence(draft)) {
+    if (!positive(draft.weeklyMinutes) && !positive(draft.weeklyDistance)) missing.push('recent_weekly_running');
+    else if (!positive(draft.weeklyMinutes)) missing.push('weekly_running_minutes');
+    if (requiresWeeklyPacePair(draft) && !positive(draft.weeklyDistance)) missing.push('weekly_running_distance');
+    if (!positive(draft.longestSessionMinutes)) missing.push('longest_session_minutes');
+    if (!date(draft.longestSessionDate)) missing.push('longest_session_date');
+    if (!positive(draft.comfortableRunMinutes)) missing.push('comfortable_running_minutes');
+  }
   if (draft.interruption === 'unknown') missing.push('recent_interruption');
   if (draft.goal === '5k') {
     if (draft.adultAgeConfirmed === null) missing.push('adult_confirmation');
@@ -122,12 +150,13 @@ export function missingOnboardingRequirements(draft: FitnessAssessmentDraft): On
     if (!date(draft.currentCapabilityConfirmedAt)) missing.push('current_capacity_confirmation');
   }
   if (!draft.goal) missing.push('goal');
+  if (draft.trainingObjective === 'unknown') missing.push('training_objective');
   if (!date(draft.planStartDate)) missing.push('plan_start_date');
   if (draft.goalDateFixed && !date(draft.goalDate)) missing.push('goal_date');
   if (!draft.trainingDays.length) missing.push('training_days');
   if (draft.coachId !== 'moss' && draft.coachId !== 'jett') missing.push('coach_selection');
   if (!draft.coachIntroAcknowledged) missing.push('coach_introduction');
-  return missing;
+  return [...new Set(missing)];
 }
 
 /** All runner facts are complete; coach choice is intentionally the final step. */

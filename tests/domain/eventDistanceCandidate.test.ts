@@ -99,6 +99,29 @@ describe('event-distance review candidates', () => {
     expect(generateEventDistanceCandidate(draft('10k', { trainingObjective: 'unknown' }), assessment)).toMatchObject({ kind: 'blocked', reasonCodes: ['training_objective_required'] });
   });
 
+
+  it('reports the actual return or first-time pathway gap instead of asking for the current-training answer again', () => {
+    expect(generateEventDistanceCandidate(draft('10k', { currentTrainingStatus: 'returning_after_break' }), assessment)).toMatchObject({ kind: 'blocked', reasonCodes: ['return_to_running_pathway_not_authored'] });
+    expect(generateEventDistanceCandidate(draft('10k', { currentTrainingStatus: 'first_time_runner' }), assessment)).toMatchObject({ kind: 'blocked', reasonCodes: ['foundation_building_pathway_not_authored'] });
+    expect(generateEventDistanceCandidate(draft('10k', { currentTrainingStatus: 'unknown' }), assessment)).toMatchObject({ kind: 'blocked', reasonCodes: ['current_training_context_unknown'] });
+  });
+
+  it('keeps a health hold ahead of objective and training-context prompts', () => {
+    const result = generateEventDistanceCandidate(draft('marathon', { healthConcern: true, trainingObjective: 'unknown', currentTrainingStatus: 'returning_after_break' }), assessment);
+    expect(result).toMatchObject({ kind: 'blocked', reasonCodes: ['health_review_required'] });
+  });
+
+  it('does not fabricate numerical pace when no recent time-distance pair is saved', () => {
+    const result = generateEventDistanceCandidate(draft('10k', { weeklyDistance: '', longestSessionDistance: '' }), assessment);
+    if (!result || result.kind !== 'plan') throw new Error('Expected a plan without pace guidance');
+    expect(result.weeks.flatMap((week) => week.workouts).flatMap((workout) => workout.steps).every((step) => step.paceRange === undefined)).toBe(true);
+  });
+
+  it('keeps identical saved answers deterministic', () => {
+    const saved = draft('10k', { weeklyDistance: '25', weeklyDistanceUnit: 'km' });
+    expect(generateEventDistanceCandidate(saved, assessment)).toEqual(generateEventDistanceCandidate(saved, assessment));
+  });
+
   it('attaches training pace only from reliable performance evidence', () => {
     const calibrated = generateEventDistanceCandidate(draft('10k', {
       performanceDistanceMeters: '5000', performanceSeconds: '1500', performanceDate: '2026-11-20',

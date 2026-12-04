@@ -4,7 +4,7 @@ import { AppText, Button, PageHeader, ProgressBar } from '@/design/components';
 import { colors, motion, spacing } from '@/design/tokens';
 import type { OnboardingQuestionScreen } from './questionFlow';
 
-export function OnboardingQuestionScreenFrame({ screen, position, total, children, onBack, onContinue, continueLabel = 'Continue', continueDisabled = false, error }: { screen: OnboardingQuestionScreen; position: number; total: number; children: ReactNode; onBack?: () => void; onContinue?: () => void; continueLabel?: string; continueDisabled?: boolean; error?: string | null }) {
+export function OnboardingQuestionScreenFrame({ screen, position, total, children, onBack, onContinue, continueLabel = 'Continue', continueDisabled = false, error, context = 'initial' }: { screen: OnboardingQuestionScreen; position: number; total: number; children: ReactNode; onBack?: () => void; onContinue?: () => void; continueLabel?: string; continueDisabled?: boolean; error?: string | null; context?: 'initial' | 'training_profile' }) {
   const [opacity] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(8));
   useEffect(() => {
@@ -17,8 +17,8 @@ export function OnboardingQuestionScreenFrame({ screen, position, total, childre
     return () => { cancelled = true; };
   }, [opacity, screen.id, translateY]);
   return <>
-    <PageHeader eyebrow={`YOUR STARTING POINT · ${position} OF ${total}`} title={screen.title} description={screen.description} />
-    <ProgressBar label={`Onboarding question group ${position} of ${total}`} progress={position / total} />
+    <PageHeader eyebrow={`${context === 'training_profile' ? 'TRAINING PROFILE' : 'YOUR STARTING POINT'} · ${position} OF ${total}`} title={screen.title} description={screen.description} />
+    <ProgressBar label={`${context === 'training_profile' ? 'Training profile' : 'Onboarding'} question group ${position} of ${total}`} progress={position / total} />
     <Animated.View style={[styles.body, { opacity, transform: [{ translateY }] }]}>{children}</Animated.View>
     {(onBack || onContinue) && <View style={styles.navigation}>{onBack && <Button label="Back" onPress={onBack} tone="secondary" />}{onContinue && <Button disabled={continueDisabled} label={continueLabel} onPress={onContinue} />}{error && <AppText accessibilityLiveRegion="polite" style={styles.error}>{error}</AppText>}</View>}
   </>;

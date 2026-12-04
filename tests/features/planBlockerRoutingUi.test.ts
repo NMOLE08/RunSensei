@@ -23,9 +23,9 @@ describe('plan blocker routing UI wiring', () => {
   });
 
   it('keeps the current-capacity question conditional on currently training', () => {
-    const onboarding = source('src/app/onboarding/[step].tsx');
-    expect(onboarding).toContain('requiresCurrentCapacityConfirmation(draft)');
-    expect(onboarding).not.toContain("draft.goal === 'half_marathon' && draft.currentTrainingStatus === 'currently_training'");
+    const questionFlow = source('src/features/onboarding/questionFlow.ts');
+    expect(questionFlow).toContain('requiresCurrentCapacityConfirmation(draft)');
+    expect(questionFlow).not.toContain("draft.goal === 'half_marathon' && draft.currentTrainingStatus === 'currently_training'");
   });
 
   it('uses 14- or 16-week half-marathon copy instead of the stale ten-week wording', () => {

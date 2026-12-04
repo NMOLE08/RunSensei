@@ -1,6 +1,6 @@
 import { emptyFitnessAssessmentDraft } from '@/domain/assessment/types';
 import type { OnboardingStep } from '@/domain/assessment/onboardingRequirements';
-import { activeOnboardingQuestionScreens, partForOnboardingFocus, resolveOnboardingQuestionScreen } from '@/features/onboarding/questionFlow';
+import { onboardingQuestionScreens, partForOnboardingFocus, resolveOnboardingQuestionScreen } from '@/features/onboarding/questionFlow';
 import { planBlockerExplanation, planBlockerForReasonCode, primaryPlanBlockerFor } from '@/features/execution/planBlockerRouting';
 
 const draft = () => ({
@@ -46,7 +46,7 @@ describe('plan blocker routing', () => {
       route: '/onboarding/availability', part: 'availability-days', focus: 'training-days', actionLabel: 'Review training days',
     });
     expect(planBlockerForReasonCode('foundation_frequency_required')).toMatchObject({
-      route: '/onboarding/goal', part: 'foundation-settings', focus: 'foundation-frequency', actionLabel: 'Choose weekly training frequency',
+      route: '/onboarding/goal', part: 'foundation-settings', focus: 'foundation-frequency', actionLabel: 'Choose weekly training frequency', mode: 'training_profile',
     });
     expect(planBlockerForReasonCode('insufficient_preferred_frequency')).toMatchObject({
       route: '/onboarding/availability', part: 'availability-frequency', focus: 'preferred-training-frequency', actionLabel: 'Review preferred frequency',
@@ -74,14 +74,33 @@ describe('plan blocker routing', () => {
       'goal_date_infeasible',
       'training_objective_required',
     ] as const;
-    const screens = activeOnboardingQuestionScreens(draft(), true);
     for (const reasonCode of cases) {
       const blocker = planBlockerForReasonCode(reasonCode);
       expect(blocker).not.toBeNull();
       if (!blocker) continue;
+      const value = blocker.part === 'foundation-settings' ? { ...draft(), goal: '5k' as const } : draft();
+      const screens = onboardingQuestionScreens(value, blocker.mode ?? 'initial', true);
       const step = blocker.route.replace('/onboarding/', '') as OnboardingStep;
       expect(partForOnboardingFocus(blocker.focus)).toBe(blocker.part);
       expect(resolveOnboardingQuestionScreen(screens, step, blocker.part).id).toBe(blocker.part);
+    }
+  });
+
+  it('opens deferred blocker questions in Training Profile mode', () => {
+    const foundation = planBlockerForReasonCode('foundation_frequency_required');
+    const availableMinutes = planBlockerForReasonCode('session_exceeds_time_limit');
+    const foundationEvidence = planBlockerForReasonCode('current_foundation_evidence_required');
+    expect(foundation?.path).toContain('mode=training_profile');
+    expect(availableMinutes?.path).toContain('mode=training_profile');
+    expect(foundationEvidence?.path).toContain('mode=training_profile');
+  });
+
+  it('keeps required current-context blockers in the initial flow', () => {
+    for (const reasonCode of ['current_training_context_unknown', 'return_to_running_pathway_not_authored', 'foundation_building_pathway_not_authored', 'current_capacity_not_confirmed']) {
+      const blocker = planBlockerForReasonCode(reasonCode);
+      expect(blocker?.mode).toBeUndefined();
+      expect(blocker?.route).toBe('/onboarding/running');
+      expect(blocker?.path).not.toContain('mode=training_profile');
     }
   });
 

@@ -6,6 +6,8 @@ import { colors } from '@/design/tokens';
 import { getLocalAccount, saveLocalAccount } from '@/application/localAccount';
 import { supabase } from '@/services/auth/supabase';
 import { updateRemoteDisplayName } from '@/services/account/onboardingProgress';
+import { trainingProfileEntryPath } from '@/features/onboarding/onboardingNavigation';
+import { router, type Href } from 'expo-router';
 
 const formatDate = (value: string) => { const digits = value.replace(/\D/g, '').slice(0, 8); return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)].filter(Boolean).join('-'); };
 
@@ -21,6 +23,7 @@ export default function ProfileScreen() {
   const save = async () => { if (!id) return setMessage('Sign in before saving a profile.'); await updateRemoteDisplayName(name); await saveLocalAccount({ id, email, displayName: name || null, phone: phone || null, dateOfBirth: dob || null }); setMessage('Profile name saved to your account. Phone number and date of birth remain only on this device.'); };
   return <Screen>
     <PageHeader eyebrow="YOUR ACCOUNT" title="Profile" description="Keep your details current and your account recognizable." />
+    <Card><AppText variant="section">Training profile</AppText><AppText>Optional performance, effort, and scheduling details can improve future guidance. They never block access to your saved plan.</AppText><Button label="Review Training Profile" tone="secondary" onPress={() => router.push(trainingProfileEntryPath() as Href)} /></Card>
     <Card tone="soft"><AppText variant="section">Personal details</AppText><Field autoComplete="name" label="Name" onChangeText={setName} value={name} /><Field autoCapitalize="none" autoComplete="email" keyboardType="email-address" label="Email" onChangeText={setEmail} value={email} /><Field autoComplete="tel" keyboardType="phone-pad" label="Phone number" onChangeText={setPhone} value={phone} /><Field keyboardType="number-pad" label="Date of birth" onChangeText={(value) => setDob(formatDate(value))} placeholder="YYYY-MM-DD" value={dob} /><AppText variant="meta">TYPE YYYYMMDD OR CHOOSE A DATE</AppText><Button label="Choose date" onPress={() => setCalendar(true)} tone="secondary" />{calendar && <DateTimePicker value={/^\d{4}-\d{2}-\d{2}$/.test(dob) ? new Date(`${dob}T12:00:00`) : new Date()} mode="date" onChange={(_, value) => { setCalendar(false); if (value) setDob(`${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`); }} />}</Card>
     <Button label="Save changes" tone="accent" onPress={() => { void save(); }} />
     {message && <Card style={styles.message}><AppText accessibilityLiveRegion="polite">{message}</AppText></Card>}

@@ -59,7 +59,6 @@ function Preview({ value, selectedWeek, onSelectedWeekChange, onRegenerate }: { 
   const phase = current?.recoveryWeek ? 'Recovery week' : current?.taper ? 'Taper week' : null;
   return <>
     <PlanSummaryCard plan={plan} status="Personalized calendar generated from your saved profile." />
-    {value.weeks.some((item) => item.warnings?.includes('personal_time_availability_not_assessed')) && <Card><AppText variant="label">Time availability not assessed</AppText><AppText>Your available training days are known, but the time you can spend on each workout hasn&apos;t been assessed. Review each session&apos;s duration before planning your week.</AppText></Card>}
     <PlanWeekCalendar plan={plan} week={week} onWeekChange={setWeek} selectedWorkoutId={expanded} onSelectWorkout={(id) => setExpanded((item) => item === id ? null : id)} recoveryLabel={phase} />
     {workouts.map((workout) => <PlanWorkoutSummaryCard key={workout.id} workout={workout} expanded={expanded === workout.id} onToggle={() => setExpanded((item) => item === workout.id ? null : workout.id)} />)}
     <Card><Diagnostics value={value.diagnostics} /><Button label="Refresh plan" tone="secondary" onPress={onRegenerate} /><Button label="Edit saved profile" tone="secondary" onPress={() => router.push('/onboarding/running?returnTo=/plan' as Href)} /></Card>

@@ -77,7 +77,7 @@ describe('beginner 5K personalization infrastructure', () => {
   it('upgrades old JSON draft fields without using save timestamps as plan-start dates', () => {
     const legacy = { ...emptyFitnessAssessmentDraft('runner-1', 'UTC'), schemaVersion: 1 as const };
     const oldPayload = { ...legacy } as Record<string, unknown>;
-    delete oldPayload.adultAgeConfirmed; delete oldPayload.canWalk30MinutesComfortably; delete oldPayload.first5kExperience;
+    delete oldPayload.adultAgeConfirmed; delete oldPayload.canWalk30MinutesComfortably; delete oldPayload.first5kExperience; delete oldPayload.trainingObjective;
     const restored = normalizeFitnessAssessmentDraft(oldPayload as unknown as typeof legacy);
     expect(restored).toMatchObject({ schemaVersion: 8, adultAgeConfirmed: null, canWalk30MinutesComfortably: null, first5kExperience: 'unknown', planStartDate: '', minuteLimitConfirmedDays: [], weeklyEvidenceConfirmedAt: '', currentCapabilityConfirmedAt: '', foundationFrequency: null, foundationPostBreakConfirmed: false, currentTrainingStatus: 'unknown', lastRunningDate: '', interruptionReason: 'unknown', coachId: null, coachIntroAcknowledged: false, observedWeeklyRunFrequency: 'unknown', runningConsistency: 'unknown', runningStyle: 'unknown', easyRunTalkTest: 'not_sure_or_not_applicable', usualComfortableRunEffort: 'not_sure_or_not_applicable', trainingObjective: 'finish', preferredTrainingFrequency: 'unknown', longestSessionDistance: '', longestSessionDistanceUnit: 'km' });
     expect(buildFirst5kPersonalizationInput({ ...restored, adultAgeConfirmed: true, canWalk30MinutesComfortably: true, first5kExperience: 'none_or_limited' }).planStartDate).toBeNull();

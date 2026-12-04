@@ -33,7 +33,21 @@ export function useFitnessAssessmentDraft() {
     return saved;
   }, [draft, repository, queueLocalSave]);
   const assess = useCallback(async (): Promise<FitnessAssessmentResult | null> => { if (!repository) return null; try { await localSaveQueue.current; const current = latestDraft.current; if (!current) return null; const assessed = await persistAndCreateFitnessAssessment(repository, current); latestDraft.current = assessed.draft; setDraft(assessed.draft); return assessed.result; } catch (reason) { setError(reason instanceof Error ? reason.message : 'The assessment could not be saved.'); return null; } }, [repository]);
-  const syncRemote = useCallback(async (step: string) => { try { await localSaveQueue.current; const current = latestDraft.current; if (!current) return; await saveRemoteOnboardingProgress(step, current); } catch { setError('This device saved your draft, but your account could not be updated. Check your connection and try again.'); } }, []);
+  // Callers that advance onboarding must know whether the remote write succeeded.
+  // A failed sync leaves the local draft intact but must not be treated as saved.
+  const syncRemote = useCallback(async (step: string): Promise<boolean> => {
+    try {
+      await localSaveQueue.current;
+      const current = latestDraft.current;
+      if (!current) return false;
+      await saveRemoteOnboardingProgress(step, current);
+      setError(null);
+      return true;
+    } catch {
+      setError('This device saved your draft, but your account could not be updated. Check your connection and try again.');
+      return false;
+    }
+  }, []);
   const saveAndSync = useCallback(async (step: string): Promise<boolean> => { if (!repository) return false; try { await localSaveQueue.current; const current = latestDraft.current; if (!current) return false; const persisted = await saveFitnessAssessmentDraft(repository, current); latestDraft.current = persisted; setDraft(persisted); await saveRemoteOnboardingProgress(step, persisted); return true; } catch { setError('Your changes were saved on this device, but your account could not be updated. Check your connection and try again.'); return false; } }, [repository]);
   const completeWithCoach = useCallback(async (coachId: CoachId): Promise<boolean> => { if (!repository) return false; try { await localSaveQueue.current; const current = latestDraft.current; if (!current) return false; const persisted = await completeCoachOnboarding(repository, current, coachId); latestDraft.current = persisted; setDraft(persisted); return true; } catch { setError('Your coach choice could not be completed. Your other onboarding answers are still saved; please try again.'); return false; } }, [repository]);
   return { draft, error, update, assess, syncRemote, saveAndSync, completeWithCoach, retry: () => { setError(null); setAttempt((value) => value + 1); } };

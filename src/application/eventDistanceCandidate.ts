@@ -16,9 +16,13 @@ export function generateEventDistanceCandidate(draft: FitnessAssessmentDraft, as
   if (draft.goal !== '5k' && draft.goal !== '10k' && draft.goal !== 'marathon') return null;
   const goalFamily = draft.goal;
   const blocked = (...reasonCodes: string[]): EventDistanceCandidate => ({ kind: 'blocked', goalFamily, reasonCodes });
+  // Safety and pathway availability take precedence over optional goal intent:
+  // a returning or first-time runner must not be told to simply re-answer the
+  // current-training question when no return/foundation prescription exists.
+  const readinessBlocker = eventReadinessBlocker(draft);
+  if (readinessBlocker) return blocked(readinessBlocker);
   const objective = workloadObjective(draft.trainingObjective);
   if (objective === null) return blocked('training_objective_required');
-  if (draft.currentTrainingStatus !== 'currently_training') return blocked('current_training_required');
   if (!draft.currentCapabilityConfirmedAt) return blocked('current_capacity_not_confirmed');
   const planning = buildMultiDistancePlanningInput(draft, assessment);
   if (planning.kind === 'blocked') return blocked(...planning.reasonCodes);
@@ -71,6 +75,19 @@ function entryBlockers(goal: '5k' | '10k' | 'marathon', objective: WorkloadObjec
 
 function workloadObjective(value: FitnessAssessmentDraft['trainingObjective']): WorkloadObjective | null {
   return value === 'finish' || value === 'improve_performance' ? value : null;
+}
+
+/**
+ * A truthful non-ready state for event-distance preparation. These codes match
+ * the return-readiness contract used by the half-marathon consumer so the same
+ * saved answers do not produce a different blocker depending on goal family.
+ */
+function eventReadinessBlocker(draft: FitnessAssessmentDraft): string | null {
+  if (draft.healthConcern || draft.interruption === 'health_related' || draft.interruptionReason === 'illness_or_injury') return 'health_review_required';
+  if (draft.currentTrainingStatus === 'returning_after_break') return 'return_to_running_pathway_not_authored';
+  if (draft.currentTrainingStatus === 'first_time_runner') return 'foundation_building_pathway_not_authored';
+  if (draft.currentTrainingStatus !== 'currently_training') return 'current_training_context_unknown';
+  return null;
 }
 
 function preferredFrequencyFor(value: FitnessAssessmentDraft['preferredTrainingFrequency']): number | null {

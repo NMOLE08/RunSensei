@@ -6,11 +6,11 @@ import { useActivePlan } from '@/features/execution/useActivePlan';
 import { dayStripDates, localDateOnly, sessionsForDate, weekProgressSummary } from '@/features/execution/viewModel';
 import { SessionCard, StateCard } from '@/features/execution/components';
 import { trackerOnly } from '@/config/productMode';
-import { TrackerHome } from '@/features/tracker/TrackerHome';
+import { RunHome } from '@/features/tracker/RunHome';
 import { AnimatedIcon } from '@/design/AnimatedIcon';
 import { colors, spacing } from '@/design/tokens';
 
-export default function HomeScreen() { return trackerOnly ? <TrackerHome /> : <TodayScreen />; }
+export default function HomeScreen() { return trackerOnly ? <RunHome /> : <TodayScreen />; }
 
 function TodayScreen() {
   const { date } = useLocalSearchParams<{ date?: string }>(); const selectedDate = date ?? localDateOnly(); const { status, data, error, reload } = useActivePlan();

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+shopt -s nullglob
+candidates=( "$HOME"/Library/"Application Support"/ai.opencode.desktop/cli/*-arm64/opencode-cli )
+
+if (( ${#candidates[@]} == 0 )); then
+  echo 'OpenCode CLI not found. Install or open the OpenCode desktop app first.' >&2
+  exit 1
+fi
+
+cli="${candidates[0]}"
+for candidate in "${candidates[@]:1}"; do
+  if [[ "$candidate" -nt "$cli" ]]; then
+    cli="$candidate"
+  fi
+done
+
+exec "$cli" run --standalone --model opencode/mimo-v2.6-flash-free --agent build "$@"

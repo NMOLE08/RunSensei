@@ -125,6 +125,13 @@ describe('half-marathon event successor generation', () => {
     expect(result).toMatchObject({ kind: 'blocked', reasonCodes: ['training_objective_required'] });
   });
 
+  it('reports health, return and unknown-context gaps before missing optional goal intent or history', () => {
+    expect(generateCurrentHalfMarathonEventCandidate(facts({ healthConcern: true, trainingObjective: 'unknown' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['health_review_required'] });
+    expect(generateCurrentHalfMarathonEventCandidate(facts({ currentTrainingStatus: 'returning_after_break', trainingObjective: 'unknown', weeklyMinutes: '', longestSessionMinutes: '', comfortableRunMinutes: '' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['return_to_running_pathway_not_authored'] });
+    expect(generateCurrentHalfMarathonEventCandidate(facts({ currentTrainingStatus: 'first_time_runner', trainingObjective: 'unknown', weeklyMinutes: '', longestSessionMinutes: '', comfortableRunMinutes: '' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['foundation_building_pathway_not_authored'] });
+    expect(generateCurrentHalfMarathonEventCandidate(facts({ currentTrainingStatus: 'unknown', trainingObjective: 'unknown', weeklyMinutes: '', longestSessionMinutes: '', comfortableRunMinutes: '' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['current_training_context_unknown'] });
+  });
+
   it('selects sixteen weeks by default and fourteen weeks for a compatible fixed event date', () => {
     const sixteen = generate(facts()).simulation;
     expect(sixteen.weeks).toHaveLength(16);

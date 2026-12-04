@@ -34,14 +34,14 @@ describe('experimental 5K preview', () => {
 
   it('uses the authored run/walk draft when the general assessment reports a base-build need', () => {
     const draft = makeDraft('account-a', { comfortableRunMinutes: '10', longestSessionMinutes: '10' });
-    expect(assessFitness(draft, '2026-11-05T12:00:00.000Z').code).toBe('needs_base_build');
+    expect(assessFitness(draft, '2026-11-05T12:00:00.000Z').code).toBe('eligible_for_policy_selection');
     const result = preview(draft);
     expect(result).toMatchObject({ kind: 'preview', pathway: { id: 'true_beginner_fixed_12_week_run_walk' }, researchOnly: true, productionEligible: false });
   });
 
   it('allows the run/walk policy to evaluate a first-time runner without invented running history', () => {
     const draft = makeDraft('account-a', { weeklyMinutes: '', longestSessionMinutes: '', longestSessionDate: '', comfortableRunMinutes: '' });
-    expect(assessFitness(draft, '2026-11-05T12:00:00.000Z').code).toBe('insufficient_information');
+    expect(assessFitness(draft, '2026-11-05T12:00:00.000Z').code).toBe('eligible_for_policy_selection');
     expect(preview(draft)).toMatchObject({ kind: 'preview', pathway: { id: 'true_beginner_fixed_12_week_run_walk' } });
   });
 

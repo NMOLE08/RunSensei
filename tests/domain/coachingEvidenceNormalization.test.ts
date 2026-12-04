@@ -29,5 +29,5 @@ it('does not refresh fitness evidence or identity when draft metadata and prefer
 it('does not claim normalized legacy objective was explicitly chosen', () => {
   const legacy = normalizeCoachingEvidence({ ...base(), schemaVersion: 7, goalFocus: 'target_time', trainingObjective: 'improve_performance' }, on);
   expect(legacy.objective).toEqual({ value: 'improve_performance', origin: 'legacy_derived' });
-  expect(normalizeCoachingEvidence(base(), on).objective.origin).toBe('uncertain_explicit_or_default');
+  expect(normalizeCoachingEvidence(base(), on).objective).toEqual({ value: 'unknown', origin: 'unknown' });
 });

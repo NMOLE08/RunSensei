@@ -36,6 +36,26 @@ describe('coach onboarding completion boundary', () => {
     expect(completeRemote).toHaveBeenCalledTimes(1);
   });
 
+  it('does not call remote completion when the local save fails', async () => {
+    const completeRemote = jest.fn(async () => undefined as never);
+    await expect(completeCoachOnboarding({} as FitnessAssessmentRepository, completedDraft('moss'), 'moss', {
+      saveDraft: async () => { throw new Error('local storage unavailable'); },
+      completeRemote,
+    })).rejects.toThrow('local storage unavailable');
+    expect(completeRemote).not.toHaveBeenCalled();
+  });
+
+  it('passes the locally persisted draft to remote completion', async () => {
+    const order: string[] = [];
+    const persisted = { ...completedDraft('jett'), updatedAt: '2026-11-09T12:00:00.000Z' };
+    const result = await completeCoachOnboarding({} as FitnessAssessmentRepository, completedDraft('jett'), 'jett', {
+      saveDraft: async () => { order.push('local'); return persisted; },
+      completeRemote: async (value) => { order.push('remote'); expect(value).toBe(persisted); },
+    });
+    expect(order).toEqual(['local', 'remote']);
+    expect(result).toBe(persisted);
+  });
+
   it('cannot complete after a restart unless intro completion or Skip Intro was persisted', async () => {
     const draft = { ...completedDraft('jett'), coachIntroAcknowledged: false };
     await expect(completeCoachOnboarding({} as FitnessAssessmentRepository, draft, 'jett', {

@@ -1,5 +1,5 @@
 import type { OnboardingStep } from '@/domain/assessment/onboardingRequirements';
-import type { OnboardingQuestionPart } from '@/features/onboarding/questionFlow';
+import type { OnboardingFlowMode, OnboardingQuestionPart } from '@/features/onboarding/questionFlow';
 
 export type PlanBlockerRoute = Readonly<{
   explanation: string;
@@ -7,6 +7,7 @@ export type PlanBlockerRoute = Readonly<{
   route: `/onboarding/${OnboardingStep}`;
   part: OnboardingQuestionPart;
   focus: string;
+  mode?: OnboardingFlowMode;
 }>;
 
 export type PlanBlocker = PlanBlockerRoute & Readonly<{
@@ -87,12 +88,12 @@ const blockerRoutes = {
   foundation_frequency_required: {
     explanation: 'Choose whether the draft foundation block should use two or three sessions each week.',
     actionLabel: 'Choose weekly training frequency',
-    route: '/onboarding/goal', part: 'foundation-settings', focus: 'foundation-frequency',
+    route: '/onboarding/goal', part: 'foundation-settings', focus: 'foundation-frequency', mode: 'training_profile',
   },
   foundation_frequency_policy_gap: {
     explanation: 'The selected foundation frequency is not supported by the current draft policy. Choose two or three sessions per week.',
     actionLabel: 'Choose weekly training frequency',
-    route: '/onboarding/goal', part: 'foundation-settings', focus: 'foundation-frequency',
+    route: '/onboarding/goal', part: 'foundation-settings', focus: 'foundation-frequency', mode: 'training_profile',
   },
   training_objective_required: {
     explanation: 'Choose whether you are training to finish or to improve performance before this programme can be compared.',
@@ -187,7 +188,7 @@ const blockerRoutes = {
   current_foundation_evidence_required: {
     explanation: 'Confirm that the current running and walking details describe what you can repeat today before comparing a foundation programme.',
     actionLabel: 'Confirm foundation evidence',
-    route: '/onboarding/goal', part: 'foundation-settings', focus: 'foundation-frequency',
+    route: '/onboarding/goal', part: 'foundation-settings', focus: 'foundation-frequency', mode: 'training_profile',
   },
   missing_weekly_evidence_confirmation: {
     explanation: 'Confirm that your weekly running information is current. This does not change the recorded date of your longest session.',
@@ -212,7 +213,7 @@ const blockerRoutes = {
   session_exceeds_time_limit: {
     explanation: 'At least one authored session exceeds the confirmed time on its scheduled day.',
     actionLabel: 'Review available time',
-    route: '/onboarding/availability', part: 'availability-preferred', focus: 'available-minutes',
+    route: '/onboarding/availability', part: 'availability-preferred', focus: 'available-minutes', mode: 'training_profile',
   },
   draft_entry_workload_not_supported: {
     explanation: 'The saved evidence does not match a currently authored half-marathon draft starting band.',
@@ -332,8 +333,9 @@ const priority = [
   'insufficient_evidence',
 ] as const;
 
-export function onboardingPath(value: Pick<PlanBlockerRoute, 'route' | 'part' | 'focus'>): string {
-  return `${value.route}?returnTo=/plan&part=${encodeURIComponent(value.part)}&focus=${encodeURIComponent(value.focus)}`;
+export function onboardingPath(value: Pick<PlanBlockerRoute, 'route' | 'part' | 'focus' | 'mode'>): string {
+  const mode = value.mode === 'training_profile' ? '&mode=training_profile' : '';
+  return `${value.route}?returnTo=/plan&part=${encodeURIComponent(value.part)}&focus=${encodeURIComponent(value.focus)}${mode}`;
 }
 
 export function planBlockerForReasonCode(reasonCode: string): PlanBlocker | null {

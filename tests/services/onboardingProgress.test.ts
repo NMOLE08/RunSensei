@@ -1,9 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { completeRemoteOnboarding, onboardingAnswers } from '@/services/account/onboardingProgress';
 import { emptyFitnessAssessmentDraft } from '@/domain/assessment/types';
 
 jest.mock('@/services/auth/supabase', () => ({ supabase: {} }));
 
 describe('account onboarding answer mapping', () => {
+  it('keeps an already completed account completed when later progress answers are saved', () => {
+    const sql = readFileSync(join(__dirname, '../../supabase/migrations/202611050001_accounts_and_onboarding.sql'), 'utf8');
+    expect(sql).toContain("status = case when onboarding_progress.status = 'completed' then 'completed' else 'in_progress' end");
+  });
+
   it('serializes the explicit foundation frequency separately from available weekdays', () => {
     const draft = {
       ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'),

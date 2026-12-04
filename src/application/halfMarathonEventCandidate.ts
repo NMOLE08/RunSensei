@@ -33,9 +33,6 @@ export function generateCurrentHalfMarathonEventCandidate(facts: CurrentAccountP
   if (!facts.assessment) return { kind: 'blocked', reasonCodes: ['onboarding_or_assessment_missing'] };
   const current = assessFitness(draft);
   if (facts.assessment.inputFingerprint !== current.inputFingerprint) return { kind: 'blocked', reasonCodes: ['assessment_outdated'], missingEvidence: current.missing, assessmentReasons: current.reasons };
-  const objective = workloadObjective(draft.trainingObjective);
-  if (objective === null) return { kind: 'blocked', reasonCodes: ['training_objective_required'] };
-  if (current.code === 'insufficient_information') return { kind: 'blocked', reasonCodes: ['assessment_insufficient_information'], missingEvidence: current.missing, assessmentReasons: current.reasons };
   const readiness = assessHalfMarathonReturnReadiness({
     currentTrainingStatus: draft.currentTrainingStatus,
     lastRunningDate: isDateOnly(draft.lastRunningDate) ? draft.lastRunningDate : null,
@@ -51,6 +48,15 @@ export function generateCurrentHalfMarathonEventCandidate(facts: CurrentAccountP
       longestSessionDate: isDateOnly(draft.longestSessionDate) ? draft.longestSessionDate : null,
     },
   });
+  // A health hold or an unavailable return/foundation pathway is the honest
+  // blocker even when the runner also lacks optional goal intent or historical
+  // numbers. Do not ask them to fill evidence that cannot be used.
+  if (readiness.state === 'health_review_required' || readiness.state === 'returning_after_break' || readiness.state === 'first_time_runner' || readiness.reasonCodes.includes('current_training_context_unknown')) {
+    return { kind: 'blocked', reasonCodes: readiness.reasonCodes, readiness };
+  }
+  const objective = workloadObjective(draft.trainingObjective);
+  if (objective === null) return { kind: 'blocked', reasonCodes: ['training_objective_required'] };
+  if (current.code === 'insufficient_information') return { kind: 'blocked', reasonCodes: ['assessment_insufficient_information'], missingEvidence: current.missing, assessmentReasons: current.reasons };
   if (readiness.state !== 'ready_for_supported_preparation') return { kind: 'blocked', reasonCodes: readiness.reasonCodes, readiness };
   const planning = buildMultiDistancePlanningInput(draft, facts.assessment);
   if (planning.kind === 'blocked') return { kind: 'blocked', reasonCodes: planning.reasonCodes, missingEvidence: facts.assessment.missing, assessmentReasons: facts.assessment.reasons };
