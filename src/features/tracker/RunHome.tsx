@@ -6,7 +6,7 @@ import { colors, spacing } from '@/design/tokens';
 
 /** The light Run tab is the home screen; the dark tracker has its own route. */
 export function RunHome() {
-  return <Screen backgroundColor="#4b593b">
+  return <Screen backgroundColor={colors.canvas}>
     <View style={styles.intro}>
       <AppText variant="meta">RUNSENSEI · TODAY</AppText>
       <AppText style={styles.title}>Ready when you are.</AppText>
@@ -37,11 +37,11 @@ const styles = StyleSheet.create({
   intro: { gap: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.sm },
   title: { color: colors.ink, fontSize: 43, fontWeight: '800', letterSpacing: -1.5, lineHeight: 49 },
   subtitle: { color: colors.mutedInk, fontSize: 18, lineHeight: 26 },
-  hero: { backgroundColor: colors.butterWash, borderColor: colors.butter, borderRadius: 30, gap: spacing.lg, padding: spacing.lg },
+  hero: { backgroundColor: '#4b593b', borderColor: colors.butter, borderRadius: 30, gap: spacing.lg, padding: spacing.lg },
   heroTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   icon: { alignItems: 'center', backgroundColor: colors.surface, borderRadius: 32, height: 64, justifyContent: 'center', width: 64 },
   heroTitle: { color: colors.ink, fontSize: 35, fontWeight: '800', letterSpacing: -1.1, lineHeight: 40 },
   heroCopy: { color: colors.mutedInk, fontSize: 16, lineHeight: 24, maxWidth: 330 },
-  activity: { gap: spacing.sm },
+  activity: { backgroundColor: '#4b593b', gap: spacing.sm },
   activityCopy: { color: colors.mutedInk },
 });

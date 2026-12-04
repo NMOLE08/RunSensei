@@ -3,7 +3,7 @@ import { Fragment, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { spacing } from '@/design/tokens';
+import { colors, spacing } from '@/design/tokens';
 import { trackerColors as t } from '@/features/tracker/trackerTheme';
 import { distanceUnit, formatTrackerDistance, formatTrackerPace, formatTrackerTime, paceUnit } from '@/features/tracker/trackerFormatting';
 import { useTrackerUnits } from '@/features/tracker/useTrackerUnits';
@@ -69,5 +69,5 @@ const styles = StyleSheet.create({
   heading: { gap: spacing.xs, paddingTop: spacing.sm, paddingBottom: spacing.md }, eyebrow: { color: t.accent, fontSize: 10, fontWeight: '800', letterSpacing: 2 }, title: { color: t.text, fontSize: 34, fontWeight: '800', letterSpacing: -1 }, body: { color: t.muted, fontSize: 14, lineHeight: 21 }, note: { color: t.muted, fontSize: 11, lineHeight: 17 },
   activity: { backgroundColor: t.surface, borderRadius: 26, overflow: 'hidden' }, activityBody: { gap: spacing.md, padding: spacing.lg }, cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, mode: { color: t.accent, fontSize: 10, fontWeight: '800', letterSpacing: 1.6 }, date: { color: t.muted, fontSize: 11, flex: 1, textAlign: 'right' }, arrow: { color: t.text, fontSize: 22 }, distanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs }, distance: { flexShrink: 1, minWidth: 0, color: t.text, fontSize: 51, lineHeight: 59, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -2 }, unit: { color: t.muted, fontSize: 18 }, metrics: { flexDirection: 'row', gap: spacing.sm }, metric: { flex: 1, minWidth: 0, gap: 4 }, metricValue: { color: t.text, fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   delete: { minHeight: 48, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border, justifyContent: 'center' }, deleteText: { color: t.danger, fontSize: 12, fontWeight: '600' }, pressed: { opacity: 0.72 },
-  state: { backgroundColor: t.surface, borderRadius: 26, gap: spacing.md, padding: spacing.lg }, stateTitle: { color: t.text, fontSize: 21, fontWeight: '700' }, retry: { backgroundColor: t.accent, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md }, retryText: { color: t.background, fontSize: 14, fontWeight: '800' }, error: { color: t.danger, fontSize: 14 },
+  state: { backgroundColor: t.surface, borderRadius: 26, gap: spacing.md, padding: spacing.lg }, stateTitle: { color: t.text, fontSize: 21, fontWeight: '700' }, retry: { backgroundColor: t.accent, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md }, retryText: { color: colors.onAccent, fontSize: 14, fontWeight: '800' }, error: { color: t.danger, fontSize: 14 },
 });

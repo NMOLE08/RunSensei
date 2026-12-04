@@ -1,6 +1,6 @@
 /** RunSensei's single source of truth for visual styling. */
 export const palette = {
-  tracker: '#111612',
+  tracker: '#4b593b',
   trackerSurface: '#202722',
   trackerRaised: '#2A322B',
   yellow: '#F9D442',
@@ -34,8 +34,8 @@ export const colors = {
   coralWash: '#34211B',
   butter: palette.butter,
   butterWash: '#332D16',
-  onInk: palette.tracker,
-  onAccent: palette.tracker,
+  onInk: '#111612',
+  onAccent: '#111612',
   error: palette.orange,
   errorWash: '#34211B',
   success: palette.yellow,
@@ -63,7 +63,7 @@ export const typography = {
   meta: { fontSize: 11, lineHeight: 16, letterSpacing: 0.8 },
 } as const;
 export const elevation = {
-  card: { shadowColor: palette.tracker, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 18, elevation: 2 },
-  floating: { shadowColor: palette.tracker, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.5, shadowRadius: 24, elevation: 7 },
+  card: { shadowColor: '#111612', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 18, elevation: 2 },
+  floating: { shadowColor: '#111612', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.5, shadowRadius: 24, elevation: 7 },
 } as const;
 export const motion = { quick: 140, standard: 220, relaxed: 360 } as const;
