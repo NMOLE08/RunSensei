@@ -6,7 +6,7 @@ import { colors, spacing } from '@/design/tokens';
 
 /** The light Run tab is the home screen; the dark tracker has its own route. */
 export function RunHome() {
-  return <Screen>
+  return <Screen backgroundColor="#4b593b">
     <View style={styles.intro}>
       <AppText variant="meta">RUNSENSEI · TODAY</AppText>
       <AppText style={styles.title}>Ready when you are.</AppText>
