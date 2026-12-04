@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/design/components';
@@ -104,7 +104,27 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
           const y2 = (index + 1) * ROW_HEIGHT + 66;
           const length = Math.hypot(x2 - x1, y2 - y1);
           const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
-          return <View key={`${workout.id}-path`} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.path, { left: (x1 + x2 - length) / 2, top: (y1 + y2) / 2 - 2, width: length, transform: [{ rotate: `${angle}deg` }] }]} />;
+          return <Fragment key={`${workout.id}-path`}>
+            <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.pathBed, { left: (x1 + x2 - length) / 2, top: (y1 + y2) / 2 - 46, width: length, transform: [{ rotate: `${angle}deg` }] }]} />
+            {[0.2, 0.5, 0.8].map((fraction, stoneIndex) => {
+              const stoneWidth = 94 + ((index + stoneIndex) % 3) * 6;
+              const stoneHeight = 74 + ((index * 2 + stoneIndex) % 3) * 5;
+              const stoneX = x1 + (x2 - x1) * fraction;
+              const stoneY = y1 + (y2 - y1) * fraction;
+              const tilt = ((index * 7 + stoneIndex * 5) % 15) - 7;
+              return <View key={`${workout.id}-stone-${stoneIndex}`} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.stone, {
+                left: stoneX - stoneWidth / 2,
+                top: stoneY - stoneHeight / 2,
+                width: stoneWidth,
+                height: stoneHeight,
+                borderTopLeftRadius: 13 + ((index + stoneIndex) % 3) * 6,
+                borderTopRightRadius: 24 + ((index + stoneIndex * 2) % 3) * 4,
+                borderBottomLeftRadius: 23 + ((index * 2 + stoneIndex) % 3) * 5,
+                borderBottomRightRadius: 14 + ((index + stoneIndex) % 4) * 5,
+                transform: [{ rotate: `${tilt}deg` }],
+              }]} />;
+            })}
+          </Fragment>;
         })}
         {workouts.map((workout, index) => {
           const active = selected?.id === workout.id;
@@ -150,12 +170,14 @@ const styles = StyleSheet.create({
   heading: { color: colors.ink, fontSize: 28, fontWeight: '800', lineHeight: 33 }, introText: { color: colors.mutedInk, fontSize: 14 },
   weekBar: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.butter, borderRadius: 18, borderWidth: 1, flexDirection: 'row', justifyContent: 'space-between', marginTop: 22, paddingHorizontal: 8, paddingVertical: 8 },
   weekButton: { alignItems: 'center', justifyContent: 'center', minHeight: 48, minWidth: 48 }, weekArrow: { color: colors.ink, fontSize: 28 }, weekCopy: { alignItems: 'center', gap: 3 }, weekLabel: { color: colors.mutedInk, fontSize: 10, letterSpacing: 1 }, weekTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' },
-  map: { marginTop: 20, minHeight: 1, height: ROW_HEIGHT, position: 'relative' }, path: { backgroundColor: colors.butter, borderRadius: 4, height: 4, opacity: 0.6, position: 'absolute' },
+  map: { marginTop: 20, minHeight: 1, height: ROW_HEIGHT, position: 'relative' },
+  pathBed: { backgroundColor: '#789258', borderRadius: 48, height: 92, opacity: 0.55, position: 'absolute' },
+  stone: { backgroundColor: '#C7D886', borderBottomColor: '#729158', borderBottomWidth: 5, borderColor: '#DCE7A8', borderWidth: 1, elevation: 2, position: 'absolute' },
   stopRow: { alignItems: 'center', position: 'absolute', width: 120 }, sectionLabel: { color: colors.butter, fontSize: 10, fontWeight: '700', letterSpacing: 1, minHeight: 17 },
   stop: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.butter, borderRadius: 40, borderWidth: 4, elevation: 6, height: NODE_SIZE, justifyContent: 'center', shadowColor: '#111612', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.3, shadowRadius: 0, width: NODE_SIZE },
   stopSelected: { backgroundColor: colors.butter, borderColor: colors.coral, borderWidth: 5, elevation: 10 }, stopNext: { borderColor: colors.coral }, stopPressed: { opacity: 0.75 },
   stopComplete: { backgroundColor: '#65735B', borderColor: '#B8C2B2' }, stopPartial: { backgroundColor: colors.butter }, stopSkipped: { backgroundColor: '#4A4F49', borderColor: '#B8C2B2' }, stopReview: { borderColor: colors.coral },
-  stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberSelected: { color: '#202522' }, stopName: { color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, textAlign: 'center' }, nextTag: { color: colors.butter, fontSize: 9, fontWeight: '800', marginTop: 2 },
+  stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberSelected: { color: '#202522' }, stopName: { backgroundColor: '#202722', borderRadius: 7, color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { color: colors.butter, fontSize: 9, fontWeight: '800', marginTop: 2 },
   detail: { backgroundColor: colors.surface, borderColor: colors.butter, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, elevation: 16, gap: 6, maxHeight: '55%', paddingBottom: 12, paddingHorizontal: 20, paddingTop: 15 },
   detailTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: 6 }, detailEyebrow: { color: colors.butter, flex: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }, detailWeek: { color: colors.mutedInk, fontSize: 10, fontWeight: '700' }, detailTitle: { color: colors.ink, fontSize: 22, fontWeight: '800' }, detailTarget: { color: colors.ink, fontSize: 14, lineHeight: 20 }, detailPace: { color: colors.mutedInk, fontSize: 13, lineHeight: 18 },
   detailAction: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: 12, justifyContent: 'center', marginTop: 5, minHeight: 44 }, detailActionText: { color: '#202522', fontSize: 15, fontWeight: '800' },
