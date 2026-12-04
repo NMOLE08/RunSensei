@@ -37,5 +37,5 @@ export default function WorkoutDetailScreen() {
   </Screen>;
 }
 
-function accentStyle(accent: ReturnType<typeof presentAuthoredWorkout>['accent']): ViewStyle { return ({ moss: { backgroundColor: colors.moss }, coral: { backgroundColor: colors.coral }, butter: { backgroundColor: colors.butter }, lavender: { backgroundColor: '#9877B8' }, event: { backgroundColor: colors.ink } })[accent]; }
+function accentStyle(accent: ReturnType<typeof presentAuthoredWorkout>['accent']): ViewStyle { return ({ moss: { backgroundColor: colors.moss }, coral: { backgroundColor: colors.coral }, butter: { backgroundColor: colors.butter }, lavender: { backgroundColor: colors.coral }, event: { backgroundColor: colors.butter } })[accent]; }
 const styles = StyleSheet.create({ hero: { gap: spacing.md, overflow: 'hidden', paddingTop: spacing.lg, position: 'relative' }, accent: { height: 6, left: 0, position: 'absolute', right: 0, top: 0 }, heroTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, target: { color: colors.ink, textAlign: 'right' }, effort: { backgroundColor: colors.canvasRaised, borderRadius: radius.medium, gap: 3, padding: spacing.sm }, sectionHeading: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' } });

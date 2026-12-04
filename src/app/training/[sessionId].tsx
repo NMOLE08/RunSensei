@@ -37,4 +37,4 @@ export default function TrainingScreen() {
     {error && <AppText accessibilityLiveRegion="polite" style={{ color: colors.error }}>{error}</AppText>}</Screen>;
 }
 
-const styles = { error: { color: colors.error }, liveMessage: { color: '#D4DDD0' } } as const;
+const styles = { error: { color: colors.error }, liveMessage: { color: colors.mutedInk } } as const;

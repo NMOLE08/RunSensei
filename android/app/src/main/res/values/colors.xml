@@ -1,5 +1,5 @@
 <resources>
-  <color name="splashscreen_background">#F2EBDD</color>
+  <color name="splashscreen_background">#111612</color>
   <color name="torto_icon_background">#65735B</color>
-  <color name="colorPrimary">#023c69</color>
+  <color name="colorPrimary">#F16447</color>
 </resources>

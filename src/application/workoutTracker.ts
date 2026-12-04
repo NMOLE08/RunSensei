@@ -11,6 +11,7 @@ import { getTrackerOwnerId } from './trackerIdentity';
 import { trackerOnly } from '@/config/productMode';
 import { retainPendingResearchCheckin } from './researchCheckin';
 import { recordGpsDiagnostic } from './gpsDiagnostics';
+import { palette } from '@/design/tokens';
 import { acquireGpsSessionBinding, activateGpsPipelineAnchor, BACKGROUND_GPS_TASK, commitGpsResume, compensateGpsResumeFailure, confirmGpsResume, flushGpsWrites, loadGpsSessionBindingForOwner, loadPendingGpsAccountTransition, markGpsAccountTransitionPending, markGpsResumeRecoveryRequired, persistLocationBatch, releaseGpsSessionBinding, restoreRouteState, serializeGpsWrite, setGpsBindingLifecycle, setGpsRecordingCutoff, type TrustedPipelineAnchor } from './backgroundGpsTask';
 
 type SavedRow = { id: string; owner_id: string; planned_session_id: string | null; revision_id: string | null; prescription_json: string | null; mode: 'run' | 'walk'; state: TrainingSession['status']; started_at_ms: number; ended_at_ms: number | null; checkpoint_at_ms: number; segments_json: string; distance_meters: number | null; status_reason: string | null; metric_version: TrackingMetricVersion };
@@ -128,7 +129,7 @@ async function startLocationPipeline() {
       distanceInterval: 1,
       pausesUpdatesAutomatically: false,
       deferredUpdatesInterval: 0,
-      foregroundService: { notificationTitle: 'Torto workout in progress', notificationBody: 'Recording your run or walk location.', notificationColor: '#65735B', killServiceOnDestroy: false },
+      foregroundService: { notificationTitle: 'Torto workout in progress', notificationBody: 'Recording your run or walk location.', notificationColor: palette.orange, killServiceOnDestroy: false },
     });
   }
   return precision;

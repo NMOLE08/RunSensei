@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { Stack, useSegments } from 'expo-router';
-import { trackerOnly } from '@/config/productMode';
+import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,9 +9,6 @@ import { colors, fontFamily } from '@/design/tokens';
 import '@/application/backgroundGpsTask';
 
 export default function RootLayout() {
-  const segments = useSegments();
-  const rootSegment = String(segments[0] ?? '');
-  const darkTracker = trackerOnly && ['(tabs)', 'run', 'activity'].includes(rootSegment);
   useEffect(() => {
     void import('@/ai/runtime/localModel').then(async ({ localModelManager }) => {
       const state = await localModelManager.inspect();
@@ -29,7 +25,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider><AuthBoundary><Stack screenOptions={{ contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerStyle: { backgroundColor: colors.canvas }, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
+      <AuthProvider><AuthBoundary><Stack screenOptions={{ contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[sessionId]" options={{ title: 'Workout detail' }} />
         <Stack.Screen name="training/[sessionId]" options={{ title: 'Start workout' }} />
@@ -48,7 +44,7 @@ export default function RootLayout() {
         <Stack.Screen name="developer/plan-generation-lab" options={{ title: 'Plan Generation Lab' }} />
         <Stack.Screen name="developer/talking-jett-lab" options={{ title: 'Talking Jett Lab' }} />
       </Stack></AuthBoundary></AuthProvider>
-      <StatusBar style={darkTracker ? 'light' : 'dark'} />
+      <StatusBar style="light" />
     </SafeAreaProvider>
   );
 }

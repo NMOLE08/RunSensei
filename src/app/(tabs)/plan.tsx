@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   weekArrow: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
   dayStrip: { flexDirection: 'row', gap: 3, justifyContent: 'space-between' },
   day: { alignItems: 'center', borderColor: colors.divider, borderRadius: 12, borderWidth: 1, flex: 1, gap: 4, justifyContent: 'center', minHeight: 64, paddingVertical: spacing.xs },
-  daySelected: { backgroundColor: colors.ink, borderColor: colors.ink },
+  daySelected: { backgroundColor: colors.butter, borderColor: colors.butter },
   selectedText: { color: colors.onInk },
   dayMark: { backgroundColor: colors.divider, borderRadius: 4, height: 6, width: 6 },
   workoutMark: { backgroundColor: colors.coral, borderRadius: 4, height: 7, width: 7 },

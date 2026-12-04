@@ -40,7 +40,7 @@ const styles = StyleSheet.create({
   headerMoss: { backgroundColor: colors.mossWash },
   headerCoral: { backgroundColor: colors.coralWash },
   headerButter: { backgroundColor: colors.butterWash },
-  headerLavender: { backgroundColor: '#EEE5F5' },
+  headerLavender: { backgroundColor: colors.canvasRaised },
   headerEvent: { backgroundColor: colors.surfaceMuted },
   sectionTitle: { fontSize: 14, lineHeight: 20 },
   sectionDetail: { color: colors.mutedInk },

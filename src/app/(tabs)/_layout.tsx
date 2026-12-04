@@ -5,7 +5,6 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/design/components';
 import { AnimatedIcon } from '@/design/AnimatedIcon';
 import { trackerOnly } from '@/config/productMode';
-import { trackerColors } from '@/features/tracker/trackerTheme';
 import { colors, elevation, fontFamily } from '@/design/tokens';
 
 export default function TabLayout() {
@@ -13,16 +12,16 @@ export default function TabLayout() {
   const animateTab = (name: 'index' | 'tracker' | 'plan' | 'history') => () => setIconTrigger((current) => ({ ...current, [name]: current[name] + 1 }));
   return (
     <Tabs screenOptions={{
-      sceneStyle: { backgroundColor: trackerOnly ? trackerColors.background : colors.canvas },
+      sceneStyle: { backgroundColor: colors.canvas },
       headerShadowVisible: false,
-      headerStyle: { backgroundColor: trackerOnly ? trackerColors.background : colors.canvas },
-      headerTitleStyle: { color: trackerOnly ? trackerColors.text : colors.ink, fontFamily: fontFamily.body, fontSize: 26, fontWeight: '800' },
+      headerStyle: { backgroundColor: colors.canvas },
+      headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontSize: 26, fontWeight: '800' },
       tabBarActiveTintColor: colors.coral,
-      tabBarInactiveTintColor: trackerOnly ? trackerColors.muted : colors.mutedInk,
+      tabBarInactiveTintColor: colors.mutedInk,
       tabBarLabelStyle: { fontFamily: fontFamily.body, fontSize: 12, fontWeight: '700', marginTop: 1 },
-      tabBarStyle: { ...elevation.floating, backgroundColor: trackerOnly ? trackerColors.surface : colors.surface, borderTopColor: 'transparent', height: 76, paddingBottom: 8, paddingTop: 7 },
+      tabBarStyle: { ...elevation.floating, backgroundColor: colors.surface, borderTopColor: 'transparent', height: 76, paddingBottom: 8, paddingTop: 7 },
       headerRightContainerStyle: { paddingRight: 16 },
-      headerRight: () => <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}><Link href={'/profile' as Href} asChild><Pressable accessibilityLabel="Open profile" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: colors.mossWash, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AnimatedIcon name="profile" size={25} /></Pressable></Link><Link href="/settings" asChild><Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: colors.butterWash, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AppText style={{ fontSize: 21 }}>⚙</AppText></Pressable></Link></View>,
+      headerRight: () => <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}><Link href={'/profile' as Href} asChild><Pressable accessibilityLabel="Open profile" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AnimatedIcon name="profile" size={25} /></Pressable></Link><Link href="/settings" asChild><Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AppText style={{ fontSize: 21 }}>⚙</AppText></Pressable></Link></View>,
       headerTitleAlign: 'left',
     }}>
       <Tabs.Screen name="index" listeners={{ tabPress: animateTab('index') }} options={{ title: trackerOnly ? 'Home' : 'Today', tabBarIcon: ({ focused }) => <AnimatedIcon name="home" active={focused} trigger={iconTrigger.index} /> }} />
