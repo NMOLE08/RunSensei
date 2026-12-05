@@ -100,6 +100,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "0.1.0"
+        // Explicit local-test build only; normal release builds keep cleartext off.
+        manifestPlaceholders.put("tortoLocalChatCleartext", findProperty('tortoLocalChat') == 'true' ? 'true' : 'false')
 
         // Keep generated C++ object paths short enough for Windows/Ninja.
         externalNativeBuild {
