@@ -1,6 +1,6 @@
 # Chat deployment handoff for nmole
 
-Merge `feat/data-aware-chat` into the latest `main`, then deploy the migration and `coach-chat` Edge Function to Torto's Supabase project. The production app uses Supabase Auth and Supabase Postgres for server chat records, quotas, request replay and deletion. Running records remain in the existing offline-first app database; bounded analytics snapshots are sent with each question. `server/chat/` is an optional developer harness, not a production service.
+Merge `feat/data-aware-chat` into the latest `main`, then deploy the migration and `coach-chat` Edge Function to Torto's Supabase project. The production app uses Supabase Auth and Supabase Postgres for server chat records, quotas, request replay and deletion. Chat combines recent offline phone records with bounded owner-scoped Supabase archive summaries, deduplicates copies, and sends bounded analytics snapshots with each question. Existing archive summaries lack full GPS-edge quality, so their distance is marked as partial coverage and excluded from trustworthy pace/change comparisons; missing quality is never invented. `server/chat/` is an optional developer harness, not a production service.
 
 ## 1. Mobile environment
 
@@ -46,7 +46,7 @@ pnpm exec supabase migration list
 pnpm exec supabase db push --dry-run
 ```
 
-Review the dry-run against the project's existing migration history. The new migration is `supabase/migrations/202612050001_coach_chat.sql`; it creates chat tables, owner RLS policies and service-only quota/deletion RPCs. Do not apply `server/chat/bootstrap-local.sql` to Supabase. Resolve any existing migration-history discrepancy before pushing, rather than marking migrations applied blindly.
+Review the dry-run against the project's existing migration history. The new migration is `supabase/migrations/20261205104642_coach_chat.sql`; it creates chat tables, owner RLS policies and service-only quota/deletion RPCs. Do not apply `server/chat/bootstrap-local.sql` to Supabase. Resolve any existing migration-history discrepancy before pushing, rather than marking migrations applied blindly.
 
 ```sh
 pnpm exec supabase db push
@@ -70,7 +70,7 @@ Use the project's signing setup and required JDK/Android SDK paths. The APK is `
 
 After deploying, sign in with Google and open Chat. Enable chat, ask about recent runs, and verify a real reply and evidence cards. With no runs, the reply should acknowledge missing records. Restart the app and reopen the conversation. Check deletion removes server message content, another account cannot read it, and unauthenticated calls return 401. Check Edge logs for sanitized status only; do not log messages or credentials.
 
-Validation before handoff: 32 focused tests pass, TypeScript and targeted lint pass; local Postgres lifecycle/RLS and seven real seeded Vertex scenarios were verified in the preceding implementation. Hosted deployment and a hosted authenticated device round trip still require nmole's project access and are **not claimed as tested**. The full suite previously had three unrelated failing assertions in `coachingRollout.test.ts` and `tokens.test.ts`.
+Validation before handoff: 48 focused Chat/auth/backup/archive tests pass, TypeScript and targeted lint pass, and the hosted-config Android APK builds and opens with the matching gold/coral Chat icon; local Postgres lifecycle/RLS and seven real seeded Vertex scenarios were verified in the preceding implementation. Hosted deployment and a hosted authenticated device round trip still require nmole's project access and are **not claimed as tested**. The full suite has 167 passing suites and eight failing tests in five suites. Three stale rollout/token assertions were already present; five history/backup failures were reproduced on an isolated copy of upstream main (40ff65d). Migration tests require Python 3 available as python on PATH.
 
 ## References
 

@@ -50,7 +50,7 @@
 
 ### Task 3: Authenticated Vertex Edge Function and request storage
 
-**Files:** create `supabase/functions/coach-chat/index.ts`, `supabase/functions/_shared/coachChatRequest.ts`, `supabase/migrations/202612050001_coach_chat.sql`, `tests/services/coachChatRequest.test.ts`; modify `supabase/config.toml` only as needed.
+**Files:** create `supabase/functions/coach-chat/index.ts`, `supabase/functions/_shared/coachChatRequest.ts`, `supabase/migrations/20261205104642_coach_chat.sql`, `tests/services/coachChatRequest.test.ts`; modify `supabase/config.toml` only as needed.
 **Interfaces:** POST chat command `{action:'send',conversationId,requestId,message,evidence}`; deletion command `{action:'delete',conversationId}`. Response `{answer,requestId}` or sanitized error `{code,message}`.
 
 - [ ] Write failing tests for malformed bounds, invalid owner IDs, prompt injection handling, response fact validation, idempotent request fingerprint matching and denial errors.

@@ -11,7 +11,7 @@ Requires Node 22.18+ and PostgreSQL. From the repository root:
 ```sh
 npm ci --prefix server/chat
 createdb torto_chat_dev
-psql -v ON_ERROR_STOP=1 -d torto_chat_dev -f server/chat/bootstrap-local.sql -f supabase/migrations/202612050001_coach_chat.sql
+psql -v ON_ERROR_STOP=1 -d torto_chat_dev -f server/chat/bootstrap-local.sql -f supabase/migrations/20261205104642_coach_chat.sql
 psql -v ON_ERROR_STOP=1 -d torto_chat_dev -f server/chat/verify-postgres.sql
 node --experimental-strip-types server/chat/index.mjs
 ```

@@ -1,6 +1,9 @@
+import type { ActivityArchiveMetadata } from '@/services/account/accountActivityArchive';
 import { loadChatEvidence } from '@/features/chat/chatEvidence';
 const mockPrivateSessionId = 'logical:policy-week:["private-owner-uuid","policy",1]:slot';
 const now = Date.parse('2026-12-05T12:00:00Z');
+let mockArchives: ActivityArchiveMetadata[] = [];
+jest.mock('@/services/account/accountActivityArchive', () => ({ listArchivedActivities: async () => mockArchives }));
 let mockManualKind: string | null = null;
 const mockDb = { getAll: jest.fn(async (sql: string) => sql.includes('activity_logs a') ? [{ id: 'manual-private', actual_date: '2026-12-03', duration_seconds: 1200, distance_meters: 3000, outcome_kind: mockManualKind }] : []) };
 jest.mock('@/application/localAccount', () => ({ getAuthenticatedAccountId: async () => 'private-owner-uuid' }));
@@ -30,4 +33,22 @@ test('a different manual workout remains visible without becoming running credit
   expect(evidence.facts.find(f=>f.id==='recent_count')?.value).toBe(0);
   expect(evidence.facts.find(f=>f.id==='recent_distance')?.value).toBeNull();
   mockManualKind=null; jest.restoreAllMocks();
+});
+
+test('includes archived runs outside the seven-day phone cache without exposing their owner IDs', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue(now);
+  const started = now - 10 * 86400000;
+  mockArchives = [{ activity_id: 'archived-private', ended_at_ms: started + 1800000, part_count: 1, summary: { schemaVersion: 1, session: { id: 'archived-private', owner_id: 'private-owner-uuid', state: 'saved', mode: 'run', started_at_ms: started, ended_at_ms: started + 1800000, segments_json: JSON.stringify([{ startedAtMs: started, endedAtMs: started + 1800000 }]), distance_meters: 5000 }, splits: [] } }];
+  try {
+    const { evidence, sourceRoutes } = await loadChatEvidence('private-owner-uuid');
+    expect(evidence.activities).toHaveLength(2);
+    expect(evidence.facts.find(f => f.id === 'previous_distance')?.value).toBe(5000);
+    expect(evidence.facts.find(f => f.id === 'previous_pace')?.value).toBeNull(); // archive summary lacks GPS-edge quality
+    expect(Object.values(sourceRoutes)).toContain('/activity/archived-private');
+    expect(JSON.stringify(evidence)).not.toContain('private-owner-uuid');
+    mockArchives.push(mockArchives[0]);
+    expect((await loadChatEvidence('private-owner-uuid')).evidence.activities).toHaveLength(2);
+    mockArchives[0].summary.session.owner_id = 'another-owner';
+    await expect(loadChatEvidence('private-owner-uuid')).rejects.toThrow('account');
+  } finally { mockArchives = []; jest.restoreAllMocks(); }
 });
