@@ -1,6 +1,6 @@
 # Torto data-aware Chat — proposed design
 
-Status: awaiting user design approval. Product code and cloud configuration are unchanged.
+Status: approved by the user on 2026-12-05; implemented on `feat/data-aware-chat`. Later user steering requires local Postgres testing rather than a hosted deployment, adds explicitly synthetic analytics tests, and requests a minimal chat UI.
 Date: 2026-12-05. Repository baseline: e805dd9.
 
 ## Intent and agreed scope
@@ -116,4 +116,4 @@ Operational logs contain request IDs, latency, model and sanitized status, not r
 - [Health Connect data types and permissions](https://developer.android.com/health-and-fitness/health-connect/data-types)
 - [Health Connect aggregation and deduplication](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
 
-No product implementation or cloud deployment has been performed for this design.
+Text-only Chat is implemented and verified with local Postgres and real Vertex responses. Hosted deployment remains pending project access. The final UI follows the user’s request to remove local-test/synthetic/privacy banners, explanatory copy and the conversation footer; management actions live in Chats.

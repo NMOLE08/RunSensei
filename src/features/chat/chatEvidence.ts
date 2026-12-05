@@ -9,6 +9,9 @@ import { activeSeconds, type RecordingSegment } from '@/domain/tracking/session'
 import { currentResearchOutcomes, type ResearchOutcome } from '@/domain/planning/researchFoundation';
 import { buildChatEvidence, CHAT_LIMITS, localChatDate, type ChatActivity, type ChatContext, type ChatEvidence } from '../../../supabase/functions/_shared/coachChat';
 import { ChatRepository } from './chatRepository';
+import { buildSeededChatEvidence } from '../../../supabase/functions/_shared/coachChatSeed';
+
+export const seededChatAnalytics = process.env.EXPO_PUBLIC_CHAT_SEEDED_ANALYTICS === 'true';
 
 export async function openChatRepository(ownerId: string): Promise<ChatRepository> {
   if (await getAuthenticatedAccountId() !== ownerId) throw new Error('Your account changed. Reopen Chat.');
@@ -20,6 +23,7 @@ export type ChatEvidenceBundle = { evidence: ChatEvidence; sourceRoutes: Record<
 
 export async function loadChatEvidence(ownerId: string): Promise<ChatEvidenceBundle> {
   if (await getAuthenticatedAccountId() !== ownerId) throw new Error('Your account changed. Reopen Chat.');
+  if (seededChatAnalytics) return { evidence: buildSeededChatEvidence(Date.now()), sourceRoutes: {} };
   const db = await openAppDatabase(); const nowMs = Date.now(); await migrate(db, new Date(nowMs).toISOString());
   const [rows, draft, execution, outcomeRows, units, manual] = await Promise.all([
     db.getAll<{ id: string; mode: 'run' | 'walk'; started_at_ms: number; ended_at_ms: number; segments_json: string; distance_meters: number | null; has_gaps: number }>("SELECT t.id,t.mode,t.started_at_ms,t.ended_at_ms,t.segments_json,t.distance_meters,EXISTS(SELECT 1 FROM tracking_metric_edges e WHERE e.owner_id=t.owner_id AND e.session_id=t.id AND e.edge_kind='gap') AS has_gaps FROM tracking_sessions t WHERE t.owner_id = ? AND t.state = 'saved' AND t.started_at_ms >= ? AND t.started_at_ms <= ? ORDER BY t.started_at_ms DESC LIMIT ?", [ownerId, nowMs - CHAT_LIMITS.historyDays * 86400000, nowMs, CHAT_LIMITS.activities]),
@@ -27,9 +31,10 @@ export async function loadChatEvidence(ownerId: string): Promise<ChatEvidenceBun
     new TrainingRepository(db, ownerId).getActiveExecution(),
     db.getAll<{ payload_json: string }>('SELECT payload_json FROM research_foundation_outcomes WHERE owner_id = ?', [ownerId]),
     getTrackerUnits(),
-    db.getAll<{ id: string; actual_date: string; duration_seconds: number | null; distance_meters: number | null }>("SELECT a.id,a.actual_date,a.duration_seconds,a.distance_meters FROM activity_logs a WHERE a.owner_id=? AND a.source='manual' AND a.actual_date>=? AND NOT EXISTS(SELECT 1 FROM activity_logs n WHERE n.owner_id=a.owner_id AND n.previous_version_id=a.id) AND NOT EXISTS(SELECT 1 FROM tracking_sessions t WHERE t.owner_id=a.owner_id AND t.state='saved' AND t.planned_session_id=a.session_id) ORDER BY a.actual_date DESC,a.created_at DESC LIMIT 200", [ownerId, new Date(nowMs - 89 * 86400000).toISOString().slice(0, 10)]),
+    db.getAll<{ id: string; actual_date: string; duration_seconds: number | null; distance_meters: number | null; outcome_kind: string | null }>("SELECT a.id,a.actual_date,a.duration_seconds,a.distance_meters,(SELECT r.kind FROM session_resolutions r JOIN plan_revisions pr ON pr.id=r.revision_id JOIN plans p ON p.id=pr.plan_id WHERE p.owner_id=a.owner_id AND r.session_id=a.session_id ORDER BY r.created_at DESC LIMIT 1) AS outcome_kind FROM activity_logs a WHERE a.owner_id=? AND a.source='manual' AND a.actual_date>=? AND NOT EXISTS(SELECT 1 FROM activity_logs n WHERE n.owner_id=a.owner_id AND n.previous_version_id=a.id) AND NOT EXISTS(SELECT 1 FROM tracking_sessions t WHERE t.owner_id=a.owner_id AND t.state='saved' AND t.planned_session_id=a.session_id) ORDER BY a.actual_date DESC,a.created_at DESC LIMIT 200", [ownerId, new Date(nowMs - 89 * 86400000).toISOString().slice(0, 10)]),
   ]);
   const sourceRoutes: Record<string, string> = { context: '/profile' };
+  const timezone = draft?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const outcomes = currentResearchOutcomes(outcomeRows.flatMap(row => { try { return [JSON.parse(row.payload_json) as ResearchOutcome]; } catch { return []; } }));
   const activities: ChatActivity[] = await Promise.all(rows.map(async (row, index) => {
     const id = `native_${index}`;
@@ -42,16 +47,16 @@ export async function loadChatEvidence(ownerId: string): Promise<ChatEvidenceBun
       feedback: outcome ? { rpe: outcome.rpe, difficulty: outcome.difficulty, fatigue: outcome.fatigue, discomfort: outcome.discomfort } : null };
   }));
   manual.forEach((row, index) => {
+    if (row.actual_date > localChatDate(nowMs, timezone)) return;
     if (!(row.duration_seconds && row.duration_seconds > 0) && !(row.distance_meters && row.distance_meters > 0)) return;
     const id = `manual_${index}`; sourceRoutes[`run:${id}`] = '/history';
-    activities.push({ id, mode: 'run', origin: 'manual', startedAtMs: Math.min(nowMs, Date.parse(`${row.actual_date}T12:00:00Z`)), activeSeconds: row.duration_seconds, distanceMeters: row.distance_meters, distanceQuality: row.distance_meters === null ? 'unknown' : 'reported', splits: [], feedback: null });
+    activities.push({ id, mode: row.outcome_kind === 'different_activity' ? 'other' : 'run', origin: 'manual', recordedDate: row.actual_date, startedAtMs: Math.min(nowMs, Date.parse(`${row.actual_date}T12:00:00Z`)), activeSeconds: row.duration_seconds, distanceMeters: row.distance_meters, distanceQuality: row.distance_meters === null ? 'unknown' : 'reported', splits: [], feedback: null });
   });
-  const timezone = draft?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const today = localChatDate(nowMs, timezone);
-  const adherence = { completed: 0, partial: 0, skipped: 0, unreported: 0 };
+  const adherence = { completed: 0, partial: 0, skipped: 0, unreported: 0, different: 0 };
   if (execution) for (const a of execution.snapshot.assignments.filter(a => a.plannedDate < today)) {
     const outcome = execution.resolutions.filter(r => r.sessionId === a.logicalSessionId).sort((a,b) => b.createdAt.localeCompare(a.createdAt))[0];
-    if (!outcome) adherence.unreported++; else if (outcome.kind === 'completed') adherence.completed++; else if (outcome.kind === 'skipped') adherence.skipped++; else adherence.partial++;
+    if (!outcome) adherence.unreported++; else if (outcome.kind === 'completed') adherence.completed++; else if (outcome.kind === 'skipped') adherence.skipped++; else if (outcome.kind === 'partial') adherence.partial++; else adherence.different++;
   }
   const context: ChatContext = { coach: draft?.coachId ?? 'moss', units, timezone, goal: draft?.goal ?? null, goalDate: draft?.goalDate || null, targetTimeSeconds: draft?.targetTimeSeconds && Number(draft.targetTimeSeconds) > 0 ? Number(draft.targetTimeSeconds) : null, healthConcern: !!draft?.healthConcern || execution?.snapshot.plan.recommendationState === 'health_hold',
     plan: execution ? { title: `${execution.snapshot.plan.mode === 'demo' ? 'Demo' : 'Authored'} training plan`, state: execution.snapshot.plan.recommendationState, adherence, sessions: execution.snapshot.assignments.filter(a => a.plannedDate >= today && !execution.resolutions.some(r => r.sessionId === a.logicalSessionId)).slice(0, 14).map((a, index) => {

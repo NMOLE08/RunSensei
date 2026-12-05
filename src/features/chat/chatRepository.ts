@@ -10,9 +10,9 @@ export const newChatId = () => `chat_${Date.now().toString(36)}_${Math.random().
 /** Every operation binds its owner explicitly, including IDs shared by two accounts. */
 export class ChatRepository {
   constructor(private readonly db: SqlDatabase, readonly ownerId: string) { if (!ownerId) throw new Error('A signed-in account is required for Chat.'); }
-  async list(limit = 30, offset = 0): Promise<ChatConversation[]> { return (await this.db.getAll<Row>('SELECT * FROM chat_conversations WHERE owner_id = ? ORDER BY updated_at DESC,id LIMIT ? OFFSET ?', [this.ownerId, Math.min(100, limit), offset])).map(decode); }
+  async list(limit = 30, offset = 0): Promise<ChatConversation[]> { return (await this.db.getAll<Row>('SELECT id,title,draft,created_at,updated_at FROM chat_conversations WHERE owner_id = ? ORDER BY updated_at DESC,id LIMIT ? OFFSET ?', [this.ownerId, Math.min(100, limit), offset])).map(decode); }
   async load(id: string): Promise<ChatConversation | null> {
-    const row = await this.db.getFirst<Row>('SELECT * FROM chat_conversations WHERE owner_id = ? AND id = ?', [this.ownerId, id]); if (!row) return null;
+    const row = await this.db.getFirst<Row>('SELECT id,title,draft,created_at,updated_at FROM chat_conversations WHERE owner_id = ? AND id = ?', [this.ownerId, id]); if (!row) return null;
     const [messages, snapshots] = await Promise.all([
       this.db.getAll<{ payload_json: string; snapshot_id: string | null }>('SELECT payload_json,snapshot_id FROM chat_messages WHERE owner_id = ? AND conversation_id = ? ORDER BY position LIMIT 100', [this.ownerId, id]),
       this.db.getAll<{ id: string; payload_json: string }>('SELECT id,payload_json FROM chat_snapshots WHERE owner_id = ? AND conversation_id = ?', [this.ownerId, id]),

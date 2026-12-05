@@ -5,6 +5,7 @@ import pg from 'pg';
 import { createCoachChatHandler } from '../../supabase/functions/_shared/coachChatRequest.ts';
 import { CHAT_LIMITS } from '../../supabase/functions/_shared/coachChat.ts';
 import { generateVertex } from './vertex.mjs';
+import { createPostgresChatStore } from './postgres.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 try { process.loadEnvFile(resolve(root, '.env.chat.local')); } catch { /* Environment may be supplied by process manager. */ }
@@ -15,6 +16,7 @@ const publishableKey = process.env.CHAT_AUTH_PUBLISHABLE_KEY;
 if (!supabaseUrl?.startsWith('https://') || !publishableKey) throw new Error('Configure the existing Supabase Auth endpoint.');
 const query = (text, args) => pool.query(text, args);
 const handler = createCoachChatHandler({
+  ...createPostgresChatStore(pool),
   configured: () => !!process.env.VERTEX_API_KEY && !!process.env.VERTEX_CHAT_MODEL,
   verify: async authorization => {
     const response = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: { Authorization: authorization, apikey: publishableKey }, signal: AbortSignal.timeout(10000) });
@@ -25,12 +27,6 @@ const handler = createCoachChatHandler({
     await query('INSERT INTO auth.users(id) VALUES($1) ON CONFLICT DO NOTHING', [user.id]);
     return user.id;
   },
-  reserve: async input => (await query('SELECT public.reserve_coach_chat($1,$2,$3,$4,$5,$6::jsonb) AS value', [input.ownerId, input.conversationId, input.requestId, input.fingerprint, input.message, JSON.stringify(input.evidence)])).rows[0].value,
-  history: async (owner, conversation) => (await query("SELECT message,answer FROM public.coach_chat_requests WHERE user_id=$1 AND conversation_id=$2 AND state='complete' ORDER BY created_at DESC LIMIT 8", [owner, conversation])).rows.reverse(),
-  complete: async (owner, request, answer) => (await query("UPDATE public.coach_chat_requests r SET answer=$3::jsonb,state='complete' WHERE user_id=$1 AND request_id=$2 AND state='running' AND EXISTS (SELECT 1 FROM public.coach_chat_conversations c WHERE c.user_id=r.user_id AND c.id=r.conversation_id AND c.deleted_at IS NULL) RETURNING request_id", [owner, request, JSON.stringify(answer)])).rowCount === 1,
-  fail: async (owner, request) => { await query("UPDATE public.coach_chat_requests SET state='failed' WHERE user_id=$1 AND request_id=$2 AND state='running'", [owner, request]); },
-  remove: async (owner, conversation) => { await query('SELECT public.delete_coach_chat($1,$2)', [owner, conversation]); },
-  purge: async owner => { await query('SELECT public.purge_coach_chat($1)', [owner]); },
   generate: generateVertex,
 });
 

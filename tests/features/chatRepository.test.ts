@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { SqlDatabase } from '@/data/database';
-import { migrate } from '@/data/migrations';
+import { migrate, migrations } from '@/data/migrations';
 import { ChatRepository } from '@/features/chat/chatRepository';
 import { TrainingRepository } from '@/data/repositories';
 
@@ -54,4 +54,14 @@ test('conversation metadata paginates and local data clear retains pending serve
   await a.remove('chat-0'); await b.create('other-owner');
   await new TrainingRepository(db,'a').deleteAllAppData();
   expect(await a.list()).toEqual([]); expect(await a.pendingDeletes()).toEqual(['chat-0']); expect(await b.list()).toHaveLength(1);
+});
+test('upgrades a legacy transcript and preserves its draft and messages', async () => {
+  const db=database();
+  for (const m of migrations.filter(m=>m.version<=29)) { for (const sql of m.statements) await db.run(sql); await db.run('INSERT INTO schema_migrations(version,applied_at) VALUES (?,?)',[m.version,'before-chat']); }
+  await db.run("CREATE TABLE chat_conversations(id TEXT,owner_id TEXT,title TEXT,draft TEXT,messages_json TEXT,created_at TEXT,updated_at TEXT,PRIMARY KEY(owner_id,id))");
+  await db.run('INSERT INTO chat_conversations VALUES (?,?,?,?,?,?,?)',['legacy','a','Saved question','Unsent draft',JSON.stringify([{id:'old-question',requestId:'old-request',role:'user',text:'My question',createdAt:'then',state:'complete',evidence:{marker:'preserved'}},{id:'old-answer',role:'assistant',text:'Saved reply',createdAt:'then',state:'complete',evidence:{marker:'preserved'}}]),'then','then']);
+  await migrate(db,'upgrade'); const r=new ChatRepository(db,'a'); const c=await r.load('legacy');
+  expect(c?.draft).toBe('Unsent draft'); expect(c?.messages.map(m=>m.text)).toEqual(['My question','Saved reply']);
+  expect(c?.messages[1].evidence).toEqual({marker:'preserved'});
+  expect((await db.getFirst<{messages_json:string}>('SELECT messages_json FROM chat_conversations'))?.messages_json).toBe('[]');
 });

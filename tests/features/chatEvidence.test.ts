@@ -1,7 +1,8 @@
 import { loadChatEvidence } from '@/features/chat/chatEvidence';
 const mockPrivateSessionId = 'logical:policy-week:["private-owner-uuid","policy",1]:slot';
 const now = Date.parse('2026-12-05T12:00:00Z');
-const mockDb = { getAll: jest.fn(async (sql: string) => sql.includes('activity_logs a') ? [{ id: 'manual-private', actual_date: '2026-12-03', duration_seconds: 1200, distance_meters: 3000 }] : []) };
+let mockManualKind: string | null = null;
+const mockDb = { getAll: jest.fn(async (sql: string) => sql.includes('activity_logs a') ? [{ id: 'manual-private', actual_date: '2026-12-03', duration_seconds: 1200, distance_meters: 3000, outcome_kind: mockManualKind }] : []) };
 jest.mock('@/application/localAccount', () => ({ getAuthenticatedAccountId: async () => 'private-owner-uuid' }));
 jest.mock('@/application/trackerPreferences', () => ({ getTrackerUnits: async () => 'imperial' }));
 jest.mock('@/data/expoSqliteDatabase', () => ({ openAppDatabase: async () => mockDb }));
@@ -20,4 +21,13 @@ test('keeps internal plan/account IDs out of provider evidence while preserving 
   expect(evidence.context.plan?.sessions[0].guidance).toContain('Conversational effort');
   expect(evidence.context.plan?.adherence?.unreported).toBe(1);
   jest.restoreAllMocks();
+});
+
+test('a different manual workout remains visible without becoming running credit', async () => {
+  mockManualKind='different_activity'; jest.spyOn(Date,'now').mockReturnValue(now);
+  const {evidence}=await loadChatEvidence('private-owner-uuid');
+  expect(evidence.activities[0].mode).toBe('other');
+  expect(evidence.facts.find(f=>f.id==='recent_count')?.value).toBe(0);
+  expect(evidence.facts.find(f=>f.id==='recent_distance')?.value).toBeNull();
+  mockManualKind=null; jest.restoreAllMocks();
 });
