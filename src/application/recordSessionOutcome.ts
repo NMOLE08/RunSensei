@@ -4,6 +4,7 @@ import { TrainingRepository } from '@/data/repositories';
 import type { ActivityLog, ResolutionKind } from '@/domain/training/entities';
 import { refreshActivePlanReminders } from '@/application/reminderRefresh';
 import { requireActiveAccountId } from './localAccount';
+import { syncAccountData } from '@/services/account/accountCloudBackup';
 
 export type OutcomeKind = 'as_planned' | 'partial' | 'different_workout' | 'did_not_run';
 export interface RecordSessionOutcomeInput {
@@ -46,10 +47,13 @@ export async function recordSessionOutcomeOnDevice(input: RecordSessionOutcomeIn
   const repository = new TrainingRepository(database, ownerId);
   const result = await recordSessionOutcome(repository, input);
   if (!result.saved) return { ...result, reminderWarning: null };
+  let reminderWarning: string | null = null;
   try {
     await refreshActivePlanReminders(repository);
-    return { ...result, reminderWarning: null };
   } catch {
-    return { ...result, reminderWarning: 'Your outcome was saved, but reminders could not be updated yet.' };
+    reminderWarning = 'Your outcome was saved, but reminders could not be updated yet.';
   }
+  try { await syncAccountData(ownerId, true); }
+  catch { reminderWarning = `${reminderWarning ? `${reminderWarning} ` : ''}Cloud backup is pending. Your outcome is saved on this phone.`; }
+  return { ...result, reminderWarning };
 }

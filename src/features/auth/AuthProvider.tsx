@@ -1,14 +1,16 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as Linking from 'expo-linking';
 import type { Session, User } from '@supabase/supabase-js';
+import { AppState } from 'react-native';
 import { clearActiveAccount, getPersistedActiveAccountId, purgeLegacyPlaintextSessionTokens, saveLocalAccount } from '@/application/localAccount';
 import { bootstrapAccount, type RemoteOnboardingProgress } from '@/services/account/onboardingProgress';
 import { cacheOnboardingState, readCachedOnboardingState } from '@/services/account/accountStateCache';
 import { completeAuthRedirect, supabase } from '@/services/auth/supabase';
 import { pendingTrackerAccountTransitionOwner, prepareTrackerForAccountExit } from '@/application/workoutTracker';
+import { hasLocalBackupMarker, syncAccountData } from '@/services/account/accountCloudBackup';
 
 export type AuthStatus = 'initializing' | 'signed_out' | 'ready' | 'network_error' | 'account_transition_blocked';
-type AuthContextValue = { status: AuthStatus; user: User | null; onboarding: RemoteOnboardingProgress | null; offline: boolean; error: string | null; retry: () => Promise<void>; continueOffline: () => void; signOut: () => Promise<void> };
+type AuthContextValue = { status: AuthStatus; user: User | null; onboarding: RemoteOnboardingProgress | null; offline: boolean; error: string | null; cloudBackupError: string | null; retry: () => Promise<void>; continueOffline: () => void; signOut: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const localAccount = (user: User) => ({ id: user.id, email: user.email ?? '', displayName: typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : typeof user.user_metadata?.name === 'string' ? user.user_metadata.name : null, phone: null, dateOfBirth: null });
@@ -36,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [onboarding, setOnboarding] = useState<RemoteOnboardingProgress | null>(null);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cloudBackupError, setCloudBackupError] = useState<string | null>(null);
   const running = useRef(false);
   const userRef = useRef<User | null>(null);
   const transitionOwnerRef = useRef<string | null>(null);
@@ -57,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const restore = useCallback(async () => {
     if (running.current) return;
     running.current = true;
-    setStatus('initializing'); setError(null); setOffline(false);
+    setStatus('initializing'); setError(null); setCloudBackupError(null); setOffline(false);
     try {
       await purgeLegacyPlaintextSessionTokens();
       const { data, error: sessionError } = await supabase.auth.getSession();
@@ -85,6 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const remote = await bootstrapAccount(currentUser);
         await cacheOnboardingState(currentUser.id, remote);
+        // A fresh installation must restore its cloud copy before opening the
+        // account. Returning installations can upload changes in the background.
+        if (!(await hasLocalBackupMarker(currentUser.id))) await syncAccountData(currentUser.id);
+        setCloudBackupError(null);
         setOnboarding(remote); setStatus('ready');
       } catch (remoteError) {
         const cached = await readCachedOnboardingState(currentUser.id);
@@ -122,6 +129,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { clearTimeout(initialRestore); listener.data.subscription.unsubscribe(); subscription.remove(); };
   }, [restore, blockAccountTransition]);
 
+  useEffect(() => {
+    if (!user || status !== 'ready' || offline) return;
+    const sync = () => { void syncAccountData(user.id).then(() => setCloudBackupError(null)).catch((caught) => setCloudBackupError(caught instanceof Error ? caught.message : 'Cloud backup could not be updated.')); };
+    sync();
+    const interval = setInterval(sync, 60_000);
+    const listener = AppState.addEventListener('change', (state) => { if (state === 'active' || state === 'background') sync(); });
+    return () => { clearInterval(interval); listener.remove(); };
+  }, [user, status, offline]);
+
   const continueOffline = useCallback(() => { if (onboarding?.status === 'completed') { setOffline(true); setStatus('ready'); } }, [onboarding]);
   const signOut = useCallback(async () => {
     const prepared = await preparePersistedAccountExit(transitionOwnerRef.current, userRef.current?.id ?? null);
@@ -133,9 +149,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
     if (signOutError) throw signOutError;
     transitionOwnerRef.current = null;
-    await clearActiveAccount(); setUser(null); setOnboarding(null); setOffline(false); setStatus('signed_out');
+    await clearActiveAccount(); setUser(null); setOnboarding(null); setCloudBackupError(null); setOffline(false); setStatus('signed_out');
   }, [blockAccountTransition]);
-  const value = useMemo<AuthContextValue>(() => ({ status, user, onboarding, offline, error, retry: restore, continueOffline, signOut }), [status, user, onboarding, offline, error, restore, continueOffline, signOut]);
+  const value = useMemo<AuthContextValue>(() => ({ status, user, onboarding, offline, error, cloudBackupError, retry: restore, continueOffline, signOut }), [status, user, onboarding, offline, error, cloudBackupError, restore, continueOffline, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -7,8 +7,11 @@ import { parseAuthRedirect } from './authRedirect';
 // Older Jest mocks do not implement this native browser cleanup helper.
 WebBrowser.maybeCompleteAuthSession?.();
 
-const url = 'https://simzbjtoyxvdswasccid.supabase.co';
-const publishableKey = 'sb_publishable_XLAsF4_zpU413VzmfpnU9g_BtD7k9SL';
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+if (!url || !publishableKey) {
+  throw new Error('Supabase is not configured. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in the root .env file.');
+}
 export const supabase = createClient(url, publishableKey, { auth: { storage: supabaseStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 
 export function authCallbackUrl(): string { return Linking.createURL('auth/callback'); }

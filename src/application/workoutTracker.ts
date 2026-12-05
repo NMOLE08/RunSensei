@@ -393,7 +393,9 @@ export async function finishTracker(): Promise<TrackerSnapshot> {
       current = { ...persisted, session: transitionSession(persisted.session, 'finish', finishRequestedAtMs) }; await checkpoint(current); if (!current.timerOnly) await setGpsBindingLifecycle(current.session.id, current.session.ownerId, 'finishing', finishRequestedAtMs);
     }
     if (current.session.status === 'finishing') current = { ...current, session: transitionSession(current.session, 'save', Date.now()) };
-    await checkpoint(current); if (!current.timerOnly) await releaseGpsSessionBinding(current.session.id, current.session.ownerId); const finished = current; current = null; emit(); return finished;
+    await checkpoint(current); if (!current.timerOnly) await releaseGpsSessionBinding(current.session.id, current.session.ownerId); const finished = current; current = null; emit();
+    void import('@/services/account/accountCloudBackup').then(({ syncAccountData }) => syncAccountData(finished.session.ownerId)).catch(() => undefined);
+    return finished;
   }
   finally { busy = false; }
 }

@@ -10,6 +10,18 @@ AiSensei is an offline-first running-plan prototype with a persisted workout-fee
 - React Native, React, and Expo Router versions are installed by `expo install` so they match SDK 58 exactly; the resolved versions are recorded in `docs/phase-1-verification.md` and the lockfile.
 - TypeScript strict mode, ESLint with Expo's flat config, and Jest through `jest-expo`.
 
+## App configuration and data storage
+
+The root `.env` contains the local app settings. Copy `.env.example` when setting up another machine. Expo reads `EXPO_PUBLIC_*` variables when bundling the app; these values are visible to anyone who installs the app. The root `.env` is ignored by Git. Reload the development app after changing it.
+
+`EXPO_PUBLIC_SUPABASE_URL` is the app's public cloud API URL, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is its public client key. There is no separate `EXPO_PUBLIC_API_URL` or custom application server. Expo/Metro serves the development JavaScript bundle; it does not store user data.
+
+Supabase hosts sign-in, account/profile records, onboarding answers, and account-scoped training backups. The deployed `delete-account` Edge Function handles account deletion. Plans, workouts, recorded runs, and raw GPS samples still work from the phone's `aisensei.db` SQLite database while offline. The app uploads complete snapshots to `account_backup_chunks` and publishes `account_backup_manifests` only after every chunk arrives. After reinstall and sign-in, it restores the published snapshot before showing the account. The Settings screen offers a manual **Back up now** action; wait for its success message before deleting the app. Data recorded while offline or before a backup finishes has not yet reached Supabase. Supabase sign-in tokens use the phone's secure storage. Cloud Gemini weekly planning is disabled in the app, and its `generate-week` function is not deployed in the connected project.
+
+Backups include account-owned plans, workout outcomes, activity history, and raw GPS points. They exclude installation-specific state such as model file paths, native notification IDs, and the active GPS binding. If two phones both change the same account independently, sync stops with a conflict instead of overwriting either copy; multi-device merging is not implemented.
+
+Server secrets belong only in Supabase Edge Function settings, never in root `.env` or an `EXPO_PUBLIC_*` variable. `supabase/functions/.env.example` documents the separate local function setting; do not copy it into the Expo app configuration.
+
 ## Commands
 
 ```powershell
@@ -51,7 +63,7 @@ iOS builds require macOS with Xcode and CocoaPods. On that machine, install proj
 - `src/domain`: pure calendar, unit, context, and training-entity contracts.
 - `src/domain/training`: content contracts, deterministic preview generation, and constraints. The bundled content is explicitly demo-only.
 - `src/application`: transactional use-case boundaries.
-- `src/data`: Expo SQLite adapter, versioned migrations, and repositories—the sole durable plan store.
+- `src/data`: Expo SQLite adapter, versioned migrations, and repositories—the offline plan store, backed up to Supabase for signed-in accounts.
 - `src/features/execution`: active-plan reader and presentation-only view models for the persisted execution views.
 - `tests`: unit tests.
 
