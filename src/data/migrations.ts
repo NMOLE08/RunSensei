@@ -149,6 +149,14 @@ export const migrations = [
   ] },
 ];
 
+// Chat is additive and deliberately follows all existing migrations.
+migrations.push({ version: 30, statements: [
+  `CREATE TABLE IF NOT EXISTS chat_conversations (id TEXT NOT NULL, owner_id TEXT NOT NULL, title TEXT NOT NULL, draft TEXT NOT NULL DEFAULT '', messages_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(owner_id,id))`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_conversations_owner_updated ON chat_conversations(owner_id,updated_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS chat_preferences (owner_id TEXT PRIMARY KEY, cloud_enabled INTEGER NOT NULL DEFAULT 0 CHECK(cloud_enabled IN (0,1)), revision INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS chat_pending_deletions (owner_id TEXT NOT NULL, conversation_id TEXT NOT NULL, PRIMARY KEY(owner_id,conversation_id))`,
+] });
+
 let migrationQueue: Promise<void> = Promise.resolve();
 
 export async function migrate(database: SqlDatabase, appliedAt: string): Promise<void> {
