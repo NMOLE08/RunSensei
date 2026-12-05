@@ -8,6 +8,7 @@ import { cacheOnboardingState, readCachedOnboardingState } from '@/services/acco
 import { completeAuthRedirect, supabase } from '@/services/auth/supabase';
 import { pendingTrackerAccountTransitionOwner, prepareTrackerForAccountExit } from '@/application/workoutTracker';
 import { hasLocalBackupMarker, syncAccountData } from '@/services/account/accountCloudBackup';
+import { archiveOldActivities } from '@/services/account/accountActivityRetention';
 
 export type AuthStatus = 'initializing' | 'signed_out' | 'ready' | 'network_error' | 'account_transition_blocked';
 type AuthContextValue = { status: AuthStatus; user: User | null; onboarding: RemoteOnboardingProgress | null; offline: boolean; error: string | null; cloudBackupError: string | null; retry: () => Promise<void>; continueOffline: () => void; signOut: () => Promise<void> };
@@ -131,7 +132,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user || status !== 'ready' || offline) return;
-    const sync = () => { void syncAccountData(user.id).then(() => setCloudBackupError(null)).catch((caught) => setCloudBackupError(caught instanceof Error ? caught.message : 'Cloud backup could not be updated.')); };
+    let busy = false;
+    const sync = () => {
+      if (busy) return;
+      busy = true;
+      void (async () => {
+        try {
+          await syncAccountData(user.id);
+          const removed = await archiveOldActivities(user.id);
+          if (removed > 0) await syncAccountData(user.id, true);
+          setCloudBackupError(null);
+        } catch (caught) { setCloudBackupError(caught instanceof Error ? caught.message : 'Cloud backup could not be updated.'); }
+        finally { busy = false; }
+      })();
+    };
     sync();
     const interval = setInterval(sync, 60_000);
     const listener = AppState.addEventListener('change', (state) => { if (state === 'active' || state === 'background') sync(); });

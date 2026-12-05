@@ -6,6 +6,8 @@ import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
 import { currentResearchOutcomes, type ResearchOutcome } from '@/domain/planning/researchFoundation';
 import { loadKmSplits } from '@/data/trackingMetricsRepository';
 import type { CompletedKmSplit } from '@/domain/tracking/liveRunMetrics';
+import { deleteArchivedActivity, listArchivedActivities, readArchivedActivity, type ActivityArchiveMetadata } from '@/services/account/accountActivityArchive';
+import { syncAccountData } from '@/services/account/accountCloudBackup';
 
 type SavedTrackerRow = {
   id: string;
@@ -21,6 +23,7 @@ type SavedTrackerRow = {
 
 export interface TrackerHistoryItem {
   id: string;
+  storage?: 'phone' | 'cloud';
   mode: 'run' | 'walk';
   startedAtMs: number;
   endedAtMs: number;
@@ -40,6 +43,7 @@ function mapRow(row: SavedTrackerRow): TrackerHistoryItem {
   const segments = JSON.parse(row.segments_json) as RecordingSegment[];
   return {
     id: row.id,
+    storage: 'phone',
     mode: row.mode,
     startedAtMs: row.started_at_ms,
     endedAtMs: row.ended_at_ms,
@@ -52,10 +56,35 @@ function mapRow(row: SavedTrackerRow): TrackerHistoryItem {
   };
 }
 
-export async function openTrackerHistory(): Promise<TrackerHistoryItem[]> {
+function mapArchived(row: ActivityArchiveMetadata, ownerId: string): TrackerHistoryItem {
+  const session = row.summary?.session;
+  if (row.summary?.schemaVersion !== 1 || session?.id !== row.activity_id || session.owner_id !== ownerId || session.state !== 'saved') throw new Error('Cloud activity belongs to another account or is invalid');
+  const mapped = mapRow(session as unknown as SavedTrackerRow);
+  const splits = (row.summary.splits ?? []).map((split) => ({
+    id: String(split.id), kilometre: Number(split.kilometre), crossingActiveMs: Number(split.crossing_active_ms),
+    durationMs: Number(split.duration_ms), paceSecPerKm: Number(split.pace_sec_per_km),
+    gpsCoverage: split.gps_coverage as CompletedKmSplit['gpsCoverage'], metricVersion: Number(split.metric_version) as CompletedKmSplit['metricVersion'], splitVersion: 1 as const,
+  }));
+  return { ...mapped, storage: 'cloud', completedKmSplits: mapped.metricVersion >= 2 ? splits : null };
+}
+
+async function cloudHistory(ownerId: string): Promise<TrackerHistoryItem[]> {
+  const result: TrackerHistoryItem[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const page = await listArchivedActivities(ownerId, offset, 100);
+    result.push(...page.map((row) => mapArchived(row, ownerId)));
+    if (page.length < 100) break;
+  }
+  return result;
+}
+
+export async function openTrackerHistory(includeCloud = true): Promise<TrackerHistoryItem[]> {
   const ownerId = await getTrackerOwnerId(); const db = await database();
   const rows = await db.getAll<SavedTrackerRow>("SELECT id, mode, started_at_ms, ended_at_ms, checkpoint_at_ms, segments_json, distance_meters, status_reason, metric_version FROM tracking_sessions WHERE owner_id = ? AND state = 'saved' ORDER BY started_at_ms DESC", [ownerId]);
-  const items = await Promise.all(rows.map(async row => ({ ...mapRow(row), completedKmSplits: row.metric_version >= 2 ? await loadKmSplits(db, ownerId, row.id) : null })));
+  const recent = await Promise.all(rows.map(async row => ({ ...mapRow(row), completedKmSplits: row.metric_version >= 2 ? await loadKmSplits(db, ownerId, row.id) : null })));
+  const archived = includeCloud ? await cloudHistory(ownerId) : [];
+  const ids = new Set(recent.map((item) => item.id));
+  const items = [...recent, ...archived.filter((item) => !ids.has(item.id))].sort((a, b) => b.startedAtMs - a.startedAtMs);
   if (!experimental5kPreviewEnabled) return items;
   try {
     const [outcomeRows, blockRows] = await Promise.all([
@@ -74,6 +103,16 @@ export async function openTrackerHistory(): Promise<TrackerHistoryItem[]> {
     // Keep GPS history readable even if an experimental feedback record is malformed.
     return items;
   }
+}
+
+export async function openTrackerHistoryItem(id: string): Promise<TrackerHistoryItem | null> {
+  if (experimental5kPreviewEnabled) return (await openTrackerHistory()).find((item) => item.id === id) ?? null;
+  const ownerId = await getTrackerOwnerId();
+  const db = await database();
+  const local = await db.getFirst<SavedTrackerRow>("SELECT id, mode, started_at_ms, ended_at_ms, checkpoint_at_ms, segments_json, distance_meters, status_reason, metric_version FROM tracking_sessions WHERE id = ? AND owner_id = ? AND state = 'saved'", [id, ownerId]);
+  if (local) return { ...mapRow(local), completedKmSplits: local.metric_version >= 2 ? await loadKmSplits(db, ownerId, id) : null };
+  const archived = await readArchivedActivity(ownerId, id);
+  return archived ? mapArchived(archived.metadata, ownerId) : null;
 }
 
 /** Pending feedback is recoverable only while its saved GPS activity and owned block still exist. */
@@ -110,6 +149,10 @@ export async function deleteTrackerHistoryItem(id: string): Promise<void> {
     await db.run('DELETE FROM tracking_points WHERE session_id = ?', [id]);
     await db.run('DELETE FROM tracking_sessions WHERE id = ? AND owner_id = ?', [id, ownerId]);
   });
+  // Publish the local deletion before removing the independent archive. An
+  // older account backup must not bring the deleted activity back on reinstall.
+  await syncAccountData(ownerId, true);
+  await deleteArchivedActivity(ownerId, id);
 }
 
 export async function exportGuestTrackerData(): Promise<string> {

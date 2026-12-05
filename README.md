@@ -20,6 +20,8 @@ Supabase hosts sign-in, account/profile records, onboarding answers, and account
 
 Backups include account-owned plans, workout outcomes, activity history, and raw GPS points. They exclude installation-specific state such as model file paths, native notification IDs, and the active GPS binding. If two phones both change the same account independently, sync stops with a conflict instead of overwriting either copy; multi-device merging is not implemented.
 
+The complete active plan and profile remain on the phone for offline use. Saved run/walk activities older than seven days are uploaded to the account-owned activity archive in Supabase, read back for verification, and then removed from SQLite. Raw GPS points, splits, and diagnostics are archived with each activity. History fetches older activities from Supabase when opened; recent phone activities remain visible offline. Settings includes **Move older activities to cloud** for a manual batch. An unfinished recording, an unsynced activity, or a planned workout awaiting feedback is retained locally. Automatic cleanup only runs after a successful account backup and archive verification.
+
 Server secrets belong only in Supabase Edge Function settings, never in root `.env` or an `EXPO_PUBLIC_*` variable. `supabase/functions/.env.example` documents the separate local function setting; do not copy it into the Expo app configuration.
 
 ## Commands
