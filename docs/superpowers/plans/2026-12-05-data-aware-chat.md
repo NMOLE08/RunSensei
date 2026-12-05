@@ -7,6 +7,8 @@
 **Tech Stack:** Expo Router, React Native, SQLite, TypeScript, Supabase Edge Functions/Postgres, Vertex REST API.
 **Spec:** `docs/research/2026-12-05-data-aware-chat-design.md` (approved 2026-12-05).
 
+**User steering:** Hosted Torto Supabase management access is unavailable. Test against local Postgres instead. Add a local Node HTTP adapter using the same shared contracts and SQL request lifecycle; verify existing Google/Supabase bearer tokens against the existing Auth endpoint. Build an explicitly local-test APK pointing to the host server through emulator loopback/ADB reverse. Hosted deployment is deferred, not an acceptance claim for this run.
+
 ## Global Constraints
 
 - Chat immediately after History; current coral/ivory/moss theme. No voice, microphone, map, or Qwen dependency.
