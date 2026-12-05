@@ -6,9 +6,9 @@ import { PNG } from 'pngjs';
 
 const root = process.cwd();
 const states = ['X', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
-const inputDir = path.join(root, 'assets', 'moss');
-const recording = path.join(root, 'assets', 'recording', 'moss intor.mp3');
-const outputDir = path.join(root, 'artifacts', 'moss-lipsync');
+const inputDir = path.join(root, 'artifacts', 'moss', 'source');
+const recording = path.join(root, 'artifacts', 'moss', 'source', 'moss intor.mp3');
+const outputDir = path.join(root, 'artifacts', 'moss');
 const temporaryDir = path.join(outputDir, '.source-png');
 const ffmpeg = path.join(root, '.tools', 'ffmpeg', 'app', 'package', 'ffmpeg.exe');
 const canvas = { width: 674, height: 736 };

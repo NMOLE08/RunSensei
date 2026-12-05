@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "character": "Jett",
+  "rowMajorOrder": [
+    "X",
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G"
+  ],
+  "grid": {
+    "columns": 4,
+    "rows": 2,
+    "frameWidth": 512,
+    "frameHeight": 576
+  },
+  "anchor": {
+    "name": "nose",
+    "x": 320,
+    "y": 350
+  },
+  "states": {
+    "X": {
+      "file": "frames/mouth-X.png",
+      "row": 0,
+      "column": 0
+    },
+    "A": {
+      "file": "frames/mouth-A.png",
+      "row": 0,
+      "column": 1
+    },
+    "B": {
+      "file": "frames/mouth-B.png",
+      "row": 0,
+      "column": 2
+    },
+    "C": {
+      "file": "frames/mouth-C.png",
+      "row": 0,
+      "column": 3
+    },
+    "D": {
+      "file": "frames/mouth-D.png",
+      "row": 1,
+      "column": 0
+    },
+    "E": {
+      "file": "frames/mouth-E.png",
+      "row": 1,
+      "column": 1
+    },
+    "F": {
+      "file": "frames/mouth-F.png",
+      "row": 1,
+      "column": 2
+    },
+    "G": {
+      "file": "frames/mouth-G.png",
+      "row": 1,
+      "column": 3
+    }
+  },
+  "rhubarb": {
+    "allowedMouthStates": [
+      "X",
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+    ],
+    "extendedShapes": "GX",
+    "timingFile": "timing/jett-intro-mouth-cues.json"
+  },
+  "audio": {
+    "sourceFile": "audio/jett-intro.mp3",
+    "sourceSha256": "fa5832d7d4ef412d090d69ff4a5b2e0bb47c5236f2e0f7ca388a51f3d76485a1",
+    "rhubarbFile": "audio/jett-intro.wav",
+    "rhubarbSha256": "39a52b4d7d4112d7fa13e4faea4f5fdbf6ed13981314f5177b14f1cbe382cd3d"
+  }
+}

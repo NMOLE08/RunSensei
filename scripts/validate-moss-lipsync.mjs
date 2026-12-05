@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const root = process.cwd(); const outputDir = path.join(root, 'artifacts', 'moss-lipsync');
+const root = process.cwd(); const outputDir = path.join(root, 'artifacts', 'moss');
 const timingFile = path.join(outputDir, 'timing', 'moss-intro-mouth-cues.json');
 const allowed = new Set(['X', 'A', 'B', 'C', 'D', 'E', 'F', 'G']); const errors = []; const warnings = [];
 const timing = JSON.parse(fs.readFileSync(timingFile, 'utf8'));

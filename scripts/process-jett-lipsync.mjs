@@ -4,9 +4,9 @@ import crypto from 'node:crypto';
 import { PNG } from 'pngjs';
 
 const root=process.cwd();
-const inputDir=path.join(root,'assets','jet');
-const recording=path.join(root,'assets','recording','jet intro.mp3');
-const outputDir=path.join(root,'artifacts','jett-lipsync');
+const inputDir=path.join(root,'artifacts','jet','source');
+const recording=path.join(root,'artifacts','jet','source','jet intro.mp3');
+const outputDir=path.join(root,'artifacts','jet');
 const states=['X','A','B','C','D','E','F','G'];
 const canvas={width:512,height:576};
 const targetNose={x:320,y:350};

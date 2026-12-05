@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "character": "Moss",
+  "rowMajorOrder": [
+    "X",
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G"
+  ],
+  "grid": {
+    "columns": 4,
+    "rows": 2,
+    "frameWidth": 674,
+    "frameHeight": 736
+  },
+  "states": {
+    "X": {
+      "file": "frames/mouth-X.png",
+      "row": 0,
+      "column": 0
+    },
+    "A": {
+      "file": "frames/mouth-A.png",
+      "row": 0,
+      "column": 1
+    },
+    "B": {
+      "file": "frames/mouth-B.png",
+      "row": 0,
+      "column": 2
+    },
+    "C": {
+      "file": "frames/mouth-C.png",
+      "row": 0,
+      "column": 3
+    },
+    "D": {
+      "file": "frames/mouth-D.png",
+      "row": 1,
+      "column": 0
+    },
+    "E": {
+      "file": "frames/mouth-E.png",
+      "row": 1,
+      "column": 1
+    },
+    "F": {
+      "file": "frames/mouth-F.png",
+      "row": 1,
+      "column": 2
+    },
+    "G": {
+      "file": "frames/mouth-G.png",
+      "row": 1,
+      "column": 3
+    }
+  },
+  "rhubarb": {
+    "allowedMouthStates": [
+      "X",
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+    ],
+    "extendedShapes": "GX",
+    "timingFile": "timing/moss-intro-mouth-cues.json"
+  },
+  "audio": {
+    "sourceFile": "audio/moss-intro.mp3",
+    "sourceSha256": "37759dd68cdf2b07e49d3665b064cf9754902d8c1544f7a2a59fdd973dad4651",
+    "rhubarbFile": "audio/moss-intro.wav",
+    "rhubarbSha256": "ddaa6a17cb4d8d98dbd995fd7d380cdb2d6b0d54feadf636631722b32bac6957"
+  }
+}

@@ -43,6 +43,7 @@ export default function RootLayout() {
         <Stack.Screen name="developer/training-lab" options={{ title: 'Training Lab' }} />
         <Stack.Screen name="developer/plan-generation-lab" options={{ title: 'Plan Generation Lab' }} />
         <Stack.Screen name="developer/talking-jett-lab" options={{ title: 'Talking Jett Lab' }} />
+        <Stack.Screen name="developer/coach-animation-preview" options={{ title: 'Coach animations' }} />
       </Stack></AuthBoundary></AuthProvider>
       <StatusBar style="light" />
     </SafeAreaProvider>

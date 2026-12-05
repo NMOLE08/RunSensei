@@ -1,0 +1,48 @@
+{
+  "valid": true,
+  "errors": [],
+  "warnings": [],
+  "durationSeconds": 19.22,
+  "cueCount": 97,
+  "firstStart": 0,
+  "lastEnd": 19.22,
+  "allowedStates": [
+    "X",
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G"
+  ],
+  "usedStates": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "X"
+  ],
+  "spriteFiles": [
+    "frames/mouth-X.png",
+    "frames/mouth-A.png",
+    "frames/mouth-B.png",
+    "frames/mouth-C.png",
+    "frames/mouth-D.png",
+    "frames/mouth-E.png",
+    "frames/mouth-F.png",
+    "frames/mouth-G.png"
+  ],
+  "audioFiles": [
+    "audio/moss-intro.mp3",
+    "audio/moss-intro.wav"
+  ],
+  "rhubarb": {
+    "version": "1.13.0",
+    "recognizer": "pocketSphinx",
+    "extendedShapes": "GX"
+  }
+}

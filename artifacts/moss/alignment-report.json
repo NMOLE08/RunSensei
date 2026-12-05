@@ -1,0 +1,512 @@
+{
+  "canvas": {
+    "width": 674,
+    "height": 736,
+    "checkCRC": true,
+    "deflateChunkSize": 32768,
+    "deflateLevel": 9,
+    "deflateStrategy": 3,
+    "inputHasAlpha": true,
+    "bitDepth": 8,
+    "colorType": 6,
+    "inputColorType": 6
+  },
+  "frames": [
+    {
+      "state": "X",
+      "sourceFile": "artifacts/moss/source/moss-X.jpg",
+      "outputFile": "artifacts/moss/frames/mouth-X.png",
+      "sourceDimensions": {
+        "width": 674,
+        "height": 736
+      },
+      "background": {
+        "removedPixels": 140834,
+        "featheredPixels": 474
+      },
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "score": 0
+      },
+      "alphaBounds": {
+        "minX": 0,
+        "minY": 20,
+        "maxX": 673,
+        "maxY": 735,
+        "pixels": 355230
+      },
+      "regionalDifferenceFromX": {
+        "eyesAndHead": {
+          "comparedPixels": 86473,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        "beakAndMouth": {
+          "comparedPixels": 62405,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        "shell": {
+          "comparedPixels": 89437,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        "jacketAndZipper": {
+          "comparedPixels": 178531,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        "runningLogo": {
+          "comparedPixels": 23787,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        }
+      }
+    },
+    {
+      "state": "A",
+      "sourceFile": "artifacts/moss/source/moss-A.jpg",
+      "outputFile": "artifacts/moss/frames/mouth-A.png",
+      "sourceDimensions": {
+        "width": 674,
+        "height": 736
+      },
+      "background": {
+        "removedPixels": 145858,
+        "featheredPixels": 1199
+      },
+      "translation": {
+        "x": 8,
+        "y": 1,
+        "score": 271179
+      },
+      "alphaBounds": {
+        "minX": 8,
+        "minY": 21,
+        "maxX": 673,
+        "maxY": 735,
+        "pixels": 348828
+      },
+      "regionalDifferenceFromX": {
+        "eyesAndHead": {
+          "comparedPixels": 87227,
+          "differentPixels": 17008,
+          "differentPercent": 19.5,
+          "meanAbsoluteChannelDifference": 18.84
+        },
+        "beakAndMouth": {
+          "comparedPixels": 62408,
+          "differentPixels": 12089,
+          "differentPercent": 19.37,
+          "meanAbsoluteChannelDifference": 20.92
+        },
+        "shell": {
+          "comparedPixels": 89632,
+          "differentPixels": 13038,
+          "differentPercent": 14.55,
+          "meanAbsoluteChannelDifference": 13.78
+        },
+        "jacketAndZipper": {
+          "comparedPixels": 178534,
+          "differentPixels": 30737,
+          "differentPercent": 17.22,
+          "meanAbsoluteChannelDifference": 16.1
+        },
+        "runningLogo": {
+          "comparedPixels": 23787,
+          "differentPixels": 4410,
+          "differentPercent": 18.54,
+          "meanAbsoluteChannelDifference": 16.78
+        }
+      }
+    },
+    {
+      "state": "B",
+      "sourceFile": "artifacts/moss/source/moss-B.jpg",
+      "outputFile": "artifacts/moss/frames/mouth-B.png",
+      "sourceDimensions": {
+        "width": 674,
+        "height": 736
+      },
+      "background": {
+        "removedPixels": 143867,
+        "featheredPixels": 1877
+      },
+      "translation": {
+        "x": 8,
+        "y": 2,
+        "score": 122145
+      },
+      "alphaBounds": {
+        "minX": 8,
+        "minY": 20,
+        "maxX": 673,
+        "maxY": 735,
+        "pixels": 351350
+      },
+      "regionalDifferenceFromX": {
+        "eyesAndHead": {
+          "comparedPixels": 86873,
+          "differentPixels": 8995,
+          "differentPercent": 10.35,
+          "meanAbsoluteChannelDifference": 9.64
+        },
+        "beakAndMouth": {
+          "comparedPixels": 62459,
+          "differentPixels": 7956,
+          "differentPercent": 12.74,
+          "meanAbsoluteChannelDifference": 11.21
+        },
+        "shell": {
+          "comparedPixels": 89537,
+          "differentPixels": 5637,
+          "differentPercent": 6.3,
+          "meanAbsoluteChannelDifference": 8.46
+        },
+        "jacketAndZipper": {
+          "comparedPixels": 178546,
+          "differentPixels": 10111,
+          "differentPercent": 5.66,
+          "meanAbsoluteChannelDifference": 4.75
+        },
+        "runningLogo": {
+          "comparedPixels": 23792,
+          "differentPixels": 1218,
+          "differentPercent": 5.12,
+          "meanAbsoluteChannelDifference": 4.57
+        }
+      }
+    },
+    {
+      "state": "C",
+      "sourceFile": "artifacts/moss/source/moss-C.jpg",
+      "outputFile": "artifacts/moss/frames/mouth-C.png",
+      "sourceDimensions": {
+        "width": 674,
+        "height": 736
+      },
+      "background": {
+        "removedPixels": 146482,
+        "featheredPixels": 1427
+      },
+      "translation": {
+        "x": 8,
+        "y": 3,
+        "score": 328701
+      },
+      "alphaBounds": {
+        "minX": 8,
+        "minY": 21,
+        "maxX": 673,
+        "maxY": 735,
+        "pixels": 348220
+      },
+      "regionalDifferenceFromX": {
+        "eyesAndHead": {
+          "comparedPixels": 87471,
+          "differentPixels": 21258,
+          "differentPercent": 24.3,
+          "meanAbsoluteChannelDifference": 21.09
+        },
+        "beakAndMouth": {
+          "comparedPixels": 62980,
+          "differentPixels": 17829,
+          "differentPercent": 28.31,
+          "meanAbsoluteChannelDifference": 26.79
+        },
+        "shell": {
+          "comparedPixels": 89729,
+          "differentPixels": 19467,
+          "differentPercent": 21.7,
+          "meanAbsoluteChannelDifference": 18.48
+        },
+        "jacketAndZipper": {
+          "comparedPixels": 178631,
+          "differentPixels": 47228,
+          "differentPercent": 26.44,
+          "meanAbsoluteChannelDifference": 23.99
+        },
+        "runningLogo": {
+          "comparedPixels": 23787,
+          "differentPixels": 6978,
+          "differentPercent": 29.34,
+          "meanAbsoluteChannelDifference": 26.23
+        }
+      }
+    },
+    {
+      "state": "D",
+      "sourceFile": "artifacts/moss/source/moss-D.jpg",
+      "outputFile": "artifacts/moss/frames/mouth-D.png",
+      "sourceDimensions": {
+        "width": 670,
+        "height": 736
+      },
+      "background": {
+        "removedPixels": 155183,
+        "featheredPixels": 654
+      },
+      "translation": {
+        "x": 0,
+        "y": -8,
+        "score": 701187
+      },
+      "alphaBounds": {
+        "minX": 0,
+        "minY": 30,
+        "maxX": 669,
+        "maxY": 727,
+        "pixels": 337937
+      },
+      "regionalDifferenceFromX": {
+        "eyesAndHead": {
+          "comparedPixels": 86758,
+          "differentPixels": 33432,
+          "differentPercent": 38.53,
+          "meanAbsoluteChannelDifference": 34.67
+        },
+        "beakAndMouth": {
+          "comparedPixels": 63265,
+          "differentPixels": 26268,
+          "differentPercent": 41.52,
+          "meanAbsoluteChannelDifference": 36.04
+        },
+        "shell": {
+          "comparedPixels": 89611,
+          "differentPixels": 37052,
+          "differentPercent": 41.35,
+          "meanAbsoluteChannelDifference": 30.93
+        },
+        "jacketAndZipper": {
+          "comparedPixels": 179342,
+          "differentPixels": 61547,
+          "differentPercent": 34.32,
+          "meanAbsoluteChannelDifference": 33.21
+        },
+        "runningLogo": {
+          "comparedPixels": 23787,
+          "differentPixels": 7807,
+          "differentPercent": 32.82,
+          "meanAbsoluteChannelDifference": 28.35
+        }
+      }
+    },
+    {
+      "state": "E",
+      "sourceFile": "artifacts/moss/source/moss-E.jpg",
+      "outputFile": "artifacts/moss/frames/mouth-E.png",
+      "sourceDimensions": {
+        "width": 665,
+        "height": 736
+      },
+      "background": {
+        "removedPixels": 151820,
+        "featheredPixels": 896
+      },
+      "translation": {
+        "x": 2,
+        "y": -8,
+        "score": 716866
+      },
+      "alphaBounds": {
+        "minX": 2,
+        "minY": 30,
+        "maxX": 666,
+        "maxY": 727,
+        "pixels": 337620
+      },
+      "regionalDifferenceFromX": {
+        "eyesAndHead": {
+          "comparedPixels": 86865,
+          "differentPixels": 35021,
+          "differentPercent": 40.32,
+          "meanAbsoluteChannelDifference": 36.03
+        },
+        "beakAndMouth": {
+          "comparedPixels": 63707,
+          "differentPixels": 25850,
+          "differentPercent": 40.58,
+          "meanAbsoluteChannelDifference": 36.02
+        },
+        "shell": {
+          "comparedPixels": 89662,
+          "differentPixels": 35964,
+          "differentPercent": 40.11,
+          "meanAbsoluteChannelDifference": 31.32
+        },
+        "jacketAndZipper": {
+          "comparedPixels": 179345,
+          "differentPixels": 61618,
+          "differentPercent": 34.36,
+          "meanAbsoluteChannelDifference": 33.27
+        },
+        "runningLogo": {
+          "comparedPixels": 23787,
+          "differentPixels": 8590,
+          "differentPercent": 36.11,
+          "meanAbsoluteChannelDifference": 31.18
+        }
+      }
+    },
+    {
+      "state": "F",
+      "sourceFile": "artifacts/moss/source/moss-F.jpg",
+      "outputFile": "artifacts/moss/frames/mouth-F.png",
+      "sourceDimensions": {
+        "width": 663,
+        "height": 736
+      },
+      "background": {
+        "removedPixels": 150862,
+        "featheredPixels": 817
+      },
+      "translation": {
+        "x": 4,
+        "y": -8,
+        "score": 765561
+      },
+      "alphaBounds": {
+        "minX": 4,
+        "minY": 30,
+        "maxX": 666,
+        "maxY": 727,
+        "pixels": 337106
+      },
+      "regionalDifferenceFromX": {
+        "eyesAndHead": {
+          "comparedPixels": 86997,
+          "differentPixels": 33965,
+          "differentPercent": 39.04,
+          "meanAbsoluteChannelDifference": 35.13
+        },
+        "beakAndMouth": {
+          "comparedPixels": 64067,
+          "differentPixels": 20987,
+          "differentPercent": 32.76,
+          "meanAbsoluteChannelDifference": 32.29
+        },
+        "shell": {
+          "comparedPixels": 89712,
+          "differentPixels": 35224,
+          "differentPercent": 39.26,
+          "meanAbsoluteChannelDifference": 31.24
+        },
+        "jacketAndZipper": {
+          "comparedPixels": 178907,
+          "differentPixels": 61281,
+          "differentPercent": 34.25,
+          "meanAbsoluteChannelDifference": 32.83
+        },
+        "runningLogo": {
+          "comparedPixels": 23787,
+          "differentPixels": 8879,
+          "differentPercent": 37.33,
+          "meanAbsoluteChannelDifference": 32.14
+        }
+      }
+    },
+    {
+      "state": "G",
+      "sourceFile": "artifacts/moss/source/moss-G.jpg",
+      "outputFile": "artifacts/moss/frames/mouth-G.png",
+      "sourceDimensions": {
+        "width": 674,
+        "height": 736
+      },
+      "background": {
+        "removedPixels": 159400,
+        "featheredPixels": 853
+      },
+      "translation": {
+        "x": 4,
+        "y": -8,
+        "score": 695965
+      },
+      "alphaBounds": {
+        "minX": 4,
+        "minY": 30,
+        "maxX": 673,
+        "maxY": 727,
+        "pixels": 336342
+      },
+      "regionalDifferenceFromX": {
+        "eyesAndHead": {
+          "comparedPixels": 86904,
+          "differentPixels": 34645,
+          "differentPercent": 39.87,
+          "meanAbsoluteChannelDifference": 35.5
+        },
+        "beakAndMouth": {
+          "comparedPixels": 63107,
+          "differentPixels": 21310,
+          "differentPercent": 33.77,
+          "meanAbsoluteChannelDifference": 31.66
+        },
+        "shell": {
+          "comparedPixels": 89682,
+          "differentPixels": 36425,
+          "differentPercent": 40.62,
+          "meanAbsoluteChannelDifference": 33.06
+        },
+        "jacketAndZipper": {
+          "comparedPixels": 178876,
+          "differentPixels": 61312,
+          "differentPercent": 34.28,
+          "meanAbsoluteChannelDifference": 32.9
+        },
+        "runningLogo": {
+          "comparedPixels": 23787,
+          "differentPixels": 8472,
+          "differentPercent": 35.62,
+          "meanAbsoluteChannelDifference": 28.97
+        }
+      }
+    }
+  ],
+  "regions": {
+    "eyesAndHead": {
+      "x": 180,
+      "y": 0,
+      "width": 420,
+      "height": 290
+    },
+    "beakAndMouth": {
+      "x": 330,
+      "y": 120,
+      "width": 300,
+      "height": 300
+    },
+    "shell": {
+      "x": 0,
+      "y": 230,
+      "width": 260,
+      "height": 380
+    },
+    "jacketAndZipper": {
+      "x": 130,
+      "y": 350,
+      "width": 500,
+      "height": 386
+    },
+    "runningLogo": {
+      "x": 500,
+      "y": 560,
+      "width": 160,
+      "height": 150
+    }
+  },
+  "backgroundRemoval": {
+    "method": "edge-connected near-white flood fill with feathered alpha",
+    "manualReviewRequired": true
+  },
+  "overlayAssessment": {
+    "safeForAutomaticExtraction": false,
+    "reason": "The eight source JPEGs are complete-character redraws. Stable head, shell, jacket, and facial pixels vary, so physical-device switching may still jitter."
+  }
+}

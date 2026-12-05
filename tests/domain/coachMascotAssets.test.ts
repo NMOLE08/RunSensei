@@ -12,8 +12,8 @@ type Manifest = {
 };
 
 describe.each([
-  ['moss-lipsync', 'Moss', 674, 736],
-  ['jett-lipsync', 'Jett', 512, 576],
+  ['moss', 'Moss', 674, 736],
+  ['jet', 'Jett', 512, 576],
 ] as const)('%s bundled coach assets', (folder, character, width, height) => {
   it('maps every authored mouth state to an existing static artifact', () => {
     const root = path.resolve(process.cwd(), 'artifacts', folder);

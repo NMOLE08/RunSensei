@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root=process.cwd();
-const outputDir=path.join(root,'artifacts','jett-lipsync');
+const outputDir=path.join(root,'artifacts','jet');
 const timingFile=path.join(outputDir,'timing','jett-intro-mouth-cues.json');
 const allowed=new Set(['X','A','B','C','D','E','F','G']);
 const timing=JSON.parse(fs.readFileSync(timingFile,'utf8'));

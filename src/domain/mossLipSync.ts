@@ -1,4 +1,4 @@
-import timing from '../../artifacts/moss-lipsync/timing/moss-intro-mouth-cues.json';
+import timing from '../../artifacts/moss/timing/moss-intro-mouth-cues.json';
 import { createMascotLipSyncTimeline, mascotMouthCueAt, mascotMouthStateAt, type MascotMouthCue, type MascotMouthState } from './mascotLipSync';
 
 export type MossMouthState = MascotMouthState;

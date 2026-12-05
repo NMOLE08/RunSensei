@@ -1,4 +1,4 @@
-import timing from '../../artifacts/jett-lipsync/timing/jett-intro-mouth-cues.json';
+import timing from '../../artifacts/jet/timing/jett-intro-mouth-cues.json';
 import { createMascotLipSyncTimeline, mascotMouthCueAt, mascotMouthStateAt, MASCOT_MOUTH_STATES, type MascotMouthCue, type MascotMouthState } from './mascotLipSync';
 
 export const JETT_MOUTH_STATES = MASCOT_MOUTH_STATES;

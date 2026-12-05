@@ -1,0 +1,512 @@
+{
+  "canvas": {
+    "width": 512,
+    "height": 576,
+    "checkCRC": true,
+    "deflateChunkSize": 32768,
+    "deflateLevel": 9,
+    "deflateStrategy": 3,
+    "inputHasAlpha": true,
+    "bitDepth": 8,
+    "colorType": 6,
+    "inputColorType": 6
+  },
+  "targetNose": {
+    "x": 320,
+    "y": 350
+  },
+  "frames": [
+    {
+      "state": "X",
+      "sourceFile": "assets/jet/mouth-X.png",
+      "outputFile": "artifacts/jet/frames/mouth-X.png",
+      "sourceDimensions": {
+        "width": 471,
+        "height": 529
+      },
+      "sourceAlphaBounds": {
+        "minX": 40,
+        "minY": 2,
+        "maxX": 418,
+        "maxY": 528,
+        "pixels": 79484
+      },
+      "nose": {
+        "x": 302.85,
+        "y": 331.49,
+        "pixels": 286
+      },
+      "translation": {
+        "x": 17,
+        "y": 19
+      },
+      "regionalDifferenceFromX": {
+        "ears": {
+          "comparedPixels": 34007,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        "eyes": {
+          "comparedPixels": 16317,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        "nose": {
+          "comparedPixels": 5452,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        "whiskers": {
+          "comparedPixels": 6370,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        "muzzleAndMouth": {
+          "comparedPixels": 18195,
+          "differentPixels": 0,
+          "differentPercent": 0,
+          "meanAbsoluteChannelDifference": 0
+        }
+      }
+    },
+    {
+      "state": "A",
+      "sourceFile": "assets/jet/mouth-A.png",
+      "outputFile": "artifacts/jet/frames/mouth-A.png",
+      "sourceDimensions": {
+        "width": 473,
+        "height": 527
+      },
+      "sourceAlphaBounds": {
+        "minX": 34,
+        "minY": 2,
+        "maxX": 407,
+        "maxY": 526,
+        "pixels": 78543
+      },
+      "nose": {
+        "x": 292.45,
+        "y": 331.76,
+        "pixels": 272
+      },
+      "translation": {
+        "x": 28,
+        "y": 18
+      },
+      "regionalDifferenceFromX": {
+        "ears": {
+          "comparedPixels": 34340,
+          "differentPixels": 4253,
+          "differentPercent": 12.38,
+          "meanAbsoluteChannelDifference": 11.04
+        },
+        "eyes": {
+          "comparedPixels": 16405,
+          "differentPixels": 2081,
+          "differentPercent": 12.69,
+          "meanAbsoluteChannelDifference": 10.7
+        },
+        "nose": {
+          "comparedPixels": 5508,
+          "differentPixels": 1278,
+          "differentPercent": 23.2,
+          "meanAbsoluteChannelDifference": 18.57
+        },
+        "whiskers": {
+          "comparedPixels": 6596,
+          "differentPixels": 2180,
+          "differentPercent": 33.05,
+          "meanAbsoluteChannelDifference": 28.31
+        },
+        "muzzleAndMouth": {
+          "comparedPixels": 18426,
+          "differentPixels": 3493,
+          "differentPercent": 18.96,
+          "meanAbsoluteChannelDifference": 15.95
+        }
+      }
+    },
+    {
+      "state": "B",
+      "sourceFile": "assets/jet/mouth-B.png",
+      "outputFile": "artifacts/jet/frames/mouth-B.png",
+      "sourceDimensions": {
+        "width": 473,
+        "height": 528
+      },
+      "sourceAlphaBounds": {
+        "minX": 24,
+        "minY": 0,
+        "maxX": 417,
+        "maxY": 527,
+        "pixels": 87702
+      },
+      "nose": {
+        "x": 298.42,
+        "y": 312,
+        "pixels": 309
+      },
+      "translation": {
+        "x": 22,
+        "y": 38
+      },
+      "regionalDifferenceFromX": {
+        "ears": {
+          "comparedPixels": 38875,
+          "differentPixels": 20049,
+          "differentPercent": 51.57,
+          "meanAbsoluteChannelDifference": 46.62
+        },
+        "eyes": {
+          "comparedPixels": 17246,
+          "differentPixels": 5001,
+          "differentPercent": 29,
+          "meanAbsoluteChannelDifference": 26.12
+        },
+        "nose": {
+          "comparedPixels": 5693,
+          "differentPixels": 1931,
+          "differentPercent": 33.92,
+          "meanAbsoluteChannelDifference": 29.77
+        },
+        "whiskers": {
+          "comparedPixels": 7033,
+          "differentPixels": 3022,
+          "differentPercent": 42.97,
+          "meanAbsoluteChannelDifference": 40.6
+        },
+        "muzzleAndMouth": {
+          "comparedPixels": 19191,
+          "differentPixels": 6435,
+          "differentPercent": 33.53,
+          "meanAbsoluteChannelDifference": 29.3
+        }
+      }
+    },
+    {
+      "state": "C",
+      "sourceFile": "assets/jet/mouth-C.png",
+      "outputFile": "artifacts/jet/frames/mouth-C.png",
+      "sourceDimensions": {
+        "width": 473,
+        "height": 528
+      },
+      "sourceAlphaBounds": {
+        "minX": 47,
+        "minY": 2,
+        "maxX": 421,
+        "maxY": 527,
+        "pixels": 79504
+      },
+      "nose": {
+        "x": 305.79,
+        "y": 332.57,
+        "pixels": 269
+      },
+      "translation": {
+        "x": 14,
+        "y": 17
+      },
+      "regionalDifferenceFromX": {
+        "ears": {
+          "comparedPixels": 34843,
+          "differentPixels": 6863,
+          "differentPercent": 19.7,
+          "meanAbsoluteChannelDifference": 16.46
+        },
+        "eyes": {
+          "comparedPixels": 16538,
+          "differentPixels": 2730,
+          "differentPercent": 16.51,
+          "meanAbsoluteChannelDifference": 13.8
+        },
+        "nose": {
+          "comparedPixels": 5538,
+          "differentPixels": 1533,
+          "differentPercent": 27.68,
+          "meanAbsoluteChannelDifference": 23.55
+        },
+        "whiskers": {
+          "comparedPixels": 6755,
+          "differentPixels": 2742,
+          "differentPercent": 40.59,
+          "meanAbsoluteChannelDifference": 37.96
+        },
+        "muzzleAndMouth": {
+          "comparedPixels": 18617,
+          "differentPixels": 4515,
+          "differentPercent": 24.25,
+          "meanAbsoluteChannelDifference": 21.2
+        }
+      }
+    },
+    {
+      "state": "D",
+      "sourceFile": "assets/jet/mouth-D.png",
+      "outputFile": "artifacts/jet/frames/mouth-D.png",
+      "sourceDimensions": {
+        "width": 474,
+        "height": 526
+      },
+      "sourceAlphaBounds": {
+        "minX": 22,
+        "minY": 0,
+        "maxX": 416,
+        "maxY": 525,
+        "pixels": 88276
+      },
+      "nose": {
+        "x": 296.76,
+        "y": 310.27,
+        "pixels": 298
+      },
+      "translation": {
+        "x": 23,
+        "y": 40
+      },
+      "regionalDifferenceFromX": {
+        "ears": {
+          "comparedPixels": 39126,
+          "differentPixels": 20859,
+          "differentPercent": 53.31,
+          "meanAbsoluteChannelDifference": 47.7
+        },
+        "eyes": {
+          "comparedPixels": 17262,
+          "differentPixels": 4810,
+          "differentPercent": 27.86,
+          "meanAbsoluteChannelDifference": 25.22
+        },
+        "nose": {
+          "comparedPixels": 5640,
+          "differentPixels": 1683,
+          "differentPercent": 29.84,
+          "meanAbsoluteChannelDifference": 25.59
+        },
+        "whiskers": {
+          "comparedPixels": 7008,
+          "differentPixels": 3234,
+          "differentPercent": 46.15,
+          "meanAbsoluteChannelDifference": 42.32
+        },
+        "muzzleAndMouth": {
+          "comparedPixels": 19566,
+          "differentPixels": 8146,
+          "differentPercent": 41.63,
+          "meanAbsoluteChannelDifference": 36.95
+        }
+      }
+    },
+    {
+      "state": "E",
+      "sourceFile": "assets/jet/mouth-E.png",
+      "outputFile": "artifacts/jet/frames/mouth-E.png",
+      "sourceDimensions": {
+        "width": 473,
+        "height": 527
+      },
+      "sourceAlphaBounds": {
+        "minX": 43,
+        "minY": 0,
+        "maxX": 437,
+        "maxY": 526,
+        "pixels": 88319
+      },
+      "nose": {
+        "x": 317.85,
+        "y": 310.73,
+        "pixels": 299
+      },
+      "translation": {
+        "x": 2,
+        "y": 39
+      },
+      "regionalDifferenceFromX": {
+        "ears": {
+          "comparedPixels": 39210,
+          "differentPixels": 21066,
+          "differentPercent": 53.73,
+          "meanAbsoluteChannelDifference": 48.66
+        },
+        "eyes": {
+          "comparedPixels": 17363,
+          "differentPixels": 5196,
+          "differentPercent": 29.93,
+          "meanAbsoluteChannelDifference": 27.65
+        },
+        "nose": {
+          "comparedPixels": 5645,
+          "differentPixels": 1520,
+          "differentPercent": 26.93,
+          "meanAbsoluteChannelDifference": 25.9
+        },
+        "whiskers": {
+          "comparedPixels": 7121,
+          "differentPixels": 3187,
+          "differentPercent": 44.75,
+          "meanAbsoluteChannelDifference": 47.56
+        },
+        "muzzleAndMouth": {
+          "comparedPixels": 19551,
+          "differentPixels": 6778,
+          "differentPercent": 34.67,
+          "meanAbsoluteChannelDifference": 32.93
+        }
+      }
+    },
+    {
+      "state": "F",
+      "sourceFile": "assets/jet/mouth-F.png",
+      "outputFile": "artifacts/jet/frames/mouth-F.png",
+      "sourceDimensions": {
+        "width": 473,
+        "height": 527
+      },
+      "sourceAlphaBounds": {
+        "minX": 14,
+        "minY": 0,
+        "maxX": 407,
+        "maxY": 526,
+        "pixels": 87816
+      },
+      "nose": {
+        "x": 288.81,
+        "y": 311.7,
+        "pixels": 297
+      },
+      "translation": {
+        "x": 31,
+        "y": 38
+      },
+      "regionalDifferenceFromX": {
+        "ears": {
+          "comparedPixels": 39311,
+          "differentPixels": 21441,
+          "differentPercent": 54.54,
+          "meanAbsoluteChannelDifference": 48.78
+        },
+        "eyes": {
+          "comparedPixels": 17380,
+          "differentPixels": 5249,
+          "differentPercent": 30.2,
+          "meanAbsoluteChannelDifference": 27.96
+        },
+        "nose": {
+          "comparedPixels": 5661,
+          "differentPixels": 1738,
+          "differentPercent": 30.7,
+          "meanAbsoluteChannelDifference": 26.7
+        },
+        "whiskers": {
+          "comparedPixels": 7030,
+          "differentPixels": 3086,
+          "differentPercent": 43.9,
+          "meanAbsoluteChannelDifference": 39.37
+        },
+        "muzzleAndMouth": {
+          "comparedPixels": 19226,
+          "differentPixels": 6440,
+          "differentPercent": 33.5,
+          "meanAbsoluteChannelDifference": 28.29
+        }
+      }
+    },
+    {
+      "state": "G",
+      "sourceFile": "assets/jet/mouth-G.png",
+      "outputFile": "artifacts/jet/frames/mouth-G.png",
+      "sourceDimensions": {
+        "width": 473,
+        "height": 528
+      },
+      "sourceAlphaBounds": {
+        "minX": 37,
+        "minY": 2,
+        "maxX": 412,
+        "maxY": 527,
+        "pixels": 79166
+      },
+      "nose": {
+        "x": 296.19,
+        "y": 332.11,
+        "pixels": 284
+      },
+      "translation": {
+        "x": 24,
+        "y": 18
+      },
+      "regionalDifferenceFromX": {
+        "ears": {
+          "comparedPixels": 34334,
+          "differentPixels": 3383,
+          "differentPercent": 9.85,
+          "meanAbsoluteChannelDifference": 9.7
+        },
+        "eyes": {
+          "comparedPixels": 16436,
+          "differentPixels": 1656,
+          "differentPercent": 10.08,
+          "meanAbsoluteChannelDifference": 9.57
+        },
+        "nose": {
+          "comparedPixels": 5529,
+          "differentPixels": 1551,
+          "differentPercent": 28.05,
+          "meanAbsoluteChannelDifference": 23.26
+        },
+        "whiskers": {
+          "comparedPixels": 6719,
+          "differentPixels": 2887,
+          "differentPercent": 42.97,
+          "meanAbsoluteChannelDifference": 38.71
+        },
+        "muzzleAndMouth": {
+          "comparedPixels": 18680,
+          "differentPixels": 4683,
+          "differentPercent": 25.07,
+          "meanAbsoluteChannelDifference": 22.27
+        }
+      }
+    }
+  ],
+  "regions": {
+    "ears": {
+      "x": 80,
+      "y": 0,
+      "width": 400,
+      "height": 300
+    },
+    "eyes": {
+      "x": 150,
+      "y": 250,
+      "width": 240,
+      "height": 105
+    },
+    "nose": {
+      "x": 270,
+      "y": 315,
+      "width": 100,
+      "height": 75
+    },
+    "whiskers": {
+      "x": 280,
+      "y": 310,
+      "width": 225,
+      "height": 115
+    },
+    "muzzleAndMouth": {
+      "x": 180,
+      "y": 320,
+      "width": 220,
+      "height": 135
+    }
+  },
+  "overlayAssessment": {
+    "safeForAutomaticExtraction": false,
+    "reason": "The inputs are whole-character redraws. Stable facial regions change between states, so a rectangular mouth overlay would introduce seams, ghosting, or overwrite original muzzle details. The normalized X frame is supplied as a stationary base; mouth overlays require manual redrawing/retouching against that base."
+  }
+}
