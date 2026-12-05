@@ -28,7 +28,7 @@ export default function TabLayout() {
       <Tabs.Screen name="tracker" listeners={{ tabPress: animateTab('tracker') }} options={{ title: 'Tracker', tabBarIcon: ({ focused }) => <AnimatedIcon name="walk" active={focused} trigger={iconTrigger.tracker} /> }} />
       <Tabs.Screen name="plan" listeners={{ tabPress: animateTab('plan') }} options={{ title: 'Plan', tabBarIcon: ({ focused }) => <AnimatedIcon name="calendar" active={focused} trigger={iconTrigger.plan} /> }} />
       <Tabs.Screen name="history" listeners={{ tabPress: animateTab('history') }} options={{ title: 'History', tabBarIcon: ({ focused }) => <AnimatedIcon name="clock" active={focused} trigger={iconTrigger.history} /> }} />
-      <Tabs.Screen name="chat" options={{ title: 'Chat', tabBarIcon: ({ focused }) => <View accessible={false} style={{ width: 25, height: 22, borderWidth: 2, borderColor: focused ? colors.coral : colors.mutedInk, borderRadius: 7, justifyContent: 'center', alignItems: 'center' }}><AppText style={{ fontSize: 15, lineHeight: 15, color: focused ? colors.coral : colors.mutedInk }}>···</AppText></View> }} />
+      <Tabs.Screen name="chat" options={{ title: 'Chat', tabBarIcon: ({ focused }) => <AnimatedIcon name="chat" active={focused} /> }} />
     </Tabs>
   );
 }

@@ -1,5 +1,7 @@
 # Torto Chat — local Postgres test server
 
+For production, use the [Supabase deployment handoff](../../docs/coach-chat-deployment.md). This folder is only the optional local developer harness.
+
 Text-only coach chat with the existing Google/Supabase identity, local Postgres storage and server-side Vertex requests. No hosted Torto database changes were made.
 
 ## Local setup

@@ -1,4 +1,4 @@
-// Optional hosted adapter. Local Postgres testing uses server/chat/index.mjs.
+// Production Supabase adapter. Local-only development tools live in server/chat/.
 // eslint-disable-next-line import/no-unresolved
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 import { createCoachChatHandler } from '../_shared/coachChatRequest.ts';
@@ -31,7 +31,7 @@ const handler = createCoachChatHandler({
   generate: async (system, input, signal) => {
     const model = Deno.env.get('VERTEX_CHAT_MODEL')!;
     if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('invalid_model_configuration');
-    const response = await fetch(`https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('VERTEX_API_KEY')! }, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 3000, responseMimeType: 'application/json' } }) });
+    const response = await fetch(`https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('VERTEX_API_KEY')! }, signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 3000, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: ['paragraphs', 'factIds', 'sourceIds', 'suggestedQuestions'], properties: { paragraphs: { type: 'ARRAY', items: { type: 'STRING' } }, factIds: { type: 'ARRAY', items: { type: 'STRING' } }, sourceIds: { type: 'ARRAY', items: { type: 'STRING' } }, suggestedQuestions: { type: 'ARRAY', items: { type: 'STRING' } } } } } }) });
     if (!response.ok) throw new Error('vertex_unavailable');
     const result = await response.json(); const candidate = result.candidates?.[0];
     if (candidate?.finishReason !== 'STOP') throw new Error('incomplete_response');

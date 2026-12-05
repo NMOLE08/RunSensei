@@ -22,3 +22,7 @@ expo-env.d.ts
 # Generated native module outputs and llama.rn accelerator assets
 modules/*/android/build/
 android/app/src/main/assets/ggml-hexagon/
+
+# Share placeholder templates, never real credentials.
+!.env.example
+!supabase/functions/.env.coach-chat.example

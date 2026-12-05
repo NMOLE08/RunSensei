@@ -1,8 +1,11 @@
 import { supabase } from '@/services/auth/supabase';
 import { validateChatAnswer, type ChatAnswer, type ChatEvidence } from '../../../supabase/functions/_shared/coachChat';
 
-export const localChatTest = !!process.env.EXPO_PUBLIC_COACH_CHAT_URL;
-const endpoint = process.env.EXPO_PUBLIC_COACH_CHAT_URL || 'https://simzbjtoyxvdswasccid.supabase.co/functions/v1/coach-chat';
+import { supabaseUrl, supabasePublishableKey } from '@/config/supabase';
+import { resolveChatEndpoint } from '@/config/coachChat';
+
+const { endpoint, localTest } = resolveChatEndpoint(process.env.EXPO_PUBLIC_COACH_CHAT_URL, supabaseUrl);
+export const localChatTest = localTest;
 export class ChatRequestError extends Error { constructor(message: string, readonly code: string) { super(message); } }
 async function invoke(ownerId: string, body: unknown, signal?: AbortSignal) {
   const url = new URL(endpoint);
@@ -13,7 +16,7 @@ async function invoke(ownerId: string, body: unknown, signal?: AbortSignal) {
   if (signal?.aborted) controller.abort(); else signal?.addEventListener('abort', relay);
   const timeout = setTimeout(relay, signal ? 85000 : 12000);
   try {
-    const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, apikey: 'sb_publishable_XLAsF4_zpU413VzmfpnU9g_BtD7k9SL' }, body: JSON.stringify(body), signal: controller.signal });
+    const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, apikey: supabasePublishableKey }, body: JSON.stringify(body), signal: controller.signal });
     const result = await response.json();
     if (!response.ok) throw new ChatRequestError(typeof result.message === 'string' ? result.message : 'Chat is unavailable. Try again later.', typeof result.code === 'string' ? result.code : 'unknown');
     return result;
