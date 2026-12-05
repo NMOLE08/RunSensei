@@ -27,6 +27,7 @@ const handler = createCoachChatHandler({
   },
   fail: async (owner, request) => { const { error } = await admin.from('coach_chat_requests').update({ state: 'failed' }).eq('user_id', owner).eq('request_id', request).eq('state', 'running'); if (error) throw new Error('chat_storage_unavailable'); },
   remove: async (owner, conversation) => { const { error } = await admin.rpc('delete_coach_chat', { p_owner: owner, p_conversation: conversation }); if (error) throw new Error('chat_delete_unavailable'); },
+  purge: async owner => { const { error } = await admin.rpc('purge_coach_chat', { p_owner: owner }); if (error) throw new Error('chat_delete_unavailable'); },
   generate: async (system, input, signal) => {
     const model = Deno.env.get('VERTEX_CHAT_MODEL')!;
     if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('invalid_model_configuration');

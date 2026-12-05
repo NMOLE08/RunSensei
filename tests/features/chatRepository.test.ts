@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { SqlDatabase } from '@/data/database';
 import { migrate } from '@/data/migrations';
 import { ChatRepository } from '@/features/chat/chatRepository';
+import { TrainingRepository } from '@/data/repositories';
 
 function database(): SqlDatabase {
   const db = new DatabaseSync(':memory:');
@@ -37,4 +38,20 @@ test('deleted conversations cannot be resurrected by an old response and queue c
   expect(await r.saveMessages('chat-a', [], consent.revision)).toBe(false);
   expect(await r.pendingDeletes()).toEqual(['chat-a']);
   await r.acknowledgeDelete('chat-a'); expect(await r.pendingDeletes()).toEqual([]);
+});
+test('metadata listings do not load transcripts and snapshots are stored once per request', async () => {
+  const db = database(); await migrate(db, 'now'); const r = new ChatRepository(db, 'a'); const c = await r.create('large-chat'); const consent = await r.setConsent(true);
+  const evidence = { marker: 'x'.repeat(50000) } as never;
+  await r.saveMessages(c.id, [{ id: 'u', requestId: 'req', role: 'user', text: 'Question', createdAt: 'now', state: 'complete', evidence }, { id: 'a', requestId: 'req', role: 'assistant', text: 'Reply', createdAt: 'now', state: 'complete', evidence }], consent.revision);
+  expect((await r.list())[0].messages).toEqual([]);
+  expect((await r.load(c.id))?.messages).toHaveLength(2);
+  expect((await db.getFirst<{ n: number }>('SELECT count(*) AS n FROM chat_snapshots'))?.n).toBe(1);
+});
+test('conversation metadata paginates and local data clear retains pending server deletion', async () => {
+  const db = database(); await migrate(db, 'now'); const a = new ChatRepository(db, 'a'), b = new ChatRepository(db, 'b');
+  for (let i=0; i<31; i++) await a.create(`chat-${i}`);
+  expect(await a.list()).toHaveLength(30); expect(await a.list(30,30)).toHaveLength(1);
+  await a.remove('chat-0'); await b.create('other-owner');
+  await new TrainingRepository(db,'a').deleteAllAppData();
+  expect(await a.list()).toEqual([]); expect(await a.pendingDeletes()).toEqual(['chat-0']); expect(await b.list()).toHaveLength(1);
 });

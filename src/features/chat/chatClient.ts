@@ -3,15 +3,21 @@ import { validateChatAnswer, type ChatAnswer, type ChatEvidence } from '../../..
 
 export const localChatTest = !!process.env.EXPO_PUBLIC_COACH_CHAT_URL;
 const endpoint = process.env.EXPO_PUBLIC_COACH_CHAT_URL || 'https://simzbjtoyxvdswasccid.supabase.co/functions/v1/coach-chat';
+export class ChatRequestError extends Error { constructor(message: string, readonly code: string) { super(message); } }
 async function invoke(ownerId: string, body: unknown, signal?: AbortSignal) {
   const url = new URL(endpoint);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname))) throw new Error('Chat requires a secure server connection.');
   const { data, error } = await supabase.auth.getSession();
   if (error || data.session?.user.id !== ownerId) throw new Error('Your sign-in changed. Reopen Chat.');
-  const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, apikey: 'sb_publishable_XLAsF4_zpU413VzmfpnU9g_BtD7k9SL' }, body: JSON.stringify(body), signal });
-  const result = await response.json();
-  if (!response.ok) throw new Error(typeof result.message === 'string' ? result.message : 'Chat is unavailable. Try again later.');
-  return result;
+  const controller = new AbortController(); const relay = () => controller.abort();
+  if (signal?.aborted) controller.abort(); else signal?.addEventListener('abort', relay);
+  const timeout = setTimeout(relay, signal ? 85000 : 12000);
+  try {
+    const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, apikey: 'sb_publishable_XLAsF4_zpU413VzmfpnU9g_BtD7k9SL' }, body: JSON.stringify(body), signal: controller.signal });
+    const result = await response.json();
+    if (!response.ok) throw new ChatRequestError(typeof result.message === 'string' ? result.message : 'Chat is unavailable. Try again later.', typeof result.code === 'string' ? result.code : 'unknown');
+    return result;
+  } finally { clearTimeout(timeout); signal?.removeEventListener('abort', relay); }
 }
 export async function sendCoachChat(ownerId: string, input: { conversationId: string; requestId: string; message: string; evidence: ChatEvidence }, signal: AbortSignal): Promise<ChatAnswer> {
   const response = await invoke(ownerId, { action: 'send', ...input }, signal);
@@ -19,3 +25,4 @@ export async function sendCoachChat(ownerId: string, input: { conversationId: st
   return validateChatAnswer(response.answer, input.evidence);
 }
 export async function deleteCloudConversation(ownerId: string, conversationId: string): Promise<void> { await invoke(ownerId, { action: 'delete', conversationId }); }
+export async function purgeCloudChat(ownerId: string): Promise<void> { await invoke(ownerId, { action: 'purge' }); }

@@ -9,6 +9,7 @@ export type CoachChatDependencies = {
   complete: (ownerId: string, requestId: string, answer: ChatAnswer) => Promise<boolean>;
   fail: (ownerId: string, requestId: string) => Promise<void>;
   remove: (ownerId: string, conversationId: string) => Promise<void>;
+  purge?: (ownerId: string) => Promise<void>;
   generate: (system: string, input: { message: string; evidence: ChatEvidence; history: { message: string; answer: ChatAnswer }[] }, signal: AbortSignal) => Promise<unknown>;
 };
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type', 'Access-Control-Allow-Methods': 'POST,OPTIONS', 'Cache-Control': 'no-store' };
@@ -41,6 +42,11 @@ export function createCoachChatHandler(deps: CoachChatDependencies): (request: R
     if (!ownerId) return reply(401, { code: 'invalid_session', message: 'Your sign-in expired. Sign in again.' });
     let input: Record<string, unknown>;
     try { input = await body(request); } catch { return reply(400, { code: 'invalid_request', message: 'This message is too large or unreadable.' }); }
+    if (input.action === 'purge' && Object.keys(input).length === 1) {
+      if (!deps.purge) return reply(503, { code: 'purge_unavailable', message: 'Chat cleanup is unavailable.' });
+      try { await deps.purge(ownerId); return reply(200, { deleted: true }); }
+      catch { return reply(503, { code: 'purge_unavailable', message: 'Reconnect to finish chat cleanup before deleting your account.' }); }
+    }
     if (!id(input.conversationId)) return reply(400, { code: 'invalid_conversation', message: 'Reopen this conversation.' });
     if (input.action === 'delete') {
       if (Object.keys(input).some(k => !['action', 'conversationId'].includes(k))) return reply(400, { code: 'invalid_request', message: 'Unsupported delete request.' });

@@ -52,3 +52,11 @@ it('keeps both personas constrained to evidence and no plan mutations', () => {
   expect(chatSystemPrompt('jett')).toContain('Jett');
   expect(chatSystemPrompt('jett')).toContain('Never change a training plan');
 });
+it('does not turn unknown distances or an empty comparison window into a measured decline', () => {
+  const e = buildChatEvidence([activity('prior', { startedAtMs: Date.parse('2026-11-24T12:00:00Z') }), activity('timer', { distanceMeters: null })], context, now);
+  expect(e.facts.find(f => f.id === 'recent_distance')?.value).toBeNull();
+  expect(e.facts.find(f => f.id === 'distance_change')?.value).toBeNull();
+  const gap = buildChatEvidence([activity('gapped', { distanceQuality: 'gaps' })], context, now);
+  expect(gap.facts.find(f => f.id === 'latest_pace')?.value).toBeNull();
+  expect(gap.facts.find(f => f.id === 'recent_pace')?.value).toBeNull();
+});

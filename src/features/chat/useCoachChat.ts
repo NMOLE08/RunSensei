@@ -3,10 +3,10 @@ import type { ChatEvidence } from '../../../supabase/functions/_shared/coachChat
 import { openChatRepository, loadChatEvidence } from './chatEvidence';
 import { ChatRepository, newChatId, type ChatConversation, type ChatMessage } from './chatRepository';
 import { canPublishChatReply, type ChatTicket } from './chatLifecycle';
-import { deleteCloudConversation, sendCoachChat } from './chatClient';
+import { ChatRequestError, deleteCloudConversation, sendCoachChat } from './chatClient';
 
-type State = { ownerId: string | null; phase: 'loading' | 'ready' | 'unavailable'; conversations: ChatConversation[]; active: ChatConversation | null; evidence: ChatEvidence | null; consent: { enabled: boolean; revision: number }; busy: boolean; error: string | null; cleanupPending: boolean };
-const initial = (ownerId: string | null): State => ({ ownerId, phase: 'loading', conversations: [], active: null, evidence: null, consent: { enabled: false, revision: 0 }, busy: false, error: null, cleanupPending: false });
+type State = { ownerId: string | null; phase: 'loading' | 'ready' | 'unavailable'; conversations: ChatConversation[]; hasMoreConversations: boolean; active: ChatConversation | null; evidence: ChatEvidence | null; consent: { enabled: boolean; revision: number }; busy: boolean; error: string | null; cleanupPending: boolean };
+const initial = (ownerId: string | null): State => ({ ownerId, phase: 'loading', conversations: [], hasMoreConversations: false, active: null, evidence: null, consent: { enabled: false, revision: 0 }, busy: false, error: null, cleanupPending: false });
 const interrupted = (c: ChatConversation): ChatConversation => ({ ...c, messages: c.messages.map(m => m.state === 'sending' ? { ...m, state: 'failed', error: 'This request was interrupted. Retry it to check for a saved reply.' } : m) });
 
 export function useCoachChat(ownerId: string | null) {
@@ -30,11 +30,11 @@ export function useCoachChat(ownerId: string | null) {
     const generation = ++epoch.current; pending.current?.controller.abort(); pending.current = null;
     repository.current = null; update(initial(owner.current)); const id = owner.current; if (!id) return;
     try {
-      const repo = await openChatRepository(id); const [list, consent, evidence] = await Promise.all([repo.list(), repo.readConsent(), loadChatEvidence(id)]);
+      const repo = await openChatRepository(id); const [list, consent, bundle] = await Promise.all([repo.list(), repo.readConsent(), loadChatEvidence(id).catch(() => null)]);
       if (owner.current !== id || epoch.current !== generation) return;
-      const conversations = list.map(interrupted); const active = conversations[0] ?? await repo.create();
+      const conversations = list; const active = (list[0] ? await repo.load(list[0].id) : null) ?? await repo.create();
       if (owner.current !== id || epoch.current !== generation) return;
-      repository.current = repo; update({ phase: 'ready', conversations: conversations.length ? conversations : [active], active, consent, evidence });
+      repository.current = repo; update({ phase: 'ready', conversations: conversations.length ? conversations : [active], hasMoreConversations: list.length === 30, active: interrupted(active), consent, evidence: bundle?.evidence ?? null, error: bundle ? null : 'Running context is unavailable. Your saved conversations remain readable; refresh data before sending.' });
       void flushDeletes(repo).catch(() => { if (owner.current === id) update({ cleanupPending: true }); });
     } catch { if (owner.current === id && epoch.current === generation) update({ phase: 'unavailable', error: 'Chat storage or running data could not be opened. Your runs have not been changed.' }); }
   };
@@ -65,7 +65,7 @@ export function useCoachChat(ownerId: string | null) {
   const select = async (id?: string) => {
     cancel(); const repo = repository.current; if (!repo || repo.ownerId !== owner.current) return;
     const generation = epoch.current;
-    try { const active = id ? await repo.load(id) : await repo.create(); const conversations = await repo.list(); if (owner.current === repo.ownerId && epoch.current === generation) update({ active: active ? interrupted(active) : null, conversations: conversations.map(interrupted), error: null }); }
+    try { const active = id ? await repo.load(id) : await repo.create(); const conversations = await repo.list(); if (owner.current === repo.ownerId && epoch.current === generation) update({ active: active ? interrupted(active) : null, conversations, hasMoreConversations: conversations.length === 30, error: null }); }
     catch { if (owner.current === repo.ownerId) update({ error: 'This conversation could not be opened.' }); }
   };
   const remove = async () => {
@@ -76,7 +76,7 @@ export function useCoachChat(ownerId: string | null) {
   };
   const refreshEvidence = async () => {
     const id = owner.current; if (!id || current.current.busy) return;
-    try { const evidence = await loadChatEvidence(id); if (owner.current === id) update({ evidence, error: null }); }
+    try { const bundle = await loadChatEvidence(id); if (owner.current === id) update({ evidence: bundle.evidence, error: null }); }
     catch { if (owner.current === id) update({ error: 'Running data could not be refreshed.' }); }
   };
 
@@ -87,29 +87,37 @@ export function useCoachChat(ownerId: string | null) {
     if (active.messages.length >= 98 && !retry) { update({ error: 'This conversation is full. Start a new conversation.' }); return; }
     const controller = new AbortController(); const ticket: ChatTicket = { ownerId: repo.ownerId, conversationId: active.id, consentRevision: s.consent.revision, epoch: ++epoch.current };
     const userMessage: ChatMessage = retry ? { ...retry, state: 'sending', error: undefined } : { id: newChatId(), requestId: newChatId(), role: 'user', text: message, createdAt: new Date().toISOString(), state: 'sending' };
-    pending.current = { ticket, controller, messageId: userMessage.id }; update({ busy: true, error: null });
-    let messages: ChatMessage[] = [];
+    let messages: ChatMessage[] = retry ? active.messages.map(m => m.id === retry.id ? userMessage : m) : [...active.messages, userMessage];
+    pending.current = { ticket, controller, messageId: userMessage.id }; update({ busy: true, error: null, active: { ...active, messages, draft: !text && !retry ? '' : active.draft } });
+    if (!text && !retry) void repo.saveDraft(active.id, '').catch(() => undefined);
     try {
-      const evidence = retry?.evidence ?? await loadChatEvidence(repo.ownerId);
+      const bundle = retry?.evidence ? { evidence: retry.evidence, sourceRoutes: retry.sourceRoutes ?? {} } : await loadChatEvidence(repo.ownerId);
+      const { evidence, sourceRoutes } = bundle;
       if (!matches(ticket)) return;
-      userMessage.evidence = evidence;
+      userMessage.evidence = evidence; userMessage.sourceRoutes = sourceRoutes;
       messages = retry ? active.messages.map(m => m.id === retry.id ? userMessage : m) : [...active.messages, userMessage];
       if (!await repo.saveMessages(active.id, messages, ticket.consentRevision) || !matches(ticket)) return;
-      await repo.saveDraft(active.id, ''); if (!matches(ticket)) return;
-      update({ active: { ...active, messages, draft: '', title: messages[0]?.text.slice(0, 70) || active.title }, evidence });
+      update({ active: { ...current.current.active!, messages, title: messages[0]?.text.slice(0, 70) || active.title }, evidence });
       const answer = await sendCoachChat(repo.ownerId, { conversationId: active.id, requestId: userMessage.requestId!, message, evidence }, controller.signal);
       if (!matches(ticket)) return;
-      const complete: ChatMessage[] = [...messages.map(m => m.id === userMessage.id ? { ...m, state: 'complete' as const } : m), { id: newChatId(), role: 'assistant', text: answer.paragraphs.join('\n\n'), createdAt: new Date().toISOString(), state: 'complete', answer, evidence }];
+      const complete: ChatMessage[] = [...messages.map(m => m.id === userMessage.id ? { ...m, state: 'complete' as const } : m), { id: newChatId(), requestId: userMessage.requestId, role: 'assistant', text: answer.paragraphs.join('\n\n'), createdAt: new Date().toISOString(), state: 'complete', answer, evidence, sourceRoutes }];
       if (!await repo.saveMessages(active.id, complete, ticket.consentRevision) || !matches(ticket)) return;
       const conversations = await repo.list(); if (!matches(ticket)) return;
-      update({ active: { ...current.current.active!, messages: complete }, conversations });
+      update({ active: { ...current.current.active!, messages: complete }, conversations, hasMoreConversations: conversations.length === 30 });
     } catch (caught) {
       if (!matches(ticket)) return;
       const error = caught instanceof Error ? caught.message : 'Chat could not finish. Check your connection.';
-      const failed = messages.map(m => m.id === userMessage.id ? { ...m, state: 'failed' as const, error } : m);
+      const freshAttemptRequired = caught instanceof ChatRequestError && ['request_failed', 'invalid_evidence', 'coach_unavailable', 'request_conflict'].includes(caught.code);
+      const failed = messages.map(m => m.id === userMessage.id ? { ...m, state: 'failed' as const, error, freshAttemptRequired } : m);
       if (failed.length) { await repo.saveMessages(active.id, failed, ticket.consentRevision).catch(() => false); if (matches(ticket)) update({ active: { ...current.current.active!, messages: failed } }); }
       if (matches(ticket)) update({ error, ...(!failed.length ? { active: { ...current.current.active!, draft: message } } : {}) });
     } finally { if (matches(ticket)) { pending.current = null; update({ busy: false }); } }
   };
-  return { ...(state.ownerId === ownerId ? state : initial(ownerId)), reload, setDraft, cancel, setConsent, select, remove, refreshEvidence, send, retryCleanup: async () => { if (repository.current) await flushDeletes(repository.current); } };
+  const loadMoreConversations = async () => {
+    const repo = repository.current; if (!repo || owner.current !== repo.ownerId) return;
+    try { const more = await repo.list(30, current.current.conversations.length);
+      if (owner.current === repo.ownerId) update({ conversations: [...current.current.conversations, ...more.filter(m => !current.current.conversations.some(c => c.id === m.id))], hasMoreConversations: more.length === 30 });
+    } catch { if (owner.current === repo.ownerId) update({ error: 'Older conversations could not be loaded. Try again.' }); }
+  };
+  return { ...(state.ownerId === ownerId ? state : initial(ownerId)), reload, setDraft, cancel, setConsent, select, remove, refreshEvidence, send, loadMoreConversations, retryCleanup: async () => { if (repository.current) await flushDeletes(repository.current); } };
 }

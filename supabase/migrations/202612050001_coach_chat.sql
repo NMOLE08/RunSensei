@@ -71,3 +71,15 @@ $$;
 revoke all on function public.reserve_coach_chat(uuid,text,text,text,text,jsonb) from public,anon,authenticated;
 revoke all on function public.delete_coach_chat(uuid,text) from public,anon,authenticated;
 grant execute on function public.reserve_coach_chat(uuid,text,text,text,text,jsonb), public.delete_coach_chat(uuid,text) to service_role;
+
+create function public.purge_coach_chat(p_owner uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_owner::text, 0));
+  update public.coach_chat_conversations set deleted_at=now() where user_id=p_owner;
+  update public.coach_chat_requests set state='cancelled',message=null,evidence=null,answer=null where user_id=p_owner;
+  -- Minimal quota/idempotency metadata survives content deletion, preventing quota resets.
+end;
+$$;
+revoke all on function public.purge_coach_chat(uuid) from public,anon,authenticated;
+grant execute on function public.purge_coach_chat(uuid) to service_role;

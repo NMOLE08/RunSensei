@@ -32,6 +32,9 @@ do $$ declare result jsonb; begin
   assert not exists(select 1 from public.coach_chat_requests where user_id='00000000-0000-4000-8000-000000000001' and (message is not null or evidence is not null or answer is not null)), 'deletion retained private content';
   result := public.reserve_coach_chat('00000000-0000-4000-8000-000000000001','test_conversation','late_request',repeat('a',64),'late','{}');
   assert result->>'kind'='deleted', 'deleted conversation resurrected';
+  perform public.purge_coach_chat('00000000-0000-4000-8000-000000000002');
+  assert not exists(select 1 from public.coach_chat_requests where user_id='00000000-0000-4000-8000-000000000002' and (message is not null or evidence is not null or answer is not null)), 'account cleanup retained chat content';
+  assert exists(select 1 from public.coach_chat_quota where user_id='00000000-0000-4000-8000-000000000002' and used=1), 'content deletion reset quota';
   delete from auth.users where id='00000000-0000-4000-8000-000000000002';
   assert not exists(select 1 from public.coach_chat_requests where user_id='00000000-0000-4000-8000-000000000002'), 'account deletion did not cascade';
 end $$;
