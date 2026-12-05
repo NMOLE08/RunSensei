@@ -1,9 +1,10 @@
 import * as SQLite from 'expo-sqlite';
 import type { SqlDatabase, SqlResult, SqlValue } from './database';
+import { noteLocalMutation } from './localMutationVersion';
 
 export class ExpoSqliteDatabase implements SqlDatabase {
   public constructor(private readonly database: SQLite.SQLiteDatabase) {}
-  run(sql: string, params: SqlValue[] = []): Promise<SqlResult> { return this.database.runAsync(sql, ...params).then((result) => ({ changes: result.changes, lastInsertRowId: result.lastInsertRowId })); }
+  run(sql: string, params: SqlValue[] = []): Promise<SqlResult> { return this.database.runAsync(sql, ...params).then((result) => { if (result.changes > 0 && /^\s*(INSERT|UPDATE|DELETE|REPLACE)/i.test(sql)) noteLocalMutation(); return { changes: result.changes, lastInsertRowId: result.lastInsertRowId }; }); }
   getFirst<T>(sql: string, params: SqlValue[] = []): Promise<T | null> { return this.database.getFirstAsync<T>(sql, ...params); }
   getAll<T>(sql: string, params: SqlValue[] = []): Promise<T[]> { return this.database.getAllAsync<T>(sql, ...params); }
   async exclusiveTransaction<T>(operation: (database: SqlDatabase) => Promise<T>): Promise<T> {

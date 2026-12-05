@@ -16,4 +16,15 @@ for candidate in "${candidates[@]:1}"; do
   fi
 done
 
-exec "$cli" run --standalone --model opencode/mimo-v2.6-flash-free --agent build "$@"
+if [[ "${1:-}" == '--list' ]]; then
+  "$cli" models --standalone | grep -E '^opencode/[a-zA-Z0-9._-]+-free$'
+  exit
+fi
+
+model="${OPENCODE_FREE_MODEL:-opencode/mimo-v2.6-flash-free}"
+if [[ ! "$model" =~ ^opencode/[a-zA-Z0-9._-]+-free$ ]]; then
+  echo "Only an OpenCode free model can be used here: $model" >&2
+  exit 2
+fi
+
+exec "$cli" run --standalone --auto --model "$model" --agent build "$@"

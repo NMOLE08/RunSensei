@@ -25,7 +25,7 @@ export function ActivitySummary({ activity, units = 'metric' }: { activity: Trac
     <View style={styles.hero} accessibilityLabel={activity.distanceMeters === null || !Number.isFinite(activity.distanceMeters) || activity.distanceMeters < 0 ? 'Distance unavailable' : `Distance ${formatTrackerDistance(activity.distanceMeters, units)} ${distanceUnit(units)}`}>
       <AppText adjustsFontSizeToFit numberOfLines={1} style={styles.distance}>{formatTrackerDistance(activity.distanceMeters, units)}</AppText>
       <AppText style={styles.distanceLabel}>{activity.distanceMeters === null ? 'DISTANCE UNAVAILABLE' : `${distanceUnit(units).toUpperCase()} COMPLETED`}</AppText>
-      <View style={styles.savedBadge}><View style={styles.savedDot} /><AppText style={styles.savedCopy}>Saved on this phone</AppText></View>
+      <View style={styles.savedBadge}><View style={styles.savedDot} /><AppText style={styles.savedCopy}>{activity.storage === 'cloud' ? 'Saved in your cloud account' : 'Saved on this phone'}</AppText></View>
     </View>
     <View style={styles.metricRow}>
       <SummaryMetric label="Active time" value={formatTrackerTime(activity.activeSeconds * 1000)} />
