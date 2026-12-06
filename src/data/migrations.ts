@@ -149,6 +149,30 @@ export const migrations = [
   ] },
 ];
 
+// Chat is additive and deliberately follows all existing migrations.
+migrations.push({ version: 30, statements: [
+  `CREATE TABLE IF NOT EXISTS chat_conversations (id TEXT NOT NULL, owner_id TEXT NOT NULL, title TEXT NOT NULL, draft TEXT NOT NULL DEFAULT '', messages_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(owner_id,id))`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_conversations_owner_updated ON chat_conversations(owner_id,updated_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS chat_preferences (owner_id TEXT PRIMARY KEY, cloud_enabled INTEGER NOT NULL DEFAULT 0 CHECK(cloud_enabled IN (0,1)), revision INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS chat_pending_deletions (owner_id TEXT NOT NULL, conversation_id TEXT NOT NULL, PRIMARY KEY(owner_id,conversation_id))`,
+] });
+migrations.push({ version: 31, statements: [
+  `CREATE TABLE IF NOT EXISTS chat_messages (owner_id TEXT NOT NULL, conversation_id TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL, snapshot_id TEXT, payload_json TEXT NOT NULL, PRIMARY KEY(owner_id,conversation_id,id))`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation ON chat_messages(owner_id,conversation_id,position)`,
+  `CREATE TABLE IF NOT EXISTS chat_snapshots (owner_id TEXT NOT NULL, conversation_id TEXT NOT NULL, id TEXT NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(owner_id,conversation_id,id))`,
+] });
+
+async function upgradeChatTranscripts(database: SqlDatabase): Promise<void> {
+  const columns = await database.getAll<{ name: string }>('PRAGMA table_info(chat_conversations)');
+  // Some development builds already normalized version 30 without this column.
+  if (!columns.some(c => c.name === 'messages_json')) return;
+  const transcript = `CASE WHEN json_valid(c.messages_json) THEN c.messages_json ELSE '[]' END`;
+  const snapshotId = `COALESCE(json_extract(j.value,'$.requestId'),(SELECT json_extract(p.value,'$.requestId') FROM json_each(${transcript}) p WHERE CAST(p.key AS INTEGER)<CAST(j.key AS INTEGER) AND json_extract(p.value,'$.role')='user' ORDER BY CAST(p.key AS INTEGER) DESC LIMIT 1),json_extract(j.value,'$.id'))`;
+  await database.run(`INSERT OR IGNORE INTO chat_snapshots(owner_id,conversation_id,id,payload_json) SELECT c.owner_id,c.id,${snapshotId},json_object('evidence',json_extract(j.value,'$.evidence'),'sourceRoutes',COALESCE(json_extract(j.value,'$.sourceRoutes'),json('{}'))) FROM chat_conversations c,json_each(${transcript}) j WHERE json_type(j.value,'$.evidence')='object' AND json_type(j.value,'$.id')='text'`);
+  await database.run(`INSERT OR IGNORE INTO chat_messages(owner_id,conversation_id,id,position,snapshot_id,payload_json) SELECT c.owner_id,c.id,json_extract(j.value,'$.id'),CAST(j.key AS INTEGER),CASE WHEN json_type(j.value,'$.evidence')='object' THEN ${snapshotId} ELSE NULL END,json_remove(j.value,'$.evidence','$.sourceRoutes') FROM chat_conversations c,json_each(${transcript}) j WHERE json_type(j.value,'$.id')='text'`);
+  await database.run(`UPDATE chat_conversations SET messages_json='[]' WHERE json_valid(messages_json)`);
+}
+
 let migrationQueue: Promise<void> = Promise.resolve();
 
 export async function migrate(database: SqlDatabase, appliedAt: string): Promise<void> {
@@ -157,7 +181,7 @@ export async function migrate(database: SqlDatabase, appliedAt: string): Promise
     for (const migration of migrations) {
       const applied = await database.getFirst<{ version: number }>('SELECT version FROM schema_migrations WHERE version = ?', [migration.version]);
       if (applied) continue;
-      await database.transaction(async () => { for (const statement of migration.statements) await database.run(statement); await database.run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)', [migration.version, appliedAt]); });
+      await database.transaction(async () => { for (const statement of migration.statements) await database.run(statement); if (migration.version === 31) await upgradeChatTranscripts(database); await database.run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)', [migration.version, appliedAt]); });
     }
   });
   migrationQueue = task.catch(() => undefined);
