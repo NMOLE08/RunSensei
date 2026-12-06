@@ -18,6 +18,7 @@ async function invoke(ownerId: string, body: unknown, signal?: AbortSignal) {
   try {
     const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, apikey: supabasePublishableKey }, body: JSON.stringify(body), signal: controller.signal });
     const result = await response.json();
+    if (response.status === 404) throw new ChatRequestError('Chat is being set up. Please try again later.', 'coach_not_deployed');
     if (!response.ok) throw new ChatRequestError(typeof result.message === 'string' ? result.message : 'Chat is unavailable. Try again later.', typeof result.code === 'string' ? result.code : 'unknown');
     return result;
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', relay); }

@@ -107,7 +107,7 @@ export function useCoachChat(ownerId: string | null) {
     } catch (caught) {
       if (!matches(ticket)) return;
       const error = caught instanceof Error ? caught.message : 'Chat could not finish. Check your connection.';
-      const freshAttemptRequired = caught instanceof ChatRequestError && ['request_failed', 'invalid_evidence', 'coach_unavailable', 'request_conflict'].includes(caught.code);
+      const freshAttemptRequired = caught instanceof ChatRequestError && ['request_failed', 'invalid_evidence', 'coach_unavailable', 'request_conflict', 'coach_not_deployed'].includes(caught.code);
       const failed = messages.map(m => m.id === userMessage.id ? { ...m, state: 'failed' as const, error, freshAttemptRequired } : m);
       if (failed.length) { await repo.saveMessages(active.id, failed, ticket.consentRevision).catch(() => false); if (matches(ticket)) update({ active: { ...current.current.active!, messages: failed } }); }
       if (matches(ticket)) update({ error, ...(!failed.length ? { active: { ...current.current.active!, draft: message } } : {}) });

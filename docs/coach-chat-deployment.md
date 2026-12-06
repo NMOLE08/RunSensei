@@ -15,6 +15,8 @@ EXPO_PUBLIC_CHAT_SEEDED_ANALYTICS=false
 
 The empty chat override selects `${EXPO_PUBLIC_SUPABASE_URL}/functions/v1/coach-chat`. Auth and chat use the same project and public key. Remove any shell, EAS or CI overrides pointing at `127.0.0.1`, `localhost`, or setting seeded analytics to `true`. Expo embeds these values at bundle/build time, so rebuild after changing them. Do not use Gradle `-PtortoLocalChat=true` for the hosted build; no ADB reverse or local Postgres server is needed.
 
+The ignored root `.env` may mirror `VERTEX_API_KEY` and `VERTEX_CHAT_MODEL` for local setup. The hosted function does not read the root file: upload the separate ignored `supabase/functions/.env.coach-chat` file as Supabase secrets. Never prefix the key with `EXPO_PUBLIC_`.
+
 Never put Vertex keys, GCP private keys, Supabase secret/service-role keys, or database passwords in `EXPO_PUBLIC_*` variables.
 
 ## 2. Vertex credentials (server only)
