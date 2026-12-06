@@ -19,6 +19,11 @@ const files = {
   },
 } as const;
 
+const artboards = {
+  moss: { opening: 'Moss stopwatch opening', waiting: 'Moss | Waiting 45 Right' },
+  jett: { opening: 'Jett opening', waiting: 'Jett Waiting' },
+} as const;
+
 export function CoachRiveAnimation({ coach, kind, paused = false, fallbackSource, previewMode = false }: { coach: CoachId; kind: CoachAnimationKind; paused?: boolean; fallbackSource?: ImageSourcePropType; previewMode?: boolean }) {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [renderError, setRenderError] = useState(false);
@@ -37,8 +42,8 @@ export function CoachRiveAnimation({ coach, kind, paused = false, fallbackSource
       ? <AppText style={styles.previewStatus}>{reducedMotion ? 'Animation paused because Reduce Motion is on.' : error ? 'This Rive file could not be loaded.' : 'Loading Rive file…'}</AppText>
       : reducedMotion || error || !riveFile || renderError && !previewMode
         ? <Image resizeMode="contain" source={fallbackSource ?? coachDefinitions[coach].frames.X} style={styles.animation} />
-        : <RiveView file={riveFile} fit={Fit.Contain} frameRate={30} autoPlay paused={paused} onError={() => setRenderError(true)} style={styles.animation} />}
-    {previewMode && cannotPlay && <View style={styles.errorBanner}><AppText>Animation playback failed. Ask the animator to add a state machine to the main character artboard and re-export this .riv file.</AppText></View>}
+        : <RiveView file={riveFile} artboardName={artboards[coach][kind]} fit={Fit.Contain} frameRate={30} autoPlay paused={paused} onError={() => setRenderError(true)} style={styles.animation} />}
+    {previewMode && cannotPlay && <View style={styles.errorBanner}><AppText>Animation playback failed. Check the Rive file and native player.</AppText></View>}
   </View>;
 }
 
