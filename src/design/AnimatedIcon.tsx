@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import LottieView from 'lottie-react-native';
 
-export type RunSenseiIcon = 'home' | 'calendar' | 'clock' | 'profile' | 'walk' | 'pause' | 'stop' | 'location' | 'trash' | 'exit';
+export type RunSenseiIcon = 'chat' | 'home' | 'calendar' | 'clock' | 'profile' | 'walk' | 'pause' | 'stop' | 'location' | 'trash' | 'exit';
 
 const sources = {
+  chat: require('../../assets/icons/torto-outline-chat.json'),
   home: require('../../assets/icons/wired-outline-63-home-hover-partial-roll.json'),
   calendar: require('../../assets/icons/wired-outline-2947-calendar-24-dec-hover-flutter.json'),
   clock: require('../../assets/icons/wired-outline-45-clock-hover-oscillate.json'),

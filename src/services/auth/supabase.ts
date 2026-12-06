@@ -3,16 +3,12 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { supabaseStorage } from '@/data/supabaseStorage';
 import { parseAuthRedirect } from './authRedirect';
+import { supabaseUrl, supabasePublishableKey } from '@/config/supabase';
 
 // Older Jest mocks do not implement this native browser cleanup helper.
 WebBrowser.maybeCompleteAuthSession?.();
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-if (!url || !publishableKey) {
-  throw new Error('Supabase is not configured. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in the root .env file.');
-}
-export const supabase = createClient(url, publishableKey, { auth: { storage: supabaseStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+export const supabase = createClient(supabaseUrl, supabasePublishableKey, { auth: { storage: supabaseStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 
 export function authCallbackUrl(): string { return Linking.createURL('auth/callback'); }
 
