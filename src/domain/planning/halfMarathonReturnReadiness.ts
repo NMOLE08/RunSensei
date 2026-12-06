@@ -1,6 +1,7 @@
 import returnPolicyJson from '../../../PolicyPack/half_marathon/08_return_to_running_evidence_policy_v0.1.0_draft.json';
 import type { CurrentTrainingStatus, InterruptionReason, InterruptionStatus } from '@/domain/assessment/types';
 import type { DateOnly } from '@/domain/calendar/dateOnly';
+import { DISTANCE_PROJECTION_VERSION } from '@/domain/coaching/distanceLongRunProjection';
 
 type ReturnPolicy = { policy_id: string; version: string; review_status: 'draft'; release_gate: { can_activate: false }; rules: Record<string, string>; validation_cases: readonly string[] };
 const policy = returnPolicyJson as ReturnPolicy;
@@ -41,6 +42,20 @@ export function assessHalfMarathonReturnReadiness(input: HalfMarathonReturnReadi
   if (!input.currentCapabilityConfirmedAt) return { ...base, state: 'insufficient_current_evidence', reasonCodes: ['current_capacity_not_confirmed'], nextAction: 'review_current_running_information', currentCapability: { confirmedAt: null, eligibleForPreparationAssessment: false } };
   if (input.historical.weeklyMinutes === null || input.historical.longestSessionMinutes === null || input.historical.comfortableRunMinutes === null) return { ...base, state: 'insufficient_current_evidence', reasonCodes: ['current_capacity_facts_incomplete'], nextAction: 'review_current_running_information', currentCapability: { confirmedAt: input.currentCapabilityConfirmedAt, eligibleForPreparationAssessment: false } };
   return { ...base, state: 'ready_for_supported_preparation', reasonCodes: ['current_capacity_explicitly_confirmed'], nextAction: 'continue_to_authored_preparation_assessment', currentCapability: { confirmedAt: input.currentCapabilityConfirmedAt, eligibleForPreparationAssessment: true } };
+}
+
+/** Draft dynamic-distance readiness: missing running history starts with a prescribed run/walk baseline. */
+export function assessDynamicHalfMarathonReadiness(input: HalfMarathonReturnReadinessInput): HalfMarathonReturnReadiness {
+  const legacy = assessHalfMarathonReturnReadiness(input);
+  if (legacy.state === 'health_review_required' || input.currentTrainingStatus === 'unknown') return legacy;
+  return {
+    ...legacy,
+    policyReference: DISTANCE_PROJECTION_VERSION,
+    state: 'ready_for_supported_preparation',
+    reasonCodes: [input.historical.longestSessionMinutes === null ? 'prescribed_run_walk_start' : 'observed_longest_session_start'],
+    nextAction: 'continue_to_authored_preparation_assessment',
+    currentCapability: { confirmedAt: input.currentCapabilityConfirmedAt, eligibleForPreparationAssessment: true },
+  };
 }
 
 export function validateHalfMarathonReturnReadinessPolicy() {

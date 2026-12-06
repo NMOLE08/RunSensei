@@ -39,11 +39,8 @@ export function evaluatePlanAvailability(input: { draft: FitnessAssessmentDraft 
   if (assessment.code === 'health_hold') return unavailable(assessedInput, ['assessment_health_hold']);
   if (assessment.code === 'needs_reassessment' || assessment.code === 'needs_base_build') return unavailable(assessedInput, ['assessment_needs_reassessment']);
   const reasons: PlanAvailabilityReason[] = [];
-  const requiredDays = draft.trainingObjective === 'improve_performance' || draft.goal === 'marathon' ? 3 : 2;
-  if (trainingDays.length < requiredDays) reasons.push('unsupported_training_schedule');
-  else if (requiredDays === 3 && !hasThreeNonConsecutiveDays(trainingDays)) reasons.push('unsupported_training_schedule');
+  if (trainingDays.length < 1) reasons.push('unsupported_training_schedule');
   if (!['5k', '10k', 'half_marathon', 'marathon'].includes(draft.goal)) reasons.push('unsupported_goal_or_pathway');
-  else if (draft.goal === '5k' && draft.first5kExperience === 'unknown') reasons.push('unsupported_goal_or_pathway');
   // The bundled first-5K content is draft-only. This always remains visible
   // separately from any availability limitation.
   reasons.push('draft_policy_not_release_ready', 'no_active_plan');

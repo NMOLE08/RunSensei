@@ -56,7 +56,7 @@ describe('experimental half-marathon preview application adapter', () => {
     value.pathwayIntent = { ownerId: 'event-choice', goal: 'half_marathon', choice: 'event_preparation', schemaVersion: 1, revision: 2, updatedAt: '2027-01-01T00:00:00.000Z' };
     mockedFacts.mockResolvedValue(value);
     const result = await openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01');
-    expect(result).toMatchObject({ source: 'half_marathon', previewContext: { pathwayChoice: 'event_preparation', pathwayRevision: 2 }, value: { kind: 'simulation', policy: { version: '2.0.0-draft' } } });
+    expect(result).toMatchObject({ source: 'half_marathon', previewContext: { pathwayChoice: 'event_preparation', pathwayRevision: 2 }, value: { kind: 'simulation', policy: { version: '3.0.0-draft' } } });
     expect(value.draft.foundationEvidenceConfirmedAt).toBe('2027-01-01');
   });
   it('does not treat a legacy foundation-evidence confirmation as an implicit half-marathon pathway choice', async () => {
@@ -65,7 +65,7 @@ describe('experimental half-marathon preview application adapter', () => {
     await expect(openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01')).resolves.toMatchObject({
       source: 'half_marathon',
       previewContext: { pathwayChoice: null },
-      value: { kind: 'simulation', policy: { version: '2.0.0-draft' } },
+      value: { kind: 'simulation', policy: { version: '3.0.0-draft' } },
     });
   });
   it('uses explicit foundation even where the historical confirmation is absent', async () => {
@@ -89,13 +89,13 @@ describe('experimental half-marathon preview application adapter', () => {
     await expect(openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01')).resolves.toMatchObject({ source: 'foundation', previewContext: { pathwayChoice: 'foundation', pathwayRevision: 1 }, value: { kind: 'foundation_program' } });
 
     value.pathwayIntent = { ...value.pathwayIntent, choice: 'event_preparation', revision: 2 };
-    await expect(openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01')).resolves.toMatchObject({ source: 'half_marathon', previewContext: { pathwayChoice: 'event_preparation', pathwayRevision: 2 }, value: { kind: 'simulation', policy: { version: '2.0.0-draft' } } });
+    await expect(openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01')).resolves.toMatchObject({ source: 'half_marathon', previewContext: { pathwayChoice: 'event_preparation', pathwayRevision: 2 }, value: { kind: 'simulation', policy: { version: '3.0.0-draft' } } });
 
     value.pathwayIntent = { ...value.pathwayIntent, choice: 'foundation', revision: 3 };
     await expect(openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01')).resolves.toMatchObject({ source: 'foundation', previewContext: { pathwayChoice: 'foundation', pathwayRevision: 3 }, value: { kind: 'foundation_program' } });
 
     value.pathwayIntent = { ...value.pathwayIntent, choice: 'event_preparation', revision: 4 };
-    await expect(openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01')).resolves.toMatchObject({ source: 'half_marathon', previewContext: { pathwayChoice: 'event_preparation', pathwayRevision: 4 }, value: { kind: 'simulation', policy: { version: '2.0.0-draft' } } });
+    await expect(openCurrentExperimentalHalfMarathonPreviewWithProvenance('2027-01-01')).resolves.toMatchObject({ source: 'half_marathon', previewContext: { pathwayChoice: 'event_preparation', pathwayRevision: 4 }, value: { kind: 'simulation', policy: { version: '3.0.0-draft' } } });
   });
   afterEach(() => jest.resetAllMocks());
   it('takes an eligible persisted assessment through readiness, policy selection, scheduling, validation, and a complete sixteen-week preview without persistence', async () => {
@@ -103,7 +103,7 @@ describe('experimental half-marathon preview application adapter', () => {
     const result = await openCurrentExperimentalHalfMarathonPreview();
     expect(result).toMatchObject({ kind: 'simulation', researchOnly: true, productionEligible: false });
     if (result.kind === 'simulation') {
-      expect(result.policy.version).toBe('2.0.0-draft');
+      expect(result.policy.version).toBe('3.0.0-draft');
       expect(result.weeks).toHaveLength(16);
       expect(result.weeks.flatMap((week) => week.workouts)).toHaveLength(32);
       expect(result.validation).toEqual({ valid: true, issues: [] });
@@ -163,7 +163,7 @@ describe('experimental half-marathon preview application adapter', () => {
   it('uses the calendar-only successor when daily time limits were not collected', async () => {
     mockedFacts.mockResolvedValue(facts('account-calendar-only', { minuteLimits: {}, minuteLimitConfirmedDays: [] }));
     const result = await openCurrentExperimentalHalfMarathonPreview();
-    expect(result).toMatchObject({ kind: 'simulation', policy: { version: '2.0.0-draft' }, researchOnly: true, productionEligible: false });
+    expect(result).toMatchObject({ kind: 'simulation', policy: { version: '3.0.0-draft' }, researchOnly: true, productionEligible: false });
     if (result.kind === 'simulation') {
       expect(result.weeks.flatMap((week) => week.workouts)).toHaveLength(32);
       expect(result.weeks.every((week) => week.warnings?.includes('personal_time_availability_not_assessed') === true)).toBe(true);

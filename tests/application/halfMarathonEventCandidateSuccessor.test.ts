@@ -72,114 +72,50 @@ function legacyInput(): HalfMarathonCandidateInput {
   };
 }
 
-describe('half-marathon event successor generation', () => {
-  it('produces a release-blocked research-only successor with two required finish sessions per week', () => {
+describe('dynamic half-marathon event generation', () => {
+  it('produces a draft calendar with full event distance and dynamic week count', () => {
     const { simulation } = generate(facts());
-    expect(simulation.kind).toBe('simulation');
     expect(simulation.researchOnly).toBe(true);
     expect(simulation.productionEligible).toBe(false);
-    expect(simulation.policy.reviewStatus).toBe('draft');
-    // Integrated buildEventDistanceSuccessorPolicy output.
-    expect(simulation.policy.id).toBe('runsensei.event_distance_successor.half_marathon');
-    expect(simulation.policy.version).toBe('2.0.0-draft');
-    expect(simulation.validation.valid).toBe(true);
-    expect(simulation.validation.issues).toEqual([]);
-    // Two-day finish week when no third session is scheduled.
-    const week = simulation.weeks[0]!;
-    expect(week.workouts.filter((workout) => workout.requirement === 'required' || workout.requirement === undefined)).toHaveLength(2);
-    expect(week.workouts.map((workout) => workout.role).sort()).toEqual(['easy', 'long']);
+    expect(simulation.policy.version).toBe('4.2.0-draft');
+    expect(simulation.validation).toEqual({ valid: true, issues: [] });
+    expect(simulation.weeks.length).toBeGreaterThan(16);
+    expect(simulation.weeks.at(-1)?.workouts.find((workout) => workout.role === 'event')?.target).toEqual({ kind: 'distance_meters', value: 21_097.5 });
+    expect(simulation.weeks[0].workouts.filter((workout) => workout.requirement === 'required')).toHaveLength(2);
+    expect(simulation.weeks[0].workouts.find((workout) => workout.role === 'long')?.target).toEqual({ kind: 'duration_seconds', value: 42 * 60 });
   });
 
-  it('supports finish two required sessions plus an optional recommended third session', () => {
-    const { simulation } = generate(facts({ trainingDays: [1, 3, 6], preferredTrainingFrequency: 3, minuteLimits: { 1: '75', 3: '75', 6: '100' }, minuteLimitConfirmedDays: [1, 3, 6] }));
-    expect(simulation.band).toBe('successor_finish_3_day' satisfies HalfMarathonSuccessorBand);
-    const workouts = simulation.weeks.flatMap((week) => week.workouts);
-    const perWeek = simulation.weeks[0]!.workouts;
-    expect(perWeek).toHaveLength(3);
-    // Two required + one recommended; recommended is never counted as required.
-    expect(perWeek.filter((workout) => (workout.requirement ?? 'required') === 'required')).toHaveLength(2);
-    expect(perWeek.filter((workout) => workout.requirement === 'recommended')).toHaveLength(1);
-    expect(perWeek.find((workout) => workout.requirement === 'recommended')?.role).toBe('quality');
-    expect(workouts.length).toBe(simulation.weeks.length * 3);
+  it('opens a 60/200-minute runner at 75 minutes instead of repeating their longest session', () => {
+    const { simulation } = generate(facts({ comfortableRunMinutes: '60', longestSessionMinutes: '200' }));
+    expect(simulation.weeks[0].workouts.find((workout) => workout.role === 'long')?.target).toEqual({ kind: 'duration_seconds', value: 75 * 60 });
+    expect(simulation.weeks[0].workouts.some((workout) => workout.role === 'easy')).toBe(true);
   });
 
-  it('supports an explicit finish two-day successor band', () => {
-    const { simulation } = generate(facts({ trainingDays: [1, 3], minuteLimits: { 1: '75', 3: '75' }, minuteLimitConfirmedDays: [1, 3], preferredTrainingFrequency: 2 }));
+  it('keeps easy and long runs for a first-time runner without inventing pace', () => {
+    const { simulation } = generate(facts({ currentTrainingStatus: 'first_time_runner', weeklyMinutes: '', longestSessionMinutes: '', comfortableRunMinutes: '', currentCapabilityConfirmedAt: '', trainingDays: [3, 6], preferredTrainingFrequency: 2 }));
     expect(simulation.band).toBe('successor_finish_2_day' satisfies HalfMarathonSuccessorBand);
-    expect(simulation.weeks.every((week) => week.workouts.length === 2)).toBe(true);
-    expect(simulation.weeks.flatMap((week) => week.workouts).every((workout) => (workout.requirement ?? 'required') === 'required')).toBe(true);
-  });
-
-  it('supports improve_performance with three required sessions and never a recommended extra', () => {
-    const { simulation } = generate(facts({ trainingObjective: 'improve_performance', preferredTrainingFrequency: 3 }));
-    expect(simulation.band).toBe('successor_performance_3_day' satisfies HalfMarathonSuccessorBand);
-    expect(simulation.weeks.every((week) => week.workouts.length === 3)).toBe(true);
-    const workouts = simulation.weeks.flatMap((week) => week.workouts);
-    expect(workouts.every((workout) => (workout.requirement ?? 'required') === 'required')).toBe(true);
-    expect(workouts.some((workout) => workout.requirement === 'recommended')).toBe(false);
-    expect(simulation.weeks[0]!.workouts.map((workout) => workout.role).sort()).toEqual(['easy', 'long', 'quality']);
-  });
-
-  it('requires an explicit supported objective', () => {
-    const result = generateCurrentHalfMarathonEventCandidate(facts({ trainingObjective: 'unknown' }), EVALUATION_DATE);
-    expect(result).toMatchObject({ kind: 'blocked', reasonCodes: ['training_objective_required'] });
-  });
-
-  it('reports health, return and unknown-context gaps before missing optional goal intent or history', () => {
-    expect(generateCurrentHalfMarathonEventCandidate(facts({ healthConcern: true, trainingObjective: 'unknown' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['health_review_required'] });
-    expect(generateCurrentHalfMarathonEventCandidate(facts({ currentTrainingStatus: 'returning_after_break', trainingObjective: 'unknown', weeklyMinutes: '', longestSessionMinutes: '', comfortableRunMinutes: '' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['return_to_running_pathway_not_authored'] });
-    expect(generateCurrentHalfMarathonEventCandidate(facts({ currentTrainingStatus: 'first_time_runner', trainingObjective: 'unknown', weeklyMinutes: '', longestSessionMinutes: '', comfortableRunMinutes: '' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['foundation_building_pathway_not_authored'] });
-    expect(generateCurrentHalfMarathonEventCandidate(facts({ currentTrainingStatus: 'unknown', trainingObjective: 'unknown', weeklyMinutes: '', longestSessionMinutes: '', comfortableRunMinutes: '' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['current_training_context_unknown'] });
-  });
-
-  it('selects sixteen weeks by default and fourteen weeks for a compatible fixed event date', () => {
-    const sixteen = generate(facts()).simulation;
-    expect(sixteen.weeks).toHaveLength(16);
-    expect(sixteen.diagnostics.input.preparationWeeks).toBe(16);
-
-    const fourteenFacts = facts({ goalDateFixed: true, goalDate: '2027-04-08', trainingDays: [1, 3], preferredTrainingFrequency: 2, minuteLimits: { 1: '75', 3: '75' }, minuteLimitConfirmedDays: [1, 3] });
-    const fourteen = generateCurrentHalfMarathonEventCandidate(fourteenFacts, EVALUATION_DATE);
-    if (fourteen.kind !== 'candidate') throw new Error(`Expected fourteen-week candidate, got blocked: ${fourteen.reasonCodes.join(',')}`);
-    expect(fourteen.simulation.weeks).toHaveLength(14);
-    expect(fourteen.simulation.diagnostics.input.preparationWeeks).toBe(14);
-  });
-
-  it('schedules every week through schedulePolicyWeek with a half-marathon event in the final week', () => {
-    const { simulation } = generate(facts());
-    const finalWeek = simulation.weeks.at(-1)!;
-    expect(finalWeek.taper).toBe(true);
-    const event = finalWeek.workouts.find((workout) => workout.role === 'event');
-    expect(event?.target).toEqual({ kind: 'distance_meters', value: 21_097.5 });
-    expect(event?.policyReferences).toEqual(['runsensei.event_distance_successor.half_marathon@2.0.0-draft']);
-    // schedulePolicyWeek assigned dates on selected available weekdays only.
-    const availableWeekdays = new Set([1, 3, 6]);
-    for (const workout of simulation.weeks.flatMap((week) => week.workouts)) {
-      expect(availableWeekdays.has(weekday(workout.date))).toBe(true);
-    }
-  });
-
-  it('stays research-only and release-blocked', () => {
-    const { simulation } = generate(facts({ trainingObjective: 'improve_performance', preferredTrainingFrequency: 3 }));
-    expect(simulation.researchOnly).toBe(true);
-    expect(simulation.productionEligible).toBe(false);
-    expect(JSON.stringify(simulation)).not.toContain('"releaseAuthorized":true');
-    expect(JSON.stringify(simulation)).not.toContain('"productionEligible":true');
-    expect(JSON.stringify(simulation)).not.toContain('"publicationAuthorized":true');
-  });
-
-  it('retains stored validation for the successor bands and legacy bands', () => {
-    const { simulation } = generate(facts({ trainingObjective: 'improve_performance', preferredTrainingFrequency: 3 }));
+    expect(simulation.weeks).toHaveLength(40);
+    expect(simulation.weeks[0].workouts.map((workout) => workout.role).sort()).toEqual(['easy', 'long']);
+    expect(simulation.weeks[0].workouts.find((workout) => workout.role === 'long')?.target).toEqual({ kind: 'duration_seconds', value: 1200 });
+    expect(simulation.weeks[0].workouts.flatMap((workout) => workout.steps).every((step) => step.paceRange === undefined)).toBe(true);
     expect(isStoredPreparedPlanPayload({ kind: 'half_marathon', simulation })).toBe(true);
+  });
 
-    const legacy = simulateCurrentHalfMarathonDraft(legacyInput());
-    if (legacy.kind !== 'simulation') throw new Error('Expected legacy simulation');
-    expect(isStoredPreparedPlanPayload({ kind: 'half_marathon', simulation: legacy })).toBe(true);
+  it('starts returning runners from run/walk when old history is unconfirmed', () => {
+    const { simulation } = generate(facts({ currentTrainingStatus: 'returning_after_break', currentCapabilityConfirmedAt: '', interruption: 'over_four_weeks' }));
+    expect(simulation.weeks[0].workouts.find((workout) => workout.role === 'long')?.target).toEqual({ kind: 'duration_seconds', value: 1200 });
+  });
 
-    const bands: HalfMarathonSuccessorBand[] = ['successor_finish_2_day', 'successor_finish_3_day', 'successor_performance_3_day'];
-    for (const band of bands) {
-      expect(isStoredPreparedPlanPayload({ kind: 'half_marathon', simulation: { ...simulation, band } })).toBe(true);
-    }
-    expect(isStoredPreparedPlanPayload({ kind: 'half_marathon', simulation: { ...simulation, band: 'not_a_band' } })).toBe(false);
+  it('keeps performance distinct with easy, quality and long runs', () => {
+    const { simulation } = generate(facts({ trainingObjective: 'improve_performance', trainingDays: [1, 3, 6], preferredTrainingFrequency: 3 }));
+    expect(simulation.band).toBe('successor_performance_3_day' satisfies HalfMarathonSuccessorBand);
+    expect(simulation.weeks[0].workouts.map((workout) => workout.role).sort()).toEqual(['easy', 'long', 'quality']);
+    expect(isStoredPreparedPlanPayload({ kind: 'half_marathon', simulation })).toBe(true);
+  });
+
+  it('blocks health concerns and fixed dates shorter than projected preparation', () => {
+    expect(generateCurrentHalfMarathonEventCandidate(facts({ healthConcern: true }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: ['health_review_required'] });
+    expect(generateCurrentHalfMarathonEventCandidate(facts({ goalDateFixed: true, goalDate: '2027-01-20' }), EVALUATION_DATE)).toMatchObject({ kind: 'blocked', reasonCodes: expect.arrayContaining(['insufficient_lead_time']) });
   });
 });
 

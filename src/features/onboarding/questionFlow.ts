@@ -31,9 +31,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
     screen('goal-intent', 'goal', 'What is your objective?', 'Choose whether you want to finish or improve performance.', 1, ['training_objective']),
     screen('goal-dates', 'goal', 'When do you want to begin?', 'Use your local calendar dates. A fixed event date is optional.', 3, ['plan_start_date', 'goal_date']),
   ];
-  if (draft.goal === '5k') {
-    screens.splice(3, 0, screen('first5-check', 'running', 'Your first 5K starting point', 'These required answers select the appropriate starting pathway.', 3, ['adult_confirmation', 'walking_comfort', 'first_5k_experience']));
-  }
+  screens.push(screen('running-context', 'running', 'Your running today', 'Tell us whether you run now, are returning, or are just starting.', 3, ['current_training_context']));
   if (requiresEstablishedRunningEvidence(draft)) {
     screens.push(
       screen('running-context', 'running', 'Your running today', 'This separates current training from older running history.', 3, ['current_training_context']),
@@ -56,6 +54,8 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
 
 export function trainingProfileQuestionScreens(draft: FitnessAssessmentDraft, experimental5kPreviewEnabled: boolean): readonly OnboardingQuestionScreen[] {
   const screens: OnboardingQuestionScreen[] = [
+    screen('running-history', 'running', 'Your recent running', 'Optional history improves the starting point and pace estimate.', 3),
+    screen('running-capacity', 'running', 'Your current endurance', 'Add a longest recent session only if you have one.', 3),
     screen('goal-target', 'goal', 'Target and consistency', 'Optional goal details can make future guidance more specific.', 2),
     screen('goal-preferences', 'goal', 'Display preferences', 'Choose how training information is presented.', 2),
     screen('running-profile-context', 'running', 'Running pattern', 'Optional context helps describe your recent routine.', 3),

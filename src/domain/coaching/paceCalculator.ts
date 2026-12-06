@@ -45,6 +45,29 @@ function makeRange(label: string, centerSecondsPerKm: number): PaceRange {
   };
 }
 
+/** Measured easy efforts update future guidance without pretending they were race results. */
+export function prescriptionFromCompletedEasyRuns(easySecondsPerKm: number, previous: PacePrescription): PacePrescription {
+  if (!Number.isFinite(easySecondsPerKm) || easySecondsPerKm <= 0) throw new Error('Invalid completed easy-run pace');
+  const paceRanges = [
+    makeRange('easy', easySecondsPerKm),
+    makeRange('steady', easySecondsPerKm * AGGREGATE_STEADY_RATIO),
+    makeRange('threshold', easySecondsPerKm * AGGREGATE_THRESHOLD_RATIO),
+    makeRange('interval', easySecondsPerKm * AGGREGATE_INTERVAL_RATIO),
+  ];
+  return {
+    ...previous,
+    state: 'estimated',
+    benchmarkSecondsPerKm: easySecondsPerKm,
+    paceRanges,
+    calibration: {
+      state: 'estimated', reasonCodes: ['estimated_from_completed_easy_runs'],
+      source: 'completed_easy_runs', confidence: 'reliable', performanceDate: null,
+      ageDays: null, policyVersion: POLICY_VERSION, reviewStatus: 'draft', releaseBlocked: true,
+    },
+    reasonCodes: [],
+  };
+}
+
 export function calculatePacePrescription(input: {
   evidence: NormalizedCoachingEvidence;
   targetTimeSeconds: number | null;

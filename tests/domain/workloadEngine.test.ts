@@ -1,6 +1,6 @@
-import { selectWorkloadPlan } from '@/domain/coaching/workloadEngine';
+import { selectWorkloadPlan, type WorkloadPlanInput } from '@/domain/coaching/workloadEngine';
 
-const baseInput = (overrides: Record<string, unknown> = {}) => ({
+const baseInput = (overrides: Partial<WorkloadPlanInput> = {}): WorkloadPlanInput => ({
   goalFamily: '5k',
   objective: 'finish',
   availableDays: [1, 2, 3],
@@ -32,10 +32,9 @@ describe('workload engine Stage 2', () => {
     expect(roles).toContainEqual(['quality', 'recommended']);
   });
 
-  it('matrix: true beginner 5k recommended role is easy, never quality', () => {
+  it('matrix: true beginner 5k does not add high-intensity quality', () => {
     const plan = selectWorkloadPlan(baseInput({ goalFamily: '5k', objective: 'finish', runnerBand: 'true_beginner' }));
     const recommended = plan.sessions.filter((s) => s.requirement === 'recommended');
-    expect(recommended.length).toBeGreaterThan(0);
     expect(recommended.every((s) => s.role === 'easy')).toBe(true);
     expect(plan.sessions.some((s) => s.role === 'quality' && s.requirement === 'recommended')).toBe(false);
     expect(plan.weekMetadata!.every((w) => w.quality === 'none')).toBe(true);
@@ -249,5 +248,39 @@ describe('workload engine Stage 2', () => {
   it('invalid fixed event date', () => {
     const plan = selectWorkloadPlan(baseInput({ fixedEventDate: 'not-a-date' }));
     expect(plan.reasonCodes).toContain('invalid_fixed_event_date');
+  });
+});
+
+describe('dynamic distance weekly workout structure', () => {
+  for (const goalFamily of ['5k', '10k', 'half_marathon', 'marathon'] as const) {
+    it(`${goalFamily} finish keeps exactly easy and long on two available days`, () => {
+      const plan = selectWorkloadPlan(baseInput({ goalFamily, objective: 'finish', availableDays: [1, 6], preferredFrequency: 2, runnerBand: 'true_beginner', qualityEligible: false, dynamicDistance: true, projectedWeeks: 20 }));
+      expect(plan.kind).toBe('plan');
+      expect(plan.sessionsPerWeek).toBe(2);
+      expect(plan.sessions.filter((session) => session.weekNumber === 1).map((session) => [session.role, session.requirement])).toEqual([['easy', 'required'], ['long', 'required']]);
+      expect(plan.releaseBlocked).toBe(true);
+    });
+
+    it(`${goalFamily} performance keeps exactly easy, quality and long on three available days`, () => {
+      const plan = selectWorkloadPlan(baseInput({ goalFamily, objective: 'improve_performance', availableDays: [1, 3, 6], preferredFrequency: 3, runnerBand: 'true_beginner', qualityEligible: false, dynamicDistance: true, projectedWeeks: 20 }));
+      expect(plan.kind).toBe('plan');
+      expect(plan.sessionsPerWeek).toBe(3);
+      expect(plan.sessions.filter((session) => session.weekNumber === 1).map((session) => [session.role, session.requirement])).toEqual([['easy', 'required'], ['quality', 'required'], ['long', 'required']]);
+      expect(plan.qualityRotation.every((quality) => quality === 'controlled_steady')).toBe(true);
+      expect(plan.releaseBlocked).toBe(true);
+    });
+  }
+
+  it('keeps the same required roles when extra days are available', () => {
+    const finish = selectWorkloadPlan(baseInput({ goalFamily: 'marathon', objective: 'finish', availableDays: [1, 2, 3, 6], preferredFrequency: 4, dynamicDistance: true, projectedWeeks: 20 }));
+    expect(finish.sessionsPerWeek).toBe(2);
+    expect(finish.sessions.filter((session) => session.weekNumber === 1).map((session) => session.role)).toEqual(['easy', 'long']);
+  });
+
+  it('blocks missing distinct days or an insufficient selected frequency', () => {
+    const common = { dynamicDistance: true, projectedWeeks: 20 };
+    expect(selectWorkloadPlan(baseInput({ ...common, availableDays: [6, 6], preferredFrequency: 2 })).reasonCodes).toContain('insufficient_available_days');
+    expect(selectWorkloadPlan(baseInput({ ...common, objective: 'improve_performance', availableDays: [1, 6], preferredFrequency: 3 })).reasonCodes).toContain('insufficient_available_days');
+    expect(selectWorkloadPlan(baseInput({ ...common, objective: 'improve_performance', availableDays: [1, 3, 6], preferredFrequency: 2 })).reasonCodes).toContain('insufficient_preferred_frequency');
   });
 });

@@ -3,6 +3,7 @@ import type { FitnessAssessmentDraft } from '@/domain/assessment/types';
 import { isDateOnly } from '@/domain/calendar/dateOnly';
 import type { PacePrescription, PaceRange } from '@/domain/coaching/coachingEngineContracts';
 import { normalizeCoachingEvidence } from '@/domain/coaching/normalizeEvidence';
+import { paceEvidenceDraftForDynamicPlan } from '@/domain/coaching/currentPaceEvidence';
 import { calculatePacePrescription } from '@/domain/coaching/paceCalculator';
 import type { HalfMarathonResearchSimulation } from '@/domain/planning/halfMarathonDraft';
 import { validateMultiDistancePolicy, type PolicyWorkoutStep, type ScheduledPolicyWorkout } from '@/domain/planning/multiDistancePolicy';
@@ -15,7 +16,7 @@ import {
 } from '@/domain/planning/preparedPlanCandidate';
 import { runnerLocalDate } from '@/domain/planning/beginner5kRunnerEvidence';
 import type { HalfMarathonReturnReadiness } from '@/domain/planning/halfMarathonReturnReadiness';
-import { beginner5kPathwayForExperience, createExperimental5kPreview, type Experimental5kPreview } from '@/domain/research/experimental5kPreview';
+import { createExperimental5kPreview, type Experimental5kPreview } from '@/domain/research/experimental5kPreview';
 import { openAppDatabase } from '@/data/expoSqliteDatabase';
 import { migrate } from '@/data/migrations';
 import { PreparedPlanCandidateRepository } from '@/data/preparedPlanCandidateRepository';
@@ -99,7 +100,7 @@ type GenerationResult =
  * 4. the exact blocker.
  */
 export async function resolvePreparedPlanCandidate(facts: CurrentAccountPlanFacts, options: ResolvePreparedPlanCandidateOptions = {}): Promise<PreparedPlanCandidateResolution> {
-  if (facts.activeSnapshot?.plan.mode === 'real' && facts.activeSnapshot.plan.recommendationState === 'active') return { kind: 'active_snapshot' };
+  if (facts.activeSnapshot?.plan.mode === 'real') return { kind: 'active_snapshot' };
   const draft = facts.draft;
   if (!draft) return { kind: 'not_applicable' };
   const selection = selectionForFacts(facts);
@@ -111,7 +112,7 @@ export async function resolvePreparedPlanCandidate(facts: CurrentAccountPlanFact
   if (!options.regenerate) {
     const saved = await readSavedCandidate(repository, selection, facts.ownerId);
     if (saved.kind === 'invalid') return invalidStoredCandidate(selection);
-    if (saved.kind === 'candidate') {
+    if (saved.kind === 'candidate' && (!isPreviousDynamicWorkoutStructure(saved.value) || healthBlockForFacts(facts))) {
       // A later health signal is non-blocking for visibility: the saved
       // calendar remains available for review with explicit safety metadata.
       // Activation, publication, and regeneration remain blocked elsewhere.
@@ -161,10 +162,16 @@ export async function resolvePreparedPlanCandidate(facts: CurrentAccountPlanFact
     if (error instanceof Error && (error.message === 'prepared_candidate_stale' || error.message === 'prepared_candidate_conflict')) {
       const saved = await readSavedCandidate(repository, selection, facts.ownerId);
       if (saved.kind === 'invalid') return invalidStoredCandidate(selection);
-      if (saved.kind === 'candidate') return { kind: 'candidate', value: candidateView(saved.value, facts, healthBlockForFacts(facts)) };
+      if (saved.kind === 'candidate' && !isPreviousDynamicWorkoutStructure(saved.value)) return { kind: 'candidate', value: candidateView(saved.value, facts, healthBlockForFacts(facts)) };
     }
     return { kind: 'blocked', goalFamily: selection.goalFamily, reasonCodes: ['candidate_persistence_failed'], persistenceFailed: true };
   }
+}
+
+/** Rebuild older, unpublished distance calendars against the released v4.2 policy. */
+function isPreviousDynamicWorkoutStructure(candidate: PreparedPlanCandidate<PreparedPlanPayload>): boolean {
+  return (candidate.provenance.policyVersion === '4.0.0-draft' || candidate.provenance.policyVersion === '4.1.0-draft')
+    && (candidate.payload.kind === 'event_distance' || candidate.payload.kind === 'half_marathon');
 }
 
 export function preparedCandidateSelectionFor(facts: CurrentAccountPlanFacts): PreparedPlanCandidateSelection | null {
@@ -176,9 +183,7 @@ function selectionForFacts(facts: CurrentAccountPlanFacts): PreparedPlanCandidat
   if (!draft) return null;
   const objective = draft.trainingObjective;
   if (draft.goal === '5k') {
-    if (draft.first5kExperience === 'substantial') return { goalFamily: '5k', objective, pathway: 'event_distance_workload_pace' };
-    const pathway = beginner5kPathwayForExperience(draft.first5kExperience);
-    return pathway ? { goalFamily: '5k', objective, pathway: pathway.id } : null;
+    return { goalFamily: '5k', objective, pathway: 'event_distance_workload_pace' };
   }
   if (draft.goal === '10k') return { goalFamily: '10k', objective, pathway: 'event_distance_conservative' };
   if (draft.goal === 'marathon') return { goalFamily: 'marathon', objective, pathway: 'event_distance_conservative' };
@@ -216,7 +221,7 @@ function generatePayload(facts: CurrentAccountPlanFacts, selection: PreparedPlan
   }
   if ((selection.goalFamily === '5k' && selection.pathway === 'event_distance_workload_pace') || selection.goalFamily === '10k' || selection.goalFamily === 'marathon') {
     if (!facts.assessment) return { kind: 'blocked', reasonCodes: ['assessment_missing_or_outdated'] };
-    const candidate = generateEventDistanceCandidate(draft, facts.assessment);
+    const candidate = generateEventDistanceCandidate(draft, facts.assessment, { easyBuildProgression: 'eight_percent' });
     if (!candidate) return { kind: 'blocked', reasonCodes: ['goal_not_supported'] };
     if (candidate.kind !== 'plan') return { kind: 'blocked', reasonCodes: candidate.reasonCodes };
     const issues = validateMultiDistancePolicy(candidate.policy);
@@ -318,7 +323,7 @@ function enrichPreparedPayloadPresentation(
   const evaluationDate = candidate.provenance.generatedOn;
   const targetDistanceMeters = targetDistanceMetersForPayload(candidate.payload);
   if (!isDateOnly(evaluationDate) || targetDistanceMeters === null) return candidate.payload;
-  const evidence = normalizeCoachingEvidence(facts.draft, evaluationDate);
+  const evidence = normalizeCoachingEvidence(paceEvidenceDraftForDynamicPlan(facts.draft), evaluationDate);
   const prescription = calculatePacePrescription({
     evidence,
     targetTimeSeconds: positiveNumber(facts.draft.targetTimeSeconds),
@@ -577,7 +582,7 @@ function isHalfMarathonStoredSimulation(value: unknown): boolean {
   if (!isRecord(value) || value.kind !== 'simulation') return false;
   if (value.researchOnly !== true || value.productionEligible !== false) return false;
   if (!isRecord(value.policy) || !isString(value.policy.id) || !isString(value.policy.version) || value.policy.reviewStatus !== 'draft') return false;
-  if (value.band !== 'foundation_3_day' && value.band !== 'established_4_day' && value.band !== 'successor_finish_2_day' && value.band !== 'successor_finish_3_day' && value.band !== 'successor_performance_3_day') return false;
+  if (value.band !== 'foundation_3_day' && value.band !== 'established_4_day' && value.band !== 'successor_finish_1_day' && value.band !== 'successor_finish_2_day' && value.band !== 'successor_finish_3_day' && value.band !== 'successor_performance_1_day' && value.band !== 'successor_performance_2_day' && value.band !== 'successor_performance_3_day') return false;
   if (!isStringArray(value.selectionReasons) || !isHalfMarathonStoredDiagnostics(value.diagnostics)) return false;
   if (!Array.isArray(value.weeks) || !value.weeks.every(isScheduledStoredWeek)) return false;
   return isRecord(value.validation) && typeof value.validation.valid === 'boolean' && isStringArray(value.validation.issues);

@@ -6,6 +6,7 @@ import { sessionsForDate, localDateOnly } from './viewModel';
 import { presentAuthoredTimeline, presentAuthoredWorkout } from './workoutPresentation';
 import type { ResearchPlanWorkout } from './researchPlanPresentation';
 import { ResearchPlanJourney } from './ResearchPlanJourney';
+import { formatPaceRange } from './pacePresentation';
 
 type ActivePlanData = NonNullable<ReturnType<typeof useActivePlan>['data']>;
 
@@ -18,6 +19,7 @@ export function ActiveTrainingJourney({ data, selectedDate }: { data: ActivePlan
   const workouts: (ResearchPlanWorkout & { effortCue: string })[] = sessions.map((session) => {
     const { assignment, prescription } = session;
     const presentation = presentAuthoredWorkout(prescription, assignment.role, data.units);
+    const paceRange = prescription.steps.find(step => step.paceRange)?.paceRange;
     return {
       id: assignment.id,
       date: assignment.plannedDate,
@@ -25,7 +27,7 @@ export function ActiveTrainingJourney({ data, selectedDate }: { data: ActivePlan
       ...presentation,
       timeline: presentAuthoredTimeline(prescription.steps, data.units),
       requirement: 'required',
-      paceGuidance: null,
+      paceGuidance: paceRange ? `Pace · ${formatPaceRange(paceRange)}` : null,
       expectedDistanceKm: null,
       effortCue: prescription.effortCue,
     };

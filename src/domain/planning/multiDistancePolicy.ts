@@ -82,4 +82,4 @@ export function durationSeconds(steps: readonly PolicyWorkoutStep[]): number | n
 }
 function blocked(policy: MultiDistanceTrainingPolicy, conflicts: readonly MultiDistanceScheduleConflict[]): MultiDistanceSchedule { return { kind: 'blocked', policy, conflicts, reasonCodes: [...new Set(conflicts.map((item) => item.code))] }; }
 function combinations<T>(items: readonly T[], size: number): T[][] { if (size === 0) return [[]]; return items.flatMap((item, index) => combinations(items.slice(index + 1), size - 1).map((tail) => [item, ...tail])); }
-function hasCircularSpacing(days: readonly number[], minimum: number) { const sorted = [...days].sort((a, b) => a - b); return sorted.every((day, index) => ((sorted[(index + 1) % sorted.length]! - day + 7) % 7) > minimum); }
+function hasCircularSpacing(days: readonly number[], minimum: number) { if (days.length === 1) return true; const sorted = [...days].sort((a, b) => a - b); return sorted.every((day, index) => ((sorted[(index + 1) % sorted.length]! - day + 7) % 7) > minimum); }

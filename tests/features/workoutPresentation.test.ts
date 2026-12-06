@@ -22,6 +22,12 @@ describe('workout presentation', () => {
     expect(presentPreviewWorkout(event)).toMatchObject({ title: '5K completion event', target: '5K', summary: '5K · time is not prescribed' });
   });
 
+  it('names persisted distance events for the actual goal', () => {
+    for (const [distanceMeters, title] of [[5000, '5K completion event'], [10000, '10K event'], [21097.5, 'Half-marathon event'], [42195, 'Marathon event']] as const) {
+      expect(presentAuthoredWorkout({ week: 3, target: { distanceMeters }, purpose: 'Goal event', effortCue: 'Comfortable effort', approvedAlternatives: [], steps: [{ label: 'event', instruction: 'Complete the event.', distanceMeters }] }, 'event', 'metric').title).toBe(title);
+    }
+  });
+
   it('presents persisted authored steps from their real targets only', () => {
     const workout = presentAuthoredWorkout({ week: 1, target: { durationSeconds: 1800 }, purpose: 'Aerobic work.', effortCue: 'Conversational effort.', approvedAlternatives: [], steps: [
       { label: 'Warm-up', instruction: 'Walk comfortably.', durationSeconds: 300 },
@@ -31,6 +37,11 @@ describe('workout presentation', () => {
     expect(workout).toMatchObject({ title: 'Easy run', target: '30 min', summary: '5 min · 20 min · 5 min' });
     expect(displayStepName({ label: 'Warm-up', instruction: '', durationSeconds: 300 })).toBe('Warm-up');
     expect(displayStepName({ label: 'Walk recovery', instruction: '', durationSeconds: 60 })).toBe('Walking recovery');
+  });
+
+  it('keeps saved pace guidance in the full workout', () => {
+    const timeline = presentAuthoredTimeline([{ label: 'work', instruction: 'Easy running', durationSeconds: 1800, paceRange: { label: 'easy', description: null, minSecondsPerKm: 466, maxSecondsPerKm: 494 } }], 'metric');
+    expect(timeline[0]?.rows[0]?.secondary).toBe('Easy running · Pace · 7:46–8:14 min/km');
   });
 
   it('formats real timing and phase labels consistently', () => {

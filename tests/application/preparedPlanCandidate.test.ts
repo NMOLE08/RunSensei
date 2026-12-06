@@ -26,7 +26,7 @@ function storedCandidateWeeks(payload: any): any[] {
   return payload?.kind === 'event_distance' ? payload.candidate?.weeks ?? [] : payload?.simulation?.weeks ?? [];
 }
 
-async function saveLegacyPayloadWithoutPace(database: MemoryDatabase, mutate?: (payload: any) => void): Promise<{ row: { payload_json: string }; json: string; payload: any }> {
+async function saveLegacyPayloadWithoutPace(database: MemoryDatabase, mutate?: (payload: any) => void) {
   const row = database.table('prepared_plan_candidates')[0]!;
   const stored = JSON.parse(String(row.payload_json));
   removeStoredPaceGuidance(stored.candidatePayload);
@@ -66,7 +66,7 @@ describe('prepared plan candidate resolution', () => {
     } else if (result.value.payload.kind === 'event_distance') {
       const candidate = result.value.payload.candidate;
       expect(candidate.kind).toBe('plan');
-      expect(candidate.weeks).toHaveLength(goal === '10k' ? 12 : 18);
+      expect(candidate.weeks).toHaveLength(goal === '10k' ? 8 : 18);
       expect(candidate.policy.lifecycle).toBe('under_review');
       expect(candidate.policy.releaseAuthorized).toBe(false);
     } else {
@@ -102,6 +102,25 @@ describe('prepared plan candidate resolution', () => {
       expect(afterTime.value.candidate.provenance.generatedOn).toBe('2027-01-01');
       expect(afterTime.value.staleAgainstCurrentProfile.changed).toBe(false);
     }
+  });
+
+  it('rebuilds a saved v4.0 draft that could omit the easy run', async () => {
+    const { database, repository } = await setup();
+    const first = await resolve(preparedFacts('10k'), repository);
+    if (first.kind !== 'candidate') throw new Error('Expected a prepared candidate');
+    const row = database.table('prepared_plan_candidates')[0]!;
+    const stored = JSON.parse(String(row.payload_json));
+    stored.provenance.policyVersion = '4.0.0-draft';
+    stored.candidatePayload.candidate.policy.version = '4.0.0-draft';
+    row.payload_json = JSON.stringify(stored);
+
+    const refreshed = await resolve(preparedFacts('10k'), repository, { createdAt: '2027-01-02T00:00:00.000Z' });
+    expect(refreshed.kind).toBe('candidate');
+    if (refreshed.kind !== 'candidate' || refreshed.value.payload.kind !== 'event_distance') throw new Error('Expected the corrected calendar');
+    expect(refreshed.value.candidate.id).not.toBe(first.value.candidate.id);
+    expect(refreshed.value.payload.candidate.policy.version).toBe('4.1.0-draft');
+    expect(refreshed.value.payload.candidate.weeks[0].workouts.map((workout) => workout.role).sort()).toEqual(['easy', 'long']);
+    expect(database.table('prepared_plan_candidates').filter((candidate) => candidate.lifecycle_state === 'prepared')).toHaveLength(1);
   });
 
   it('shows changed-evidence metadata without hiding the saved calendar', async () => {

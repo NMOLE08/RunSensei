@@ -14,6 +14,8 @@ import type { EventDistanceCandidate } from './eventDistanceCandidate';
 import { resolvePreparedPlanCandidate, type PreparedPlanCandidateView } from './preparedPlanCandidate';
 import type { CurrentAccountPlanFacts } from './planFacts';
 import type { HalfMarathonReturnReadiness } from '@/domain/planning/halfMarathonReturnReadiness';
+import { openingLongRunIssue } from './activeDistancePaceProposal';
+import { runnerLocalDate } from '@/domain/planning/beginner5kRunnerEvidence';
 
 export type { CurrentAccountPlanFacts } from './planFacts';
 
@@ -34,17 +36,22 @@ export type CurrentPlanAvailability = PlanAvailability & {
   eventDistanceCandidate?: EventDistanceCandidate;
   halfMarathonCandidate?: BlockedHalfMarathonCandidate;
   preparedCandidate?: PreparedPlanCandidateView;
+  startingLongRunReview?: { currentMinutes: number; suggestedMinutes: number };
 };
 
 export async function openPlanAvailability(options: { regenerate?: boolean } = {}): Promise<CurrentPlanAvailability> {
   const facts = await loadCurrentAccountPlanFacts();
   const availability=evaluatePlanAvailability({ draft: facts.draft, assessment: facts.assessment, activeSnapshot: facts.activeSnapshot });
+  const today = facts.draft && runnerLocalDate(new Date().toISOString(), facts.draft.timezone) as `${number}-${number}-${number}`;
+  const startingLongRunReview = facts.activeSnapshot?.plan.recommendationState === 'active' && facts.draft && today && !facts.activeResolutions?.length
+    ? openingLongRunIssue(facts.activeSnapshot, facts.draft, today)
+    : null;
   const previewContext = previewIdentityFor(facts.ownerId, facts.draft, undefined, undefined, facts.draft?.goal === 'half_marathon' ? facts.pathwayIntent : null);
   const resolution = await resolvePreparedPlanCandidate(facts, { regenerate: options.regenerate });
   const preparedCandidate = resolution.kind === 'candidate' ? resolution.value : undefined;
   const eventDistanceCandidate = preparedCandidate?.payload.kind === 'event_distance'
     ? preparedCandidate.payload.candidate
-    : resolution.kind === 'blocked' && (resolution.goalFamily === '10k' || resolution.goalFamily === 'marathon')
+    : resolution.kind === 'blocked' && (resolution.goalFamily === '5k' || resolution.goalFamily === '10k' || resolution.goalFamily === 'marathon')
       ? { kind: 'blocked' as const, goalFamily: resolution.goalFamily, reasonCodes: resolution.reasonCodes }
       : undefined;
   // A blocked half-marathon event candidate must still reach the Plan screen
@@ -61,7 +68,7 @@ export async function openPlanAvailability(options: { regenerate?: boolean } = {
     }
     : undefined;
   // Historical saved weeks remain readable without a release-service round trip.
-  if(facts.draft?.goal==='5k'&&availability.state!=='active_approved') {
+  if(facts.draft?.goal==='5k'&&availability.state!=='active_approved'&&!facts.activeSnapshot) {
     const {getCurrentBeginner5kPublicationStatus}=await import('./currentBeginner5kPublication');
     const publication=await getCurrentBeginner5kPublicationStatus();
     // The publication service reads durable facts independently to preserve its
@@ -82,7 +89,8 @@ export async function openPlanAvailability(options: { regenerate?: boolean } = {
   // path needs the additional identity re-read above, so other goals do not pay
   // for a second durable facts load.
   await assertPlanReadStillCurrent(facts.ownerId);
-  return {...availability,previewContext,eventDistanceCandidate,halfMarathonCandidate,preparedCandidate};
+  return {...availability,previewContext,eventDistanceCandidate,halfMarathonCandidate,preparedCandidate,
+    ...(startingLongRunReview ? { startingLongRunReview } : {})};
 }
 
 /**
@@ -128,7 +136,8 @@ export async function loadCurrentAccountPlanFacts(): Promise<CurrentAccountPlanF
   const assessment = draft
     ? await assessments.resultForInputFingerprint(assessmentEvidenceFingerprint(draft)) ?? latestAssessment
     : latestAssessment;
-  return { ownerId, draft, assessment, activeSnapshot: execution?.snapshot ?? null, pathwayIntent };
+  return { ownerId, draft, assessment, activeSnapshot: execution?.snapshot ?? null,
+    activeResolutions: execution?.resolutions ?? [], pathwayIntent };
 }
 
 async function loadAccountDraft(ownerId: string): Promise<FitnessAssessmentDraft | null> {

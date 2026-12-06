@@ -57,7 +57,7 @@ export type PaceRange = Readonly<{
   maxSecondsPerKm: number;
 }>;
 
-export type PaceCalibrationSource = 'performance' | 'onboarding_aggregate' | 'onboarding_longest_session' | 'target_time' | 'none';
+export type PaceCalibrationSource = 'performance' | 'onboarding_aggregate' | 'onboarding_longest_session' | 'completed_easy_runs' | 'target_time' | 'none';
 export type PaceCalibrationConfidence = 'reliable' | 'estimated' | 'unavailable';
 
 export type PaceCalibration = Readonly<{

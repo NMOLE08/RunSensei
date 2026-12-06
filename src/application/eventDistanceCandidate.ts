@@ -2,52 +2,67 @@ import type { FitnessAssessmentDraft, FitnessAssessmentResult } from '@/domain/a
 import { buildMultiDistancePlanningInput } from './multiDistancePlanningInput';
 import { schedulePolicyWeek, validateMultiDistancePolicy, type GoalFamily, type MultiDistanceTrainingPolicy, type PolicyWorkout, type ScheduledPolicyWorkout } from '@/domain/planning/multiDistancePolicy';
 import { normalizeCoachingEvidence } from '@/domain/coaching/normalizeEvidence';
-import { calculatePacePrescription } from '@/domain/coaching/paceCalculator';
+import { paceEvidenceDraftForDynamicPlan } from '@/domain/coaching/currentPaceEvidence';
+import { calculatePacePrescription, prescriptionFromCompletedEasyRuns } from '@/domain/coaching/paceCalculator';
+import { projectDistanceLongRuns } from '@/domain/coaching/distanceLongRunProjection';
 import { selectWorkloadPlan, type WorkloadObjective } from '@/domain/coaching/workloadEngine';
 import { buildEventDistanceSuccessorPolicy } from '@/domain/coaching/eventDistanceSuccessorPolicy';
 import { runnerLocalDate } from '@/domain/planning/beginner5kRunnerEvidence';
 import { isDateOnly, type DateOnly } from '@/domain/calendar/dateOnly';
 
 export type EventDistanceCandidate =
-  | Readonly<{ kind: 'plan'; goalFamily: '5k' | '10k' | 'marathon'; title: string; policy: MultiDistanceTrainingPolicy; weeks: readonly { week: number; workouts: readonly ScheduledPolicyWorkout[]; recoveryWeek: boolean; taper: boolean }[]; validation: { valid: true; issues: readonly [] } }>
-  | Readonly<{ kind: 'blocked'; goalFamily: '5k' | '10k' | 'marathon'; reasonCodes: readonly string[] }>;
+  | Readonly<{ kind: 'plan'; goalFamily: '5k' | '10k' | 'half_marathon' | 'marathon'; title: string; policy: MultiDistanceTrainingPolicy; weeks: readonly { week: number; workouts: readonly ScheduledPolicyWorkout[]; recoveryWeek: boolean; taper: boolean }[]; validation: { valid: true; issues: readonly [] } }>
+  | Readonly<{ kind: 'blocked'; goalFamily: '5k' | '10k' | 'half_marathon' | 'marathon'; reasonCodes: readonly string[] }>;
 
-export function generateEventDistanceCandidate(draft: FitnessAssessmentDraft, assessment: FitnessAssessmentResult): EventDistanceCandidate | null {
-  if (draft.goal !== '5k' && draft.goal !== '10k' && draft.goal !== 'marathon') return null;
+export type EventDistanceCandidateOptions = { completedEasyPaceSecondsPerKm?: number; observedLongestRunMinutes?: number; easyStartMinutes?: number; easyBuildProgression?: 'eight_percent' };
+
+export function generateEventDistanceCandidate(draft: FitnessAssessmentDraft, assessment: FitnessAssessmentResult, options: EventDistanceCandidateOptions = {}): EventDistanceCandidate | null {
+  if (draft.goal !== '5k' && draft.goal !== '10k' && draft.goal !== 'half_marathon' && draft.goal !== 'marathon') return null;
   const goalFamily = draft.goal;
   const blocked = (...reasonCodes: string[]): EventDistanceCandidate => ({ kind: 'blocked', goalFamily, reasonCodes });
-  // Safety and pathway availability take precedence over optional goal intent:
-  // a returning or first-time runner must not be told to simply re-answer the
-  // current-training question when no return/foundation prescription exists.
   const readinessBlocker = eventReadinessBlocker(draft);
   if (readinessBlocker) return blocked(readinessBlocker);
   const objective = workloadObjective(draft.trainingObjective);
   if (objective === null) return blocked('training_objective_required');
-  if (!draft.currentCapabilityConfirmedAt) return blocked('current_capacity_not_confirmed');
   const planning = buildMultiDistancePlanningInput(draft, assessment);
   if (planning.kind === 'blocked') return blocked(...planning.reasonCodes);
-  const entry = entryBlockers(goalFamily, objective, planning.evidence.weeklyMinutes, planning.evidence.longestSessionMinutes, planning.evidence.comfortableRunMinutes, planning.constraints.availableDays.length);
-  if (entry.length) return blocked(...entry);
-  const preferredFrequency = preferredFrequencyFor(draft.preferredTrainingFrequency) ?? (objective === 'finish' && goalFamily !== 'marathon' ? 2 : 3);
+  const evaluationDate = evaluationDateFor(assessment.createdAt, draft.timezone);
+  if (evaluationDate === null) return blocked('assessment_date_invalid');
+  const evidence = normalizeCoachingEvidence(paceEvidenceDraftForDynamicPlan(draft), evaluationDate);
+  const targetTimeSeconds = positive(draft.targetTimeSeconds);
+  const goalDistanceMeters = goalFamily === '5k' ? 5_000 : goalFamily === '10k' ? 10_000 : goalFamily === 'half_marathon' ? 21_097.5 : 42_195;
+  const onboardingPace = calculatePacePrescription({ evidence, targetTimeSeconds, targetDistanceMeters: goalDistanceMeters, evaluationDate });
+  const pace = options.completedEasyPaceSecondsPerKm === undefined ? onboardingPace : prescriptionFromCompletedEasyRuns(options.completedEasyPaceSecondsPerKm, onboardingPace);
+  const easyRange = pace.paceRanges.find((range) => range.label === 'easy');
+  const easyPaceSecondsPerKm = easyRange ? (easyRange.minSecondsPerKm + easyRange.maxSecondsPerKm) / 2 : null;
+  const observedLongestRunMinutes = options.observedLongestRunMinutes ?? (draft.currentTrainingStatus === 'first_time_runner' || (draft.currentTrainingStatus === 'returning_after_break' && !draft.currentCapabilityConfirmedAt)
+    ? null : planning.evidence.longestSessionMinutes);
+  // The v4.2 draft opens a new plan between repeatable comfort and the single
+  // longest session. An active-plan revision uses its measured long run instead.
+  const comfortableRunMinutes = options.easyBuildProgression === 'eight_percent'
+    && options.observedLongestRunMinutes === undefined && observedLongestRunMinutes !== null
+    ? planning.evidence.comfortableRunMinutes : null;
+  const projection = projectDistanceLongRuns({ goalDistanceMeters, observedLongestRunMinutes, comfortableRunMinutes, easyPaceSecondsPerKm });
+  const preferredFrequency = preferredFrequencyFor(draft.preferredTrainingFrequency) ?? (objective === 'finish' ? 2 : 3);
   const workload = selectWorkloadPlan({
     goalFamily,
     objective,
     availableDays: planning.constraints.availableDays.map((day) => day.weekday),
     preferredFrequency,
-    runnerBand: 'established',
+    runnerBand: observedLongestRunMinutes === null ? 'true_beginner' : 'established',
     startDate: planning.constraints.startDate,
     fixedEventDate: planning.constraints.fixedGoalDate,
     healthHeld: false,
     reassessmentHeld: false,
-    qualityEligible: true,
+    qualityEligible: observedLongestRunMinutes !== null && draft.currentTrainingStatus === 'currently_training',
+    projectedWeeks: projection.estimatedWeeks,
+    dynamicDistance: true,
   });
-  if (workload.kind === 'blocked') return blocked(...workload.reasonCodes);
-  const evaluationDate = evaluationDateFor(assessment.createdAt, draft.timezone);
-  if (evaluationDate === null) return blocked('assessment_date_invalid');
-  const evidence = normalizeCoachingEvidence(draft, evaluationDate);
-  const targetTimeSeconds = positive(draft.targetTimeSeconds);
-  const pace = calculatePacePrescription({ evidence, targetTimeSeconds, targetDistanceMeters: goalFamily === '5k' ? 5_000 : goalFamily === '10k' ? 10_000 : 42_195, evaluationDate });
-  const policy = buildEventDistanceSuccessorPolicy({ goalFamily, workloadPlan: workload, pacePrescription: pace });
+  if (workload.kind === 'blocked' || workload.weeks === null) return blocked(...workload.reasonCodes);
+  const scheduledProjection = workload.weeks > projection.estimatedWeeks
+    ? projectDistanceLongRuns({ goalDistanceMeters, observedLongestRunMinutes, comfortableRunMinutes, easyPaceSecondsPerKm, scheduledWeeks: workload.weeks })
+    : projection;
+  const policy = buildEventDistanceSuccessorPolicy({ goalFamily, workloadPlan: workload, pacePrescription: pace, baseline: { weeklyMinutes: planning.evidence.weeklyMinutes, longestSessionMinutes: planning.evidence.longestSessionMinutes }, distanceProjection: scheduledProjection, easyBuildProgression: options.easyBuildProgression, easyStartMinutes: options.easyStartMinutes });
   const policyIssues = validateMultiDistancePolicy(policy);
   if (policyIssues.length) return blocked('invalid_candidate_policy', ...policyIssues);
   const weeks: { week: number; workouts: readonly ScheduledPolicyWorkout[]; recoveryWeek: boolean; taper: boolean }[] = [];
@@ -56,21 +71,7 @@ export function generateEventDistanceCandidate(draft: FitnessAssessmentDraft, as
     if (scheduled.kind === 'blocked') return blocked(...scheduled.reasonCodes);
     weeks.push({ week: policyWeek.week, workouts: scheduled.workouts, recoveryWeek: policyWeek.recoveryWeek, taper: policyWeek.taper });
   }
-  return { kind: 'plan', goalFamily, title: goalFamily === '5k' ? '12-week 5K plan' : goalFamily === '10k' ? '12-week 10K plan' : `${workload.weeks}-week marathon plan`, policy, weeks, validation: { valid: true, issues: [] } };
-}
-
-function entryBlockers(goal: '5k' | '10k' | 'marathon', objective: WorkloadObjective, weekly: number | null, longest: number | null, comfortable: number | null, days: number): string[] {
-  const requirements = goal === '5k'
-    ? { weekly: 60, longest: 20, comfortable: 20, days: objective === 'finish' ? 2 : 3 }
-    : goal === '10k'
-    ? { weekly: 120, longest: 40, comfortable: 30, days: objective === 'finish' ? 2 : 3 }
-    : { weekly: 180, longest: 40, comfortable: 40, days: 3 };
-  const reasons: string[] = [];
-  if (weekly === null || weekly < requirements.weekly) reasons.push('weekly_running_below_candidate_entry');
-  if (longest === null || longest < requirements.longest) reasons.push('longest_session_below_candidate_entry');
-  if (comfortable === null || comfortable < requirements.comfortable) reasons.push('comfortable_running_below_candidate_entry');
-  if (days < requirements.days) reasons.push('insufficient_training_days');
-  return reasons;
+  return { kind: 'plan', goalFamily, title: `${workload.weeks}-week ${goalFamily === '5k' ? '5K' : goalFamily === '10k' ? '10K' : goalFamily === 'half_marathon' ? 'half-marathon' : 'marathon'} plan`, policy, weeks, validation: { valid: true, issues: [] } };
 }
 
 function workloadObjective(value: FitnessAssessmentDraft['trainingObjective']): WorkloadObjective | null {
@@ -84,9 +85,7 @@ function workloadObjective(value: FitnessAssessmentDraft['trainingObjective']): 
  */
 function eventReadinessBlocker(draft: FitnessAssessmentDraft): string | null {
   if (draft.healthConcern || draft.interruption === 'health_related' || draft.interruptionReason === 'illness_or_injury') return 'health_review_required';
-  if (draft.currentTrainingStatus === 'returning_after_break') return 'return_to_running_pathway_not_authored';
-  if (draft.currentTrainingStatus === 'first_time_runner') return 'foundation_building_pathway_not_authored';
-  if (draft.currentTrainingStatus !== 'currently_training') return 'current_training_context_unknown';
+  if (draft.currentTrainingStatus === 'unknown') return 'current_training_context_unknown';
   return null;
 }
 

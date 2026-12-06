@@ -48,6 +48,10 @@ export type WorkloadPlanInput = Readonly<{
   healthHeld: boolean;
   reassessmentHeld: boolean;
   qualityEligible: boolean;
+  /** Projected duration; omitted legacy callers retain their authored window. */
+  projectedWeeks?: number;
+  /** New distance projection; legacy callers keep authored fixed windows. */
+  dynamicDistance?: boolean;
 }>;
 
 const VERSION = 'workload-engine.v1.draft';
@@ -101,15 +105,37 @@ function selectDuration(
   goalFamily: WorkloadGoalFamily,
   startDate: DateOnly,
   fixedEventDate: DateOnly | null,
+  projectedWeeks?: number,
+  dynamicDistance = false,
 ): { weeks: number | null; blocker: WorkloadBlocker | null } {
+  if (dynamicDistance) {
+    if (!Number.isInteger(projectedWeeks) || (projectedWeeks ?? 0) < 3) {
+      return { weeks: null, blocker: { code: 'insufficient_lead_time', message: 'A valid projected duration is required.' } };
+    }
+    if (fixedEventDate === null) return { weeks: projectedWeeks!, blocker: null };
+    const leadWeeks = Math.floor(calendarDaysBetween(startDate, fixedEventDate) / 7) + 1;
+    if (leadWeeks < projectedWeeks!) {
+      return { weeks: null, blocker: { code: 'insufficient_lead_time', message: 'Fixed event date is too soon for the projected preparation period.' } };
+    }
+    return { weeks: leadWeeks, blocker: null };
+  }
+  const tenKProjection = goalFamily === '10k' && Number.isInteger(projectedWeeks) && (projectedWeeks ?? 0) >= 3
+    ? projectedWeeks!
+    : null;
   if (fixedEventDate === null) {
-    return { weeks: defaultDuration(goalFamily), blocker: null };
+    return { weeks: tenKProjection ?? defaultDuration(goalFamily), blocker: null };
   }
   const leadDays = calendarDaysBetween(startDate, fixedEventDate);
   // A fixed event belongs to an inclusive programme week. For example, an
   // event 11 weeks and four days after the Monday anchor is in week 12.
   const leadWeeks = Math.floor(leadDays / 7) + 1;
 
+  if (goalFamily === '10k' && tenKProjection !== null) {
+    if (leadWeeks < tenKProjection) {
+      return { weeks: null, blocker: { code: 'insufficient_lead_time', message: 'Fixed 10K event date is too soon for the projected preparation period.' } };
+    }
+    return { weeks: leadWeeks, blocker: null };
+  }
   if (goalFamily === '5k' || goalFamily === '10k') {
     if (leadWeeks < 12) {
       return { weeks: null, blocker: { code: 'insufficient_lead_time', message: 'Fixed event date is too soon for the required preparation period.' } };
@@ -141,7 +167,8 @@ function buildRecoveryWeeks(weeks: number): number[] {
   return recovery;
 }
 
-function buildTaperWeeks(weeks: number): number[] {
+function buildTaperWeeks(weeks: number, goalFamily: WorkloadGoalFamily | null): number[] {
+  if (goalFamily === '10k') return [weeks - 1, weeks];
   if (weeks >= 14) return [weeks - 1, weeks];
   return [weeks];
 }
@@ -216,7 +243,11 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
     blockers.push({ code: 'invalid_runner_band', message: 'Runner band is not supported.' });
   }
 
-  const availableDaysCount = Array.isArray(input.availableDays) ? input.availableDays.length : 0;
+  const availableDaysCount = Array.isArray(input.availableDays)
+    ? input.dynamicDistance
+      ? new Set(input.availableDays.filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)).size
+      : input.availableDays.length
+    : 0;
 
   const preferredFrequency =
     input.preferredFrequency === null
@@ -228,6 +259,9 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
   const healthHeld = input.healthHeld === true;
   const reassessmentHeld = input.reassessmentHeld === true;
   const qualityEligible = input.qualityEligible === true;
+  const dynamicDayCount = input.dynamicDistance && preferredFrequency !== null && preferredFrequency > 0
+    ? Math.min(availableDaysCount, preferredFrequency)
+    : availableDaysCount;
 
   if (healthHeld) {
     blockers.push({ code: 'health_review_required', message: 'Health review is required before planning.' });
@@ -258,7 +292,7 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
 
   // Minimum days check (only if basic inputs valid).
   if (goalFamily && objective) {
-    const minDays = minimumDays(goalFamily, objective);
+    const minDays = input.dynamicDistance ? objective === 'finish' ? 2 : 3 : minimumDays(goalFamily, objective);
     if (availableDaysCount < minDays) {
       blockers.push({
         code: 'insufficient_available_days',
@@ -269,7 +303,9 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
 
   // Preferred frequency check for required sessions.
   if (goalFamily && objective) {
-    const requiredCount = requiredRoleNames(goalFamily, objective).length;
+    const requiredCount = input.dynamicDistance
+      ? objective === 'finish' ? 2 : 3
+      : requiredRoleNames(goalFamily, objective).length;
     if (preferredFrequency !== null && preferredFrequency > 0 && preferredFrequency < requiredCount) {
       blockers.push({
         code: 'insufficient_preferred_frequency',
@@ -282,7 +318,11 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
     ? isHighIntensityAvailable(runnerBand, healthHeld, reassessmentHeld, qualityEligible)
     : false;
 
-  const requiresQuality = objective === 'improve_performance' || goalFamily === 'marathon';
+  // Draft performance plans use controlled quality when high-intensity work is
+  // ineligible. A missing established-running history must not erase the role.
+  const requiresQuality = input.dynamicDistance
+    ? false
+    : objective === 'improve_performance' || goalFamily === 'marathon';
   if (requiresQuality && goalFamily && objective && !qualityEligible) {
     blockers.push({ code: 'quality_not_eligible', message: 'Quality work is required but not eligible.' });
   }
@@ -290,7 +330,7 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
   // Duration selection (may add blocker).
   let weeks: number | null = null;
   if (goalFamily && startDate && blockers.length === 0) {
-    const durationResult = selectDuration(goalFamily, startDate, fixedEventDate);
+    const durationResult = selectDuration(goalFamily, startDate, fixedEventDate, input.projectedWeeks, input.dynamicDistance);
     if (durationResult.blocker) blockers.push(durationResult.blocker);
     else weeks = durationResult.weeks;
   }
@@ -298,7 +338,7 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
   const blocked = blockers.length > 0;
 
   const recoveryWeeks = weeks !== null ? buildRecoveryWeeks(weeks) : [];
-  const taperWeeks = weeks !== null ? buildTaperWeeks(weeks) : [];
+  const taperWeeks = weeks !== null ? buildTaperWeeks(weeks, goalFamily) : [];
   const recoverySet = new Set(recoveryWeeks);
   const taperSet = new Set(taperWeeks);
 
@@ -307,11 +347,19 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
     goalFamily !== null &&
     objective !== null &&
     objective === 'finish' &&
+    runnerBand !== 'true_beginner' &&
+    !input.dynamicDistance &&
     goalFamily !== 'marathon' &&
-    availableDaysCount >= 3 &&
+    dynamicDayCount >= 3 &&
     (preferredFrequency === null || preferredFrequency >= 3);
 
-  const requiredRoles = goalFamily && objective ? requiredRoleNames(goalFamily, objective) : [];
+  const requiredRoles = goalFamily && objective
+    ? input.dynamicDistance
+      ? objective === 'improve_performance'
+        ? ['easy' as const, 'quality' as const, 'long' as const]
+        : ['easy' as const, 'long' as const]
+      : requiredRoleNames(goalFamily, objective)
+    : [];
   const recommendedRole = goalFamily && runnerBand ? recommendedRoleName(goalFamily, runnerBand) : 'quality';
 
   const includeRecommended =
@@ -328,11 +376,13 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
   const sessions: PlannedSession[] = [];
 
   if (!blocked && weeks !== null && goalFamily && objective && runnerBand) {
-    const rolesForWeekRequired = requiredRoleNames(goalFamily, objective);
+    const rolesForWeekRequired = requiredRoles;
 
     for (let w = 1; w <= weeks; w++) {
       const qType = hasQualitySession
-        ? qualityForWeek(w, recoverySet, taperSet, highIntensityAvailable, w - 1)
+        ? input.dynamicDistance && !highIntensityAvailable
+          ? 'controlled_steady'
+          : qualityForWeek(w, recoverySet, taperSet, highIntensityAvailable, w - 1)
         : 'none';
       if (hasQualitySession) qualityRotation.push(qType);
       weekMetadata.push({
@@ -390,7 +440,7 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
     weeks: blocked ? null : weeks,
     sessionsPerWeek: blocked
       ? null
-      : requiredRoleNames(goalFamily ?? '5k', objective ?? 'finish').length + (includeRecommended ? 1 : 0),
+      : requiredRoles.length + (includeRecommended ? 1 : 0),
     sessions,
     reasonCodes: blocked ? blockers.map((b) => b.code) : [],
     kind: blocked ? 'blocked' : 'plan',

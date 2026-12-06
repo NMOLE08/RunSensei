@@ -107,7 +107,9 @@ export class TrainingRepository {
     const plan = this.ownerId ? await this.database.getFirst<Plan>('SELECT id, goal_id AS goalId, template_id AS templateId, mode, active_revision_id AS activeRevisionId, recommendation_state AS recommendationState, validation_fingerprint AS validationFingerprint, created_at AS createdAt FROM plans WHERE owner_id = ? AND active_revision_id IS NOT NULL ORDER BY created_at DESC LIMIT 1', [this.ownerId]) : await this.database.getFirst<Plan>('SELECT id, goal_id AS goalId, template_id AS templateId, mode, active_revision_id AS activeRevisionId, recommendation_state AS recommendationState, validation_fingerprint AS validationFingerprint, created_at AS createdAt FROM plans WHERE active_revision_id IS NOT NULL ORDER BY created_at DESC LIMIT 1');
     if (!plan?.activeRevisionId) return null;
     const snapshot = await this.getPlanSnapshot(plan.id); if (!snapshot) return null;
-    const resolutions = await this.database.getAll<SessionResolution>('SELECT id, session_id AS sessionId, revision_id AS revisionId, kind, reason, event_id AS eventId, created_at AS createdAt FROM session_resolutions WHERE revision_id = ?', [snapshot.revision.id]);
+    const sessionIds = new Set(snapshot.assignments.map((item) => item.logicalSessionId));
+    const resolutions = (await this.database.getAll<SessionResolution>('SELECT id, session_id AS sessionId, revision_id AS revisionId, kind, reason, event_id AS eventId, created_at AS createdAt FROM session_resolutions'))
+      .filter((item) => sessionIds.has(item.sessionId));
     const units = await this.database.getFirst<{ units: UnitSystem }>('SELECT runner_profiles.units AS units FROM runner_profiles JOIN race_goals ON race_goals.profile_id = runner_profiles.id WHERE race_goals.id = ?', [plan.goalId]);
     return { snapshot, resolutions, units: units?.units ?? 'metric' };
   }
@@ -183,7 +185,7 @@ export class TrainingRepository {
     return true;
   }
 
-  async applyValidatedRevision(input: { snapshot: PlanSnapshot; expectedRevisionId: string; expectedFingerprint: string; event: AuditEvent; proposalId?: string }): Promise<boolean> {
+  async applyValidatedRevision(input: { snapshot: PlanSnapshot; expectedRevisionId: string; expectedFingerprint: string; event: AuditEvent; proposalId?: string; logicalSessions?: LogicalSession[] }): Promise<boolean> {
     this.assertMode(input.snapshot.plan);
     const existing = await this.database.getFirst<PlanRevision>('SELECT id FROM plan_revisions WHERE id = ?', [input.snapshot.revision.id]);
     if (existing) return false;
@@ -191,6 +193,7 @@ export class TrainingRepository {
       const current = this.ownerId ? await this.database.getFirst<Plan>('SELECT id, goal_id AS goalId, template_id AS templateId, mode, active_revision_id AS activeRevisionId, recommendation_state AS recommendationState, validation_fingerprint AS validationFingerprint, created_at AS createdAt FROM plans WHERE id = ? AND owner_id = ?', [input.snapshot.plan.id, this.ownerId]) : await this.database.getFirst<Plan>('SELECT id, goal_id AS goalId, template_id AS templateId, mode, active_revision_id AS activeRevisionId, recommendation_state AS recommendationState, validation_fingerprint AS validationFingerprint, created_at AS createdAt FROM plans WHERE id = ?', [input.snapshot.plan.id]);
       if (!current || current.activeRevisionId !== input.expectedRevisionId || current.validationFingerprint !== input.expectedFingerprint) throw new Error('Proposal is stale; refresh the adjustment preview.');
       if (current.recommendationState === 'health_hold') throw new Error('A health hold cannot be cleared by applying a schedule change.');
+      for (const logical of input.logicalSessions ?? []) await this.saveLogicalSession(logical);
       await this.insertRevision(input.snapshot.revision);
       for (const assignment of input.snapshot.assignments) await this.insertAssignment(assignment);
       const updated = this.ownerId ? await this.database.run('UPDATE plans SET active_revision_id = ?, validation_fingerprint = ?, recommendation_state = ? WHERE id = ? AND owner_id = ?', [input.snapshot.revision.id, input.snapshot.revision.inputFingerprint, 'active', input.snapshot.plan.id, this.ownerId]) : await this.database.run('UPDATE plans SET active_revision_id = ?, validation_fingerprint = ?, recommendation_state = ? WHERE id = ?', [input.snapshot.revision.id, input.snapshot.revision.inputFingerprint, 'active', input.snapshot.plan.id]);

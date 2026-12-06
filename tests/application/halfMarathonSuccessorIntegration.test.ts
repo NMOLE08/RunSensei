@@ -44,34 +44,28 @@ function generate(factsValue: CurrentAccountPlanFacts): Extract<HalfMarathonEven
 }
 
 describe('half-marathon successor simulation integration', () => {
-  describe('14- and 16-week successor duration', () => {
-    it('produces a sixteen-week successor when no fixed event date is set', () => {
+  describe('dynamic successor duration', () => {
+    it('projects the weeks needed from the observed longest session', () => {
       const { simulation } = generate(facts());
-      expect(simulation.weeks).toHaveLength(16);
-      expect(simulation.diagnostics.input.preparationWeeks).toBe(16);
-      expect(simulation.policy.version).toBe('2.0.0-draft');
+      expect(simulation.weeks).toHaveLength(27);
+      expect(simulation.diagnostics.input.preparationWeeks).toBe(27);
+      expect(simulation.policy.version).toBe('4.1.0-draft');
     });
 
-    it('produces a fourteen-week successor for a compatible fixed event date', () => {
-      const { simulation } = generate(facts({
+    it('does not compress a plan into an incompatible fixed event date', () => {
+      const result = generateCurrentHalfMarathonEventCandidate(facts({
         goalDateFixed: true,
         goalDate: '2027-04-08',
         trainingDays: [1, 3],
         preferredTrainingFrequency: 2,
         minuteLimits: { 1: '75', 3: '75' },
         minuteLimitConfirmedDays: [1, 3],
-      }));
-      expect(simulation.weeks).toHaveLength(14);
-      expect(simulation.diagnostics.input.preparationWeeks).toBe(14);
-      expect(simulation.diagnostics.input.fixedGoalDate).toBe('2027-04-08');
-      const finalWeek = simulation.weeks.at(-1)!;
-      const event = finalWeek.workouts.find((workout) => workout.role === 'event');
-      expect(event?.target).toEqual({ kind: 'distance_meters', value: 21_097.5 });
-      expect(event?.date).toBe('2027-04-08');
+      }), EVALUATION_DATE);
+      expect(result).toMatchObject({ kind: 'blocked', reasonCodes: expect.arrayContaining(['insufficient_lead_time']) });
     });
   });
 
-  describe('finish with two required days and recommended third', () => {
+  describe('finish with easy and long runs', () => {
     it('supports two required finish sessions per week', () => {
       const { simulation } = generate(facts({
         trainingDays: [1, 3],
@@ -86,18 +80,19 @@ describe('half-marathon successor simulation integration', () => {
       }
     });
 
-    it('adds a recommended third session when requested and keeps two required', () => {
+    it('keeps two required sessions even when three days are available', () => {
       const { simulation } = generate(facts({
         trainingDays: [1, 3, 6],
         preferredTrainingFrequency: 3,
         minuteLimits: { 1: '75', 3: '75', 6: '100' },
         minuteLimitConfirmedDays: [1, 3, 6],
       }));
-      expect(simulation.band).toBe('successor_finish_3_day');
+      expect(simulation.band).toBe('successor_finish_2_day');
       for (const week of simulation.weeks) {
-        expect(week.workouts).toHaveLength(3);
+        expect(week.workouts).toHaveLength(2);
+        expect(week.workouts.map((workout) => workout.role).sort()).toEqual(['easy', week === simulation.weeks.at(-1) ? 'event' : 'long']);
         expect(week.workouts.filter((workout) => (workout.requirement ?? 'required') === 'required')).toHaveLength(2);
-        expect(week.workouts.filter((workout) => workout.requirement === 'recommended')).toHaveLength(1);
+        expect(week.workouts.filter((workout) => workout.requirement === 'recommended')).toHaveLength(0);
       }
     });
   });

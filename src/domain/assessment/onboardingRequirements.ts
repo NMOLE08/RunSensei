@@ -81,45 +81,26 @@ const messages: Record<OnboardingRequirement, string> = {
   coach_introduction: 'Play or skip your coach introduction before continuing.',
 };
 
-const positive = (value: string | undefined) => Number.isFinite(Number(value)) && Number(value) > 0;
 const date = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-/**
- * Event-distance generators read current capacity only after the runner has
- * explicitly confirmed that the saved facts describe what they can repeat now.
- * Returning and first-time runners must never be asked to certify historical
- * numbers as current just to finish onboarding.
- */
+/** Legacy selector retained for callers; the dynamic draft accepts unknown history. */
 export function requiresCurrentCapacityConfirmation(draft: FitnessAssessmentDraft): boolean {
-  if (draft.currentTrainingStatus !== 'currently_training') return false;
-  if (draft.goal === '10k' || draft.goal === 'half_marathon' || draft.goal === 'marathon') return true;
-  // The established 5K event-distance candidate is the only 5K pathway that
-  // consumes current-capacity confirmation. Beginner and unknown 5K paths do not.
-  return draft.goal === '5k' && draft.first5kExperience === 'substantial';
+  return false;
 }
 
-/** Established evidence needs an explicit current-training context; true beginners do not. */
+/** Current training context helps choose a truthful starting stage. */
 export function requiresCurrentTrainingContext(draft: FitnessAssessmentDraft): boolean {
-  return requiresEstablishedRunningEvidence(draft);
+  return draft.goal === '5k' || draft.goal === '10k' || draft.goal === 'half_marathon' || draft.goal === 'marathon';
 }
 
-/**
- * Only an explicit first-5K beginner answer skips established running history.
- * Unknown or legacy answers keep the established evidence visible until the
- * runner selects the pathway that actually applies to them.
- */
+/** History is now optional in the Training Profile. */
 export function requiresEstablishedRunningEvidence(draft: FitnessAssessmentDraft): boolean {
-  return !(draft.goal === '5k' && draft.first5kExperience === 'none_or_limited');
+  return false;
 }
 
-/**
- * Numerical pace guidance for an established runner is only honest when both
- * the recent weekly time and distance are supplied. A true beginner 5K has no
- * weekly history to invent and is exempt; an unresolved 5K answer still needs
- * the pair until the runner selects the beginner pathway.
- */
+/** Missing pace evidence uses a labeled projection fallback, not an invented pace. */
 export function requiresWeeklyPacePair(draft: FitnessAssessmentDraft): boolean {
-  return requiresEstablishedRunningEvidence(draft);
+  return false;
 }
 
 /**
@@ -128,27 +109,8 @@ export function requiresWeeklyPacePair(draft: FitnessAssessmentDraft): boolean {
  */
 export function missingOnboardingRequirements(draft: FitnessAssessmentDraft): OnboardingRequirement[] {
   const missing: OnboardingRequirement[] = [];
-  if (requiresEstablishedRunningEvidence(draft)) {
-    if (!positive(draft.weeklyMinutes) && !positive(draft.weeklyDistance)) missing.push('recent_weekly_running');
-    else if (!positive(draft.weeklyMinutes)) missing.push('weekly_running_minutes');
-    if (requiresWeeklyPacePair(draft) && !positive(draft.weeklyDistance)) missing.push('weekly_running_distance');
-    if (!positive(draft.longestSessionMinutes)) missing.push('longest_session_minutes');
-    if (!date(draft.longestSessionDate)) missing.push('longest_session_date');
-    if (!positive(draft.comfortableRunMinutes)) missing.push('comfortable_running_minutes');
-  }
   if (draft.interruption === 'unknown') missing.push('recent_interruption');
-  if (draft.goal === '5k') {
-    if (draft.adultAgeConfirmed === null) missing.push('adult_confirmation');
-    if (draft.canWalk30MinutesComfortably === null) missing.push('walking_comfort');
-    if (draft.first5kExperience === 'unknown') missing.push('first_5k_experience');
-  }
   if (requiresCurrentTrainingContext(draft) && draft.currentTrainingStatus === 'unknown') missing.push('current_training_context');
-  if (requiresCurrentCapacityConfirmation(draft)) {
-    if (!positive(draft.weeklyMinutes)) missing.push('weekly_running_minutes');
-    // Foundation confirmation is a different claim and must not satisfy the
-    // event-distance generator's current-capacity requirement.
-    if (!date(draft.currentCapabilityConfirmedAt)) missing.push('current_capacity_confirmation');
-  }
   if (!draft.goal) missing.push('goal');
   if (draft.trainingObjective === 'unknown') missing.push('training_objective');
   if (!date(draft.planStartDate)) missing.push('plan_start_date');

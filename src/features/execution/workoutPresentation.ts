@@ -54,10 +54,18 @@ export function presentAuthoredWorkout(prescription: AuthoredPrescription, role:
   const isLong = /long|extended|endurance/.test(normalized);
   const isEvent = /event|race|completion/.test(normalized) || prescription.target.distanceMeters === 5000;
   const category = isEvent ? 'Completion event' : hasRun && hasWalk ? 'Run / walk' : isLong ? 'Longer easy run' : /recovery/.test(normalized) ? 'Recovery run' : 'Easy running';
-  const title = isEvent ? '5K completion event' : hasRun && hasWalk ? 'Run / walk intervals' : isLong ? 'Longer easy run' : 'Easy run';
+  const title = isEvent ? eventTitle(prescription.target.distanceMeters) : hasRun && hasWalk ? 'Run / walk intervals' : isLong ? 'Longer easy run' : 'Easy run';
   const accent: WorkoutAccent = isEvent ? 'event' : hasRun && hasWalk ? 'coral' : isLong ? 'moss' : /recovery/.test(normalized) ? 'butter' : 'lavender';
   const parts = steps.map((step) => stepDuration(step, units)).filter((part): part is string => Boolean(part));
   return { title, category, accent, summary: parts.length ? parts.join(' · ') : prescription.purpose, target: formatTarget(prescription, units) };
+}
+
+function eventTitle(distanceMeters: number | undefined): string {
+  if (distanceMeters === 5000) return '5K completion event';
+  if (distanceMeters === 10000) return '10K event';
+  if (distanceMeters === 21097.5) return 'Half-marathon event';
+  if (distanceMeters === 42195) return 'Marathon event';
+  return 'Goal event';
 }
 
 export function presentPreviewWorkout(session: First5kDraftSession, _easyRange: PaceRange | null = null): WorkoutPresentation {
@@ -113,10 +121,13 @@ export function presentAuthoredTimeline(steps: readonly AuthoredStep[], units: U
     }
     const label = displayStepName(step);
     const target = stepDuration(step, units);
+    const instruction = step.instruction.trim();
+    const paceText = step.paceRange ? formatPaceRange(step.paceRange) : null;
+    const pace = paceText && !instruction.includes(paceText) ? `Pace · ${paceText}` : null;
     destination.rows.push({
       id: `${index}-${step.label}`,
       primary: target ? `${target} · ${label}` : label,
-      secondary: step.instruction.trim() || null,
+      secondary: [instruction, pace].filter(Boolean).join(' · ') || null,
       indicator: indicatorForText(`${step.label} ${step.instruction}`),
     });
   }

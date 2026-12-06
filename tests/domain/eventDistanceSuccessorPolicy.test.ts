@@ -1,7 +1,8 @@
 import { buildEventDistanceSuccessorPolicy } from '@/domain/coaching/eventDistanceSuccessorPolicy';
+import { projectDistanceLongRuns } from '@/domain/coaching/distanceLongRunProjection';
 import type { PacePrescription } from '@/domain/coaching/coachingEngineContracts';
 import { selectWorkloadPlan, type WorkloadGoalFamily, type WorkloadObjective } from '@/domain/coaching/workloadEngine';
-import { validateMultiDistancePolicy } from '@/domain/planning/multiDistancePolicy';
+import { validateMultiDistancePolicy, type MultiDistanceTrainingPolicy } from '@/domain/planning/multiDistancePolicy';
 
 const unavailablePace: PacePrescription = {
   state: 'unavailable', policyVersion: 'pace-test', reviewStatus: 'draft', releaseBlocked: true, draftOnly: true, notForProduction: true,
@@ -33,6 +34,12 @@ function workload(goalFamily: WorkloadGoalFamily, objective: WorkloadObjective =
   return plan;
 }
 
+function workoutMinutes(policy: MultiDistanceTrainingPolicy, week: number, role: string): number {
+  const workout = policy.weeks[week - 1]?.workouts.find((item) => item.role === role);
+  if (workout?.target.kind !== 'duration_seconds') throw new Error(`Expected ${role} duration in week ${week}`);
+  return workout.target.value / 60;
+}
+
 describe('event-distance calendar-only successor policy', () => {
   it.each(['5k', '10k', 'half_marathon', 'marathon'] as const)('builds an unauthorized draft successor for %s', (goalFamily) => {
     const policy = buildEventDistanceSuccessorPolicy({ goalFamily, workloadPlan: workload(goalFamily), pacePrescription: unavailablePace });
@@ -40,7 +47,7 @@ describe('event-distance calendar-only successor policy', () => {
       goalFamily,
       lifecycle: 'under_review',
       releaseAuthorized: false,
-      version: '2.0.0-draft',
+      version: '3.0.0-draft',
       availabilityTimeRequirement: 'not_collected',
     });
     expect(policy.id).toContain(goalFamily);
@@ -58,6 +65,118 @@ describe('event-distance calendar-only successor policy', () => {
     expect(policy.weeks.map((week) => week.week)).toEqual(Array.from({ length: plan.weeks ?? 0 }, (_, index) => index + 1));
     for (const week of policy.weeks) expect(policy.supportedFrequency).toContain(week.workouts.length);
     expect(validateMultiDistancePolicy(policy)).toEqual([]);
+  });
+
+  it('uses distinct, progressive long-run prescriptions for each event distance', () => {
+    const plans = (['5k', '10k', 'half_marathon', 'marathon'] as const).map((goalFamily) =>
+      buildEventDistanceSuccessorPolicy({ goalFamily, workloadPlan: workload(goalFamily), pacePrescription: unavailablePace }),
+    );
+    const longMinutes = plans.map((plan) => plan.weeks.map((week) => {
+      const long = week.workouts.find((workout) => workout.role === 'long');
+      return long?.target.kind === 'duration_seconds' ? long.target.value / 60 : null;
+    }));
+    expect(new Set(longMinutes.map((sequence) => JSON.stringify(sequence))).size).toBe(4);
+    expect(longMinutes[0]?.[6]).toBeGreaterThan(longMinutes[0]?.[0] ?? 0);
+    expect(longMinutes[1]?.[4]).toBeGreaterThan(longMinutes[1]?.[0] ?? 0);
+    expect(longMinutes[2]?.[13]).toBeGreaterThan(longMinutes[2]?.[0] ?? 0);
+    expect(longMinutes[3]?.[14]).toBeGreaterThan(longMinutes[3]?.[0] ?? 0);
+    expect(longMinutes[2]?.[3]).toBeLessThan(longMinutes[2]?.[2] ?? 0);
+    expect(longMinutes[2]?.[11]).toBeLessThan(longMinutes[2]?.[10] ?? 0);
+    expect(longMinutes[3]?.[15]).toBeLessThan(longMinutes[3]?.[14] ?? 0);
+    for (const plan of plans) expect(validateMultiDistancePolicy(plan)).toEqual([]);
+  });
+
+  it('keeps the approved v4.1 linear easy progression by default', () => {
+    const plan = workload('5k');
+    const projection = projectDistanceLongRuns({
+      goalDistanceMeters: 5_000,
+      observedLongestRunMinutes: 30,
+      easyPaceSecondsPerKm: 480,
+      scheduledWeeks: plan.weeks ?? 0,
+    });
+    const policy = buildEventDistanceSuccessorPolicy({
+      goalFamily: '5k',
+      workloadPlan: plan,
+      pacePrescription: calibratedPace,
+      baseline: { weeklyMinutes: 90, longestSessionMinutes: 30 },
+      distanceProjection: projection,
+    });
+    expect(policy.version).toBe('4.1.0-draft');
+
+    const easyStart = 30; // bounded from 90 weekly minutes / 3
+    const linear = (week: number) => {
+      const progress = Math.min(1, (week - 1) / Math.max(1, projection.targetReachedWeek - 1));
+      const phase = projection.weeks[week - 1]!.phase;
+      const factor = phase === 'recovery' ? 0.8 : phase === 'taper' ? 0.75 : phase === 'event' ? 0.6 : 1;
+      return Math.round((easyStart + 10 * progress) * factor);
+    };
+    for (const week of [1, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+      expect(workoutMinutes(policy, week, 'easy')).toBe(linear(week));
+    }
+    expect(workoutMinutes(policy, 6, 'easy')).not.toBe(Math.round(easyStart * 1.08));
+  });
+
+  it('opts into 8% compounding easy build only under v4.2 and keeps the pace easy', () => {
+    const plan = workload('5k');
+    const projection = projectDistanceLongRuns({
+      goalDistanceMeters: 5_000,
+      observedLongestRunMinutes: 30,
+      easyPaceSecondsPerKm: 480,
+      scheduledWeeks: plan.weeks ?? 0,
+    });
+    expect(projection.weeks.map((week) => week.phase)).toEqual([
+      'maintenance', 'maintenance', 'maintenance', 'recovery', 'build', 'build',
+      'build', 'recovery', 'build', 'build', 'taper', 'event',
+    ]);
+    const policy = buildEventDistanceSuccessorPolicy({
+      goalFamily: '5k',
+      workloadPlan: plan,
+      pacePrescription: calibratedPace,
+      baseline: { weeklyMinutes: 90, longestSessionMinutes: 30 },
+      distanceProjection: projection,
+      easyBuildProgression: 'eight_percent',
+    });
+    expect(policy.version).toBe('4.2.0-draft');
+    expect(validateMultiDistancePolicy(policy)).toEqual([]);
+
+    const easyStart = 30; // bounded from 90 weekly minutes / 3
+    const peak = (builds: number) => easyStart * 1.08 ** builds;
+    expect(workoutMinutes(policy, 1, 'easy')).toBe(easyStart);
+    expect(workoutMinutes(policy, 5, 'easy')).toBe(Math.round(peak(0)));
+    expect(workoutMinutes(policy, 6, 'easy')).toBe(Math.round(peak(1)));
+    expect(workoutMinutes(policy, 7, 'easy')).toBe(Math.round(peak(2)));
+    expect(workoutMinutes(policy, 9, 'easy')).toBe(Math.round(peak(3)));
+    expect(workoutMinutes(policy, 10, 'easy')).toBe(Math.round(peak(4)));
+    expect(workoutMinutes(policy, 4, 'easy')).toBe(Math.round(easyStart * 0.8));
+    expect(workoutMinutes(policy, 8, 'easy')).toBe(Math.round(peak(2) * 0.8));
+    expect(workoutMinutes(policy, 11, 'easy')).toBe(Math.round(peak(4) * 0.75));
+    expect(workoutMinutes(policy, 12, 'easy')).toBe(Math.round(peak(4) * 0.6));
+
+    const easyWorkouts = policy.weeks.flatMap((week) => week.workouts.filter((workout) => workout.role === 'easy'));
+    expect(easyWorkouts.length).toBeGreaterThan(0);
+    for (const easy of easyWorkouts) {
+      expect(easy.steps).not.toHaveLength(0);
+      for (const step of easy.steps) {
+        expect(step).toMatchObject({ effort: 'easy', paceRange: { label: 'easy', minSecondsPerKm: 390, maxSecondsPerKm: 420 } });
+      }
+    }
+    expect(workoutMinutes(policy, 1, 'long')).toBe(projection.weeks[0]!.longRunMinutes);
+    expect(workoutMinutes(policy, 10, 'long')).toBe(projection.weeks[9]!.longRunMinutes);
+  });
+
+  it('uses current runner evidence to adjust starting durations without changing the shared calendar', () => {
+    const plan = workload('half_marathon');
+    const lower = buildEventDistanceSuccessorPolicy({ goalFamily: 'half_marathon', workloadPlan: plan, pacePrescription: unavailablePace, baseline: { weeklyMinutes: 90, longestSessionMinutes: 40 } });
+    const higher = buildEventDistanceSuccessorPolicy({ goalFamily: 'half_marathon', workloadPlan: plan, pacePrescription: unavailablePace, baseline: { weeklyMinutes: 150, longestSessionMinutes: 55 } });
+    const duration = (policy: typeof lower, role: string) => {
+      const workout = policy.weeks[0]?.workouts.find((item) => item.role === role);
+      return workout?.target.kind === 'duration_seconds' ? workout.target.value / 60 : null;
+    };
+    expect(duration(higher, 'long')).toBeGreaterThan(duration(lower, 'long') ?? 0);
+    // The easy session has a short-duration cap; stronger baseline evidence
+    // must never shorten it, even when both profiles reach that cap.
+    expect(duration(higher, 'easy')).toBeGreaterThanOrEqual(duration(lower, 'easy') ?? 0);
+    expect(higher.weeks.map((week) => week.workouts.map((workout) => workout.role))).toEqual(lower.weeks.map((week) => week.workouts.map((workout) => workout.role)));
   });
 
   it('preserves required vs recommended session semantics from the workload plan', () => {
