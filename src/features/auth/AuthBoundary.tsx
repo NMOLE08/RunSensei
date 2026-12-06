@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { router, useSegments } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Card, Screen } from '@/design/components';
+import { colors, spacing } from '@/design/tokens';
 import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import type { CoachId } from '@/domain/coachSelection';
 import { readCachedOnboardingState } from '@/services/account/accountStateCache';
@@ -52,11 +54,19 @@ function Loading({ title, copy }: { title: string; copy: string }) {
     return () => { active = false; };
   }, [ownerId, currentProgress]);
 
-  return <Screen><Card><AppText variant="title">{title}</AppText><AppText>{copy}</AppText></Card>
-    {coach && <View style={styles.coachAnimation}><CoachRiveAnimation key={coach} coach={coach} kind="opening" /></View>}
-  </Screen>;
+  return <SafeAreaView edges={['left', 'right']} style={styles.loadingScreen}>
+    <Card style={styles.loadingCard}><AppText variant="title">{title}</AppText><AppText>{copy}</AppText></Card>
+    {coach && <View pointerEvents="none" style={styles.centerStage}>
+      <View style={styles.coachAnimation}><CoachRiveAnimation key={coach} coach={coach} kind="opening" /></View>
+    </View>}
+  </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({ coachAnimation: { alignSelf: 'center', height: 320, maxWidth: 360, width: '100%' } });
+const styles = StyleSheet.create({
+  loadingScreen: { backgroundColor: colors.canvas, flex: 1 },
+  loadingCard: { marginHorizontal: spacing.md, marginTop: spacing.md, zIndex: 1 },
+  centerStage: { alignItems: 'center', bottom: 0, justifyContent: 'center', left: 0, position: 'absolute', right: 0, top: 0 },
+  coachAnimation: { height: 360, maxWidth: 360, width: '80%' },
+});
 function NetworkRecovery() { const auth = useAuth(); const canContinue = auth.onboarding?.status === 'completed'; return <Screen><Card><AppText variant="title">Account needs a connection</AppText><AppText>{auth.error ?? 'We could not refresh your account.'}</AppText><Button label="Try again" onPress={() => { void auth.retry(); }} />{canContinue && <Button label="Continue offline" tone="secondary" onPress={auth.continueOffline} />}</Card></Screen>; }
 function AccountTransitionRecovery() { const auth = useAuth(); return <Screen><Card><AppText variant="title">Workout needs recovery</AppText><AppText>{auth.error ?? 'Torto could not safely secure the active recording before the account changed.'}</AppText><AppText>Your recording remains attached to its original account. Retry to secure it before continuing.</AppText><Button label="Try recovery again" onPress={() => { void auth.retry(); }} /></Card></Screen>; }
