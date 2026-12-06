@@ -1,7 +1,16 @@
-import { requiredAccountRoute } from '@/features/auth/AuthBoundary';
+import { coachFromOnboarding, requiredAccountRoute } from '@/features/auth/AuthBoundary';
 import { preparePersistedAccountExit, resolveTransitionOwnerId } from '@/features/auth/AuthProvider';
 
+jest.mock('@/features/coaches/CoachRiveAnimation', () => ({ CoachRiveAnimation: () => null }));
+
 describe('account-first route decisions', () => {
+  it('shows only the coach saved in the current account answers', () => {
+    const progress = (coachId: unknown) => ({ status: 'completed' as const, currentStep: null, schemaVersion: 8, answers: { coachId } });
+    expect(coachFromOnboarding(progress('moss'))).toBe('moss');
+    expect(coachFromOnboarding(progress('jett'))).toBe('jett');
+    expect(coachFromOnboarding(progress('unknown'))).toBeNull();
+    expect(coachFromOnboarding(null)).toBeNull();
+  });
   it('does not permit a protected route without a valid session', () => {
     expect(requiredAccountRoute('signed_out', null)).toBe('/auth');
   });

@@ -1,7 +1,10 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { router, useSegments } from 'expo-router';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, Screen } from '@/design/components';
+import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
+import type { CoachId } from '@/domain/coachSelection';
+import { readCachedOnboardingState } from '@/services/account/accountStateCache';
 import { useAuth, type AuthStatus } from './AuthProvider';
 import type { RemoteOnboardingProgress } from '@/services/account/onboardingProgress';
 
@@ -28,6 +31,32 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function Loading({ title, copy }: { title: string; copy: string }) { return <Screen><View><Card><AppText variant="title">{title}</AppText><AppText>{copy}</AppText></Card></View></Screen>; }
+export function coachFromOnboarding(progress: RemoteOnboardingProgress | null): CoachId | null {
+  const coach = progress?.answers?.coachId;
+  return coach === 'moss' || coach === 'jett' ? coach : null;
+}
+
+function Loading({ title, copy }: { title: string; copy: string }) {
+  const auth = useAuth();
+  const ownerId = auth.user?.id;
+  const [cached, setCached] = useState<{ ownerId: string; coach: CoachId | null } | null>(null);
+  const currentProgress = auth.status === 'initializing' ? null : auth.onboarding;
+  const coach = coachFromOnboarding(currentProgress) ?? (cached && cached.ownerId === ownerId ? cached.coach : null);
+
+  useEffect(() => {
+    if (!ownerId || coachFromOnboarding(currentProgress)) return;
+    let active = true;
+    void readCachedOnboardingState(ownerId)
+      .then((progress) => { if (active) setCached({ ownerId, coach: coachFromOnboarding(progress) }); })
+      .catch(() => { if (active) setCached({ ownerId, coach: null }); });
+    return () => { active = false; };
+  }, [ownerId, currentProgress]);
+
+  return <Screen><Card><AppText variant="title">{title}</AppText><AppText>{copy}</AppText></Card>
+    {coach && <View style={styles.coachAnimation}><CoachRiveAnimation key={coach} coach={coach} kind="opening" /></View>}
+  </Screen>;
+}
+
+const styles = StyleSheet.create({ coachAnimation: { alignSelf: 'center', height: 320, maxWidth: 360, width: '100%' } });
 function NetworkRecovery() { const auth = useAuth(); const canContinue = auth.onboarding?.status === 'completed'; return <Screen><Card><AppText variant="title">Account needs a connection</AppText><AppText>{auth.error ?? 'We could not refresh your account.'}</AppText><Button label="Try again" onPress={() => { void auth.retry(); }} />{canContinue && <Button label="Continue offline" tone="secondary" onPress={auth.continueOffline} />}</Card></Screen>; }
 function AccountTransitionRecovery() { const auth = useAuth(); return <Screen><Card><AppText variant="title">Workout needs recovery</AppText><AppText>{auth.error ?? 'Torto could not safely secure the active recording before the account changed.'}</AppText><AppText>Your recording remains attached to its original account. Retry to secure it before continuing.</AppText><Button label="Try recovery again" onPress={() => { void auth.retry(); }} /></Card></Screen>; }
