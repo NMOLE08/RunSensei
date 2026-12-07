@@ -1,5 +1,18 @@
 # Chat deployment handoff for nmole
 
+## Pending deployment for nmole · 7 December 2026
+
+The short-reply system prompt in `supabase/functions/_shared/coachChat.ts` is committed but **not deployed** at the user's request. Default Gemini replies now ask for one or two sentences, at most forty-five words, while retaining the active-time, distance, and authored-next-workout fact cards. Detailed answers remain available when explicitly requested.
+
+Deploy only the chat function to the existing Torto project:
+
+```sh
+npx supabase functions deploy coach-chat --project-ref simzbjtoyxvdswasccid --use-api
+```
+
+Keep JWT verification enabled. This prompt-only update needs no schema migration or secret changes. Verify with a new “Review my last run” request: expect a brief paragraph plus the existing metric boxes. Previously saved chat replies keep their original text.
+
+
 Deploy the migration and `coach-chat` Edge Function to Torto's Supabase project after integrating the chat feature. The production app uses Supabase Auth and Supabase Postgres for server chat records, quotas, request replay and deletion. Chat combines recent offline phone records with bounded owner-scoped Supabase archive summaries, deduplicates copies, and sends bounded analytics snapshots with each question. Existing archive summaries lack full GPS-edge quality, so their distance is marked as partial coverage and excluded from trustworthy pace/change comparisons; missing quality is never invented.
 
 ## 1. Mobile environment

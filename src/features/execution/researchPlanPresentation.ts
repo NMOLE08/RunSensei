@@ -107,7 +107,7 @@ export function presentPolicyWorkout(workout: ScheduledPolicyWorkout): ResearchP
       : `Pace · ${formatPaceRange(firstPace)}`;
   return {
     id: `${workout.week}:${workout.slot}:${workout.date}`, date: workout.date, week: workout.week, title, category,
-    summary: workout.purpose, target: workout.target.kind === 'duration_seconds' ? formatSeconds(workout.target.value) : workout.target.kind === 'distance_meters' ? `${(workout.target.value / 1000).toFixed(workout.target.value % 1000 === 0 ? 0 : 3)} km` : total === null ? null : formatSeconds(total),
+    summary: workout.purpose.replace(' (controlled_quality)', ''), target: workout.target.kind === 'duration_seconds' ? formatSeconds(workout.target.value) : workout.target.kind === 'distance_meters' ? `${(workout.target.value / 1000).toFixed(workout.target.value % 1000 === 0 ? 0 : 3)} km` : total === null ? null : formatSeconds(total),
     accent, timeline: presentPolicyTimeline(workout),
     requirement: resolveWorkoutRequirement(workout),
     paceGuidance,
@@ -135,7 +135,7 @@ export function presentPolicyTimeline(workout: ScheduledPolicyWorkout): readonly
       : step.kind === 'recovery'
         ? step.paceRange ? 'Active recovery' : 'Walking recovery'
         : step.kind === 'warmup' ? 'Warm-up walk' : 'Cool-down walk';
-    section.rows.push({ id: `${index}:${step.kind}`, primary: `${target} · ${stepLabel}`, secondary: [step.instruction, step.effort, pace, expected].filter(Boolean).join(' · ') || null, indicator });
+    section.rows.push({ id: `${index}:${step.kind}`, primary: `${target} · ${stepLabel}`, secondary: [step.instruction.replace(' (controlled_quality)', ''), step.effort, pace, expected].filter(Boolean).join(' · ') || null, indicator });
   }
   return sections;
 }

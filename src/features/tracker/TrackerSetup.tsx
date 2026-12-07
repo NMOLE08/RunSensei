@@ -1,3 +1,7 @@
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
+import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '@/design/components';
 import { trackerColors as c } from './trackerTheme';
@@ -7,16 +11,19 @@ export function TrackerSetup({ mode, onModeChange, onStart, onBack, working, rec
   onBack: () => void; working: boolean; recovering: boolean; recoveryFailed: boolean;
   onRetry: () => void; error: string | null;
 }) {
+  const coach = useSelectedCoach();
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const disabled = working || recovering || recoveryFailed;
   const { width } = useWindowDimensions();
   const ringSize = Math.min(268, Math.max(160, width - 64));
   return <View style={styles.page}>
     <View style={styles.top}><AppText style={styles.eyebrow}>OUTDOOR · GPS</AppText><Pressable onPress={onBack} disabled={working} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}><AppText style={styles.backText}>←</AppText></Pressable></View>
     <AppText style={styles.title}>{working ? 'Finding your\nsignal.' : recovering ? 'Checking your\nrecording.' : 'Your next\nstep starts here.'}</AppText>
-    <AppText style={styles.copy}>{working ? 'Keep this screen open while GPS gets ready. Your timer has not started yet.' : 'Choose a run or a walk. Your timer starts after a reliable GPS fix.'}</AppText>
+    <View style={{ flexDirection: coach === 'jett' ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>{working && coach && <View pointerEvents="none" style={{ width: 64, height: 80 }}><CoachRiveAnimation coach={coach} kind="waiting" active={focused} /></View>}<AppText style={[styles.copy, { flex: 1 }]}>{working ? 'Keep this screen open while GPS gets ready. Your timer has not started yet.' : 'Choose a run or a walk. Your timer starts after a reliable GPS fix.'}</AppText></View>
     <View style={styles.modes}>{(['run', 'walk'] as const).map(value => <Pressable key={value} disabled={disabled} onPress={() => onModeChange(value)} accessibilityRole="radio" accessibilityState={{ selected: value === mode, disabled }} style={[styles.mode, mode === value && styles.modeSelected]}><AppText style={[styles.modeText, mode === value && styles.modeSelectedText]}>{value === 'run' ? 'Run' : 'Walk'}</AppText></Pressable>)}</View>
     <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}><View pointerEvents="none" style={styles.ring} /><View pointerEvents="none" style={styles.innerRing} /><Pressable accessibilityRole="button" accessibilityLabel={working ? 'Acquiring GPS' : `Find GPS and start ${mode}`} accessibilityState={{ disabled, busy: working || recovering }} disabled={disabled} onPress={onStart} style={({ pressed }) => [styles.start, pressed && styles.pressed, disabled && styles.disabled]}><AppText style={styles.startLabel}>{working ? 'GPS…' : recovering ? 'WAIT' : 'START'}</AppText><AppText style={styles.play}>{working || recovering ? '· · ·' : '▶'}</AppText></Pressable></View>
-    <View style={styles.note}><AppText style={styles.noteTitle}>Ready when GPS is.</AppText><AppText style={styles.copy}>Allow precise location and background access to keep recording with your screen locked.</AppText></View>
+    <View style={styles.note}><AppText style={styles.noteTitle}>Ready when GPS is.</AppText><AppText style={styles.copy}>Allow precise location while using the app. Keep the workout notification on while recording.</AppText></View>
     {error && <View accessibilityRole="alert" style={styles.error}><AppText style={styles.errorText}>{error}</AppText>{recoveryFailed && <Pressable onPress={onRetry} accessibilityRole="button" style={styles.retry}><AppText style={styles.errorText}>Retry recording recovery →</AppText></Pressable>}</View>}
   </View>;
 }

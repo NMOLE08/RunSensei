@@ -28,14 +28,6 @@
       "expo-secure-store",
       "expo-notifications",
       [
-        "llama.rn",
-        {
-          "enableEntitlements": false,
-          "forceCxx20": true,
-          "enableOpenCLAndHexagon": false
-        }
-      ],
-      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow Torto to record your location during a workout.",

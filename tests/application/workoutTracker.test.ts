@@ -1,8 +1,12 @@
+import { Platform } from 'react-native';
 import type { LocationObject } from 'expo-location';
 import { androidLocationPrecision, discardTracker, finishTracker, handleTrackerAppStateChange, markWorkoutFeedbackSaved, pauseTracker, pendingWorkout, prepareTrackerForAccountExit, recoverTracker, resumeTracker, startTracker, subscribeTracker, syncTrackerFromPersistence } from '@/application/workoutTracker';
 import { compensateGpsResumeFailure, persistBackgroundTaskError, persistLocationBatch, setGpsRecordingCutoff } from '@/application/backgroundGpsTask';
 import { activeSeconds } from '@/domain/tracking/session';
 import { trackerControlState } from '@/domain/tracking/controls';
+
+beforeEach(() => { jest.replaceProperty(Platform, 'OS', 'android'); });
+afterAll(() => { jest.restoreAllMocks(); });
 
 afterEach(async () => {
   await discardTracker().catch(() => undefined);
@@ -364,15 +368,15 @@ it('does not reconcile AppState over an explicit Pause that is still saving', as
 
 it('keeps the same session paused when location permission is revoked before Resume', async () => {
   mockUpdatesStarted = false;
-  const location = jest.requireMock('expo-location') as { getBackgroundPermissionsAsync: jest.Mock; requestBackgroundPermissionsAsync: jest.Mock; startLocationUpdatesAsync: jest.Mock };
+  const location = jest.requireMock('expo-location') as { getForegroundPermissionsAsync: jest.Mock; requestForegroundPermissionsAsync: jest.Mock; startLocationUpdatesAsync: jest.Mock };
   location.startLocationUpdatesAsync.mockClear();
   jest.useFakeTimers(); jest.setSystemTime(3000000);
   await startTracker({ mode: 'run' });
   const id = [...mockRows.values()][0]?.id;
   await pauseTracker();
-  location.getBackgroundPermissionsAsync.mockResolvedValueOnce({ granted: false });
-  location.requestBackgroundPermissionsAsync.mockResolvedValueOnce({ granted: false });
-  await expect(resumeTracker()).rejects.toThrow('Allow location all the time');
+  location.getForegroundPermissionsAsync.mockResolvedValueOnce({ granted: false });
+  location.requestForegroundPermissionsAsync.mockResolvedValueOnce({ granted: false });
+  await expect(resumeTracker()).rejects.toThrow('Location permission is required');
   expect((await recoverTracker())?.session).toMatchObject({ id, status: 'paused' });
   // Permission is checked before durable Resume intent, so the already-paused
   // session and its last reliable GPS state remain untouched.
@@ -874,14 +878,33 @@ it('does not pause on screen lock and reconciles persisted distance when foregro
   await discardTracker(); jest.useRealTimers();
 });
 
-it('requires background permission and explains why screen-lock recording is unavailable', async () => {
-  mockUpdatesStarted = false;
+it('starts and resumes an Android foreground-service workout without background permission', async () => {
+  jest.useFakeTimers(); jest.setSystemTime(5_900_000);
   const location = jest.requireMock('expo-location') as { getBackgroundPermissionsAsync: jest.Mock; requestBackgroundPermissionsAsync: jest.Mock; startLocationUpdatesAsync: jest.Mock };
-  location.startLocationUpdatesAsync.mockClear();
+  location.getBackgroundPermissionsAsync.mockClear(); location.requestBackgroundPermissionsAsync.mockClear(); location.startLocationUpdatesAsync.mockClear();
+  location.getBackgroundPermissionsAsync.mockResolvedValue({ granted: false });
+  location.requestBackgroundPermissionsAsync.mockResolvedValue({ granted: false });
+  try {
+    await startTracker({ mode: 'run' });
+    expect((await recoverTracker())?.session.status).toBe('recording');
+    expect(location.startLocationUpdatesAsync).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ foregroundService: expect.objectContaining({ notificationTitle: 'Torto workout in progress' }) }));
+    await pauseTracker(); await resumeTracker();
+    await handleTrackerAppStateChange('active');
+    expect((await recoverTracker())?.session.status).toBe('recording');
+    expect(location.getBackgroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
+  } finally {
+    location.getBackgroundPermissionsAsync.mockResolvedValue({ granted: true });
+    location.requestBackgroundPermissionsAsync.mockResolvedValue({ granted: true });
+  }
+});
+
+it('keeps the iOS background permission requirement', async () => {
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  const location = jest.requireMock('expo-location') as { getBackgroundPermissionsAsync: jest.Mock; requestBackgroundPermissionsAsync: jest.Mock };
   location.getBackgroundPermissionsAsync.mockResolvedValueOnce({ granted: false });
   location.requestBackgroundPermissionsAsync.mockResolvedValueOnce({ granted: false });
-  await expect(startTracker({ mode: 'run' })).rejects.toThrow('Allow location all the time');
-  expect((jest.requireMock('expo-location') as { startLocationUpdatesAsync: jest.Mock }).startLocationUpdatesAsync).not.toHaveBeenCalled();
+  await expect(startTracker({ mode: 'run' })).rejects.toThrow('Allow background location');
 });
 
 it('marks a workout interrupted when permission loss is detected without claiming an earlier checkpoint', async () => {
@@ -890,8 +913,8 @@ it('marks a workout interrupted when permission loss is detected without claimin
   await startTracker({ mode: 'run' });
   jest.setSystemTime(6001000);
   await persistLocationBatch([{ coords: { latitude: 0.0001, longitude: 0, accuracy: 3 }, timestamp: 6001000 } as LocationObject]);
-  const location = jest.requireMock('expo-location') as { getBackgroundPermissionsAsync: jest.Mock };
-  location.getBackgroundPermissionsAsync.mockResolvedValueOnce({ granted: false });
+  const location = jest.requireMock('expo-location') as { getForegroundPermissionsAsync: jest.Mock };
+  location.getForegroundPermissionsAsync.mockResolvedValueOnce({ granted: false });
   await handleTrackerAppStateChange('active');
   const snapshot = await recoverTracker();
   expect(snapshot?.session.status).toBe('interrupted');

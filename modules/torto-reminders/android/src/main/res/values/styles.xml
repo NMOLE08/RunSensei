@@ -1,0 +1,20 @@
+<resources>
+  <style name="TortoReminderTheme" parent="android:style/Theme.Material.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:statusBarColor">#1a211c</item>
+    <item name="android:navigationBarColor">#1a211c</item>
+    <item name="android:windowActionModeOverlay">true</item>
+    <item name="android:windowBackground">#1a211c</item>
+    <item name="android:colorAccent">#f9d442</item>
+  </style>
+  <style name="TortoReminderOverlayTheme" parent="TortoReminderTheme">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:colorBackgroundCacheHint">@null</item>
+    <item name="android:backgroundDimEnabled">true</item>
+    <item name="android:backgroundDimAmount">0.65</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+  </style>
+</resources>

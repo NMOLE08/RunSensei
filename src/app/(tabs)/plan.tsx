@@ -113,17 +113,19 @@ function AccountPlanScreen() {
   }, [pathwayRevision, reloadAvailability]);
   const preparedCandidate = availability.data?.preparedCandidate;
   const dynamicActivation = preparedCandidate && !preparedCandidate.staleAgainstCurrentProfile.changed && !preparedCandidate.healthHold.active
-    && preparedCandidate.candidate.provenance.policyVersion === '4.1.0-draft'
+    && preparedCandidate.candidate.provenance.policyVersion === '4.2.0-draft'
     ? { label: publishing ? 'Activating plan…' : 'Activate training plan', onPress: activateDynamicPlan, disabled: publishing }
     : undefined;
   // Regeneration is always an explicit action. The repository transaction and
   // its serialized writer keep the supersede/insert pair atomic.
-  const regeneratePreparedPlan = useCallback(() => {
-    void reloadAvailability({ regenerate: true });
+  const regeneratePreparedPlan = useCallback(async () => {
+    const result = await reloadAvailability({ regenerate: true });
+    if (result?.preparedCandidate) Alert.alert('Calendar updated', 'Your calendar now uses your saved running information.');
   }, [reloadAvailability]);
   const regenerateHalfMarathonPlan = useCallback(() => {
-    void Promise.all([reloadAvailability({ regenerate: true }), reloadExperimentalHalfPreview()]);
-  }, [reloadExperimentalHalfPreview, reloadAvailability]);
+    void regeneratePreparedPlan();
+    void reloadExperimentalHalfPreview();
+  }, [reloadExperimentalHalfPreview, regeneratePreparedPlan]);
 
   if (availability.status === 'loading') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard title="Checking plan availability">Reviewing this account’s saved profile and plan status.</StateCard></Screen>;
   if (availability.status === 'unavailable') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard actionLabel="Try again" onAction={availability.reload} title="Plan status unavailable">{availability.error ?? 'Your plan availability could not be read while offline.'}</StateCard></Screen>;

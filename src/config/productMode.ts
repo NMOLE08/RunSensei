@@ -22,6 +22,3 @@ export const stravaPersonalizationEnabled = false;
  */
 /** Cloud Gemini planning is retired. The code remains temporarily as rollback evidence. */
 export const weeklyAiPlannerEnabled = false;
-
-/** On-device AI is optional at runtime and can be disabled without affecting tracking. */
-export const localAiEnabled = process.env.EXPO_PUBLIC_LOCAL_AI_ENABLED !== 'false';

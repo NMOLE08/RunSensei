@@ -1,55 +1,115 @@
-import { useEffect, useState } from 'react';
-import { Fit, RiveView, useRiveFile } from '@rive-app/react-native';
-import { AccessibilityInfo, Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fit, RiveView, useRive, useRiveFile, useViewModelInstance, type RiveFile, type ViewModelInstance } from '@rive-app/react-native';
+import { AccessibilityInfo, AppState, Image, Platform, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { AppText } from '@/design/components';
 import { colors, spacing } from '@/design/tokens';
 import type { CoachId } from '@/domain/coachSelection';
-import { coachDefinitions } from './mascotAssets';
+import { coachMotionSpec, type CoachAnimationKind, type CoachMotionSpec } from '@/domain/coachMotion';
+import { coachMotionAssets } from './coachMotionAssets';
 
-export type CoachAnimationKind = 'opening' | 'waiting';
+export type { CoachAnimationKind } from '@/domain/coachMotion';
+type Props = { coach: CoachId; kind: CoachAnimationKind; paused?: boolean; active?: boolean; playOnce?: boolean; fallbackSource?: ImageSourcePropType; previewMode?: boolean };
 
-const files = {
-  moss: {
-    opening: require('../../../artifacts/moss/animation/Moss - App Opening.riv'),
-    waiting: require('../../../artifacts/moss/animation/Moss - Waiting 45 Right.riv'),
-  },
-  jett: {
-    opening: require('../../../artifacts/jet/animation/Jett-App-Opening-Lip-Corners.riv'),
-    waiting: require('../../../artifacts/jet/animation/Jett - Waiting Loop - 10s.riv'),
-  },
-} as const;
+export function CoachRiveAnimation(props: Props) {
+  // A new event/coach gets its own playback lifetime, never a previous held pose.
+  return <CoachAnimation key={`${props.coach}:${props.kind}`} {...props} />;
+}
 
-const artboards = {
-  moss: { opening: 'Moss stopwatch opening', waiting: 'Moss | Waiting 45 Right' },
-  jett: { opening: 'Jett opening', waiting: 'Jett Waiting' },
-} as const;
-
-export function CoachRiveAnimation({ coach, kind, paused = false, fallbackSource, previewMode = false }: { coach: CoachId; kind: CoachAnimationKind; paused?: boolean; fallbackSource?: ImageSourcePropType; previewMode?: boolean }) {
-  const [reducedMotion, setReducedMotion] = useState(false);
+function CoachAnimation({ coach, kind, paused = false, active = true, playOnce, fallbackSource, previewMode = false }: Props) {
+  const spec = coachMotionSpec(coach, kind);
+  const assets = coachMotionAssets[coach][kind];
+  const once = playOnce ?? spec.playOnce;
+  const [reducedMotion, setReducedMotion] = useState(true);
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [renderError, setRenderError] = useState(false);
-  const { riveFile, error } = useRiveFile(files[coach][kind]);
+  const [started, setStarted] = useState(false);
+  const [held, setHeld] = useState(false);
+  const onError = useCallback(() => setRenderError(true), []);
+  const onStarted = useCallback(() => setStarted(true), []);
+  const onComplete = useCallback(() => setHeld(true), []);
 
   useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion);
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
-    return () => listener.remove();
+    let cancelled = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (!cancelled) setReducedMotion(value); }).catch(() => {});
+    const motion = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
+    const state = AppState.addEventListener('change', value => setForeground(value === 'active'));
+    return () => { cancelled = true; motion.remove(); state.remove(); };
   }, []);
-  useEffect(() => setRenderError(false), [coach, kind]);
-
-  const cannotPlay = !!error || renderError;
-  return <View accessible={false} importantForAccessibility={previewMode ? 'auto' : 'no-hide-descendants'} style={styles.stage}>
-    {previewMode && (reducedMotion || error || !riveFile)
-      ? <AppText style={styles.previewStatus}>{reducedMotion ? 'Animation paused because Reduce Motion is on.' : error ? 'This Rive file could not be loaded.' : 'Loading Rive file…'}</AppText>
-      : reducedMotion || error || !riveFile || renderError && !previewMode
-        ? <Image resizeMode="contain" source={fallbackSource ?? coachDefinitions[coach].frames.X} style={styles.animation} />
-        : <RiveView file={riveFile} artboardName={artboards[coach][kind]} fit={Fit.Contain} frameRate={30} autoPlay paused={paused} onError={() => setRenderError(true)} style={styles.animation} />}
-    {previewMode && cannotPlay && <View style={styles.errorBanner}><AppText>Animation playback failed. Check the Rive file and native player.</AppText></View>}
+  const enabled = !reducedMotion && foreground && active && !paused;
+  // Legacy ignores paused. Once an interrupted gesture has started, hold its
+  // final pose rather than greeting/awarding twice when the view becomes active.
+  if (!enabled && started && once && !held) setHeld(true);
+  const cannotPlay = renderError;
+  const still = fallbackSource ?? ((held || reducedMotion && once) ? assets.last : assets.first);
+  const playing = enabled && !held && !cannotPlay;
+  return <View accessible={false} pointerEvents="none" importantForAccessibility={previewMode ? 'auto' : 'no-hide-descendants'} style={styles.stage}>
+    {playing
+      ? Platform.OS === 'android'
+        ? <WebPClip source={assets.animated} durationMs={spec.webpDurationMs} once={once} onError={onError} onStarted={onStarted} onComplete={onComplete} />
+        : <LoadedRiveClip asset={assets.file} still={still} spec={spec} once={once} onError={onError} onStarted={onStarted} onComplete={onComplete} />
+      : <Image resizeMode="contain" source={still} style={styles.animation} />}
+    {previewMode && cannotPlay && <View style={styles.errorBanner}><AppText>Animation playback failed. Showing a still pose.</AppText></View>}
   </View>;
+}
+
+// Android's installed legacy Rive renderer produced an opaque black surface
+// without reporting an error. Fresco decodes the exact approved WebP exports.
+function WebPClip({ source, durationMs, once, onError, onStarted, onComplete }: { source: ImageSourcePropType; durationMs: number; once: boolean; onError: () => void; onStarted: () => void; onComplete: () => void }) {
+  const completion = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const started = useRef(false);
+  useEffect(() => () => { if (completion.current) clearTimeout(completion.current); }, []);
+  const loaded = () => {
+    if (started.current) return;
+    started.current = true;
+    onStarted();
+    if (once) completion.current = setTimeout(onComplete, durationMs);
+  };
+  return <Image source={source} resizeMode="contain" fadeDuration={0} onLoad={loaded} onError={onError} style={styles.animation} />;
+}
+
+type ClipProps = { file: RiveFile; spec: CoachMotionSpec; once: boolean; onError: () => void; onStarted: () => void; onComplete: () => void };
+function LoadedRiveClip({ asset, still, ...props }: Omit<ClipProps, 'file'> & { asset: number; still: ImageSourcePropType }) {
+  const { riveFile, error } = useRiveFile(asset);
+  const onError = props.onError;
+  useEffect(() => { if (error) onError(); }, [error, onError]);
+  if (!riveFile) return <Image source={still} resizeMode="contain" style={styles.animation} />;
+  return props.spec.approvalAfterMs !== undefined ? <TimerClip {...props} file={riveFile} /> : <RiveClip {...props} file={riveFile} />;
+}
+
+function TimerClip(props: ClipProps) {
+  const { instance, error } = useViewModelInstance(props.file, { viewModelName: 'WorkoutTimer', async: true, onInit: value => value.booleanProperty('timerUp')?.set(false) });
+  const onError = props.onError;
+  useEffect(() => { if (error) onError(); }, [error, onError]);
+  return instance ? <RiveClip {...props} instance={instance} /> : null;
+}
+
+function RiveClip({ file, spec, once, instance, onError, onStarted, onComplete }: ClipProps & { instance?: ViewModelInstance }) {
+  const { riveViewRef, setHybridRef } = useRive();
+  useEffect(() => {
+    if (riveViewRef === null) { onError(); return; }
+    if (!riveViewRef) return;
+    let cancelled = false;
+    let completion: ReturnType<typeof setTimeout> | undefined;
+    let approval: ReturnType<typeof setTimeout> | undefined;
+    void riveViewRef.play().then(() => {
+      if (cancelled) return;
+      onStarted();
+      if (spec.approvalAfterMs !== undefined) {
+        const timerUp = instance?.booleanProperty('timerUp');
+        if (!timerUp) { onError(); return; }
+        approval = setTimeout(() => { void timerUp.setValueAsync(true).catch(onError); }, spec.approvalAfterMs);
+      }
+      // Legacy has no completion callback or timeline seeking. A verified
+      // duration bounds playback, then the matching exported final pose holds.
+      if (once) completion = setTimeout(onComplete, spec.durationMs);
+    }).catch(onError);
+    return () => { cancelled = true; clearTimeout(completion); clearTimeout(approval); };
+  }, [riveViewRef, spec, once, instance, onError, onStarted, onComplete]);
+  return <RiveView file={file} artboardName={spec.artboard} stateMachineName={spec.stateMachine} dataBind={instance} hybridRef={setHybridRef} fit={Fit.Contain} frameRate={30} autoPlay={false} onError={onError} style={styles.animation} />;
 }
 
 const styles = StyleSheet.create({
   stage: { alignItems: 'center', justifyContent: 'center', height: '100%', width: '100%' },
   animation: { height: '100%', width: '100%' },
-  previewStatus: { color: colors.mutedInk, padding: spacing.md, textAlign: 'center' },
   errorBanner: { backgroundColor: colors.surface, bottom: 0, padding: spacing.sm, position: 'absolute', width: '100%' },
 });

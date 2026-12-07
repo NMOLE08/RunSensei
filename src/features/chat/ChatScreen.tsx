@@ -1,4 +1,7 @@
-import { useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
+import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
@@ -10,6 +13,9 @@ import { useCoachChat } from './useCoachChat';
 import { ChatEvidenceCards, EvidenceLinks, FactCards } from './ChatEvidenceCards';
 
 export default function ChatScreen() {
+  const selectedCoach = useSelectedCoach();
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   const auth = useAuth(); const chat = useCoachChat(auth.user?.id ?? null);
   const [openedAt] = useState(() => Date.now());
   const [showHistory, setShowHistory] = useState(false), [exportError, setExportError] = useState<string | null>(null);
@@ -32,11 +38,11 @@ export default function ChatScreen() {
       {chat.evidence && <Disclosure title="Running context" summary={`${chat.evidence.activities.filter(a => a.mode === 'run').length} runs`}><ChatEvidenceCards evidence={chat.evidence} /><Button label="Refresh running data" tone="quiet" disabled={chat.busy} onPress={() => { void chat.refreshEvidence(); }} /></Disclosure>}
       {chat.active?.messages.length === 0 && <View style={styles.welcome}><AppText variant="title">Ask your coach.</AppText><View style={styles.prompts}>{prompts.map(prompt => <Pressable accessibilityRole="button" disabled={!chat.consent.enabled || chat.busy} key={prompt.label} style={[styles.prompt, !chat.consent.enabled && styles.disabled]} onPress={() => { nearBottom.current = true; void chat.send(prompt.question); }}><AppText style={styles.promptText}>{prompt.label} ↗</AppText></Pressable>)}</View></View>}
       {chat.active?.messages.map(message => <View key={message.id} style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.assistantBubble]}><AppText selectable style={styles.messageText}>{message.text}</AppText>{message.answer && message.evidence && <><FactCards evidence={message.evidence} ids={message.answer.factIds} /><EvidenceLinks evidence={message.evidence} ids={message.answer.sourceIds} routes={message.sourceRoutes} />{message.answer.suggestedQuestions.map(q => <Pressable key={q} accessibilityRole="button" disabled={chat.busy || !chat.consent.enabled} style={styles.prompt} onPress={() => { nearBottom.current = true; void chat.send(q); }}><AppText style={styles.promptText}>{q} ↗</AppText></Pressable>)}</>}{message.state === 'sending' && <AppText style={styles.caption}>Waiting for your coach…</AppText>}{message.state === 'cancelled' && <AppText style={styles.caption}>Cancelled on this phone. A reply won’t be added.</AppText>}{message.state === 'failed' && <><AppText style={styles.caption}>{message.error}</AppText><Button label={message.freshAttemptRequired || (message.evidence && openedAt - message.evidence.capturedAtMs > 86400000) ? "Try as a new request" : "Check saved reply"} tone="quiet" disabled={chat.busy || !chat.consent.enabled} onPress={() => { if (message.freshAttemptRequired || (message.evidence && Date.now() - message.evidence.capturedAtMs > 86400000)) void chat.send(message.text); else void chat.send(undefined, message); }} /></>}</View>)}
-      {chat.busy && <AppText accessibilityLiveRegion="polite" style={styles.muted}>{coach} is reviewing your context…</AppText>}
       {chat.error && !chat.active?.messages.some(m => m.error === chat.error) && <AppText accessibilityRole="alert" style={styles.error}>{chat.error}</AppText>}
       {chat.cleanupPending && <Card><AppText>Cloud deletion is pending. Reconnect to finish removing message content.</AppText><Button label="Retry cloud deletion" tone="secondary" onPress={() => { void chat.retryCleanup(); }} /></Card>}
       {exportError && <AppText accessibilityRole="alert" style={styles.error}>{exportError}</AppText>}
     </ScrollView>
+      {chat.busy && <View style={{ flexDirection: selectedCoach === 'jett' ? 'row-reverse' : 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md }}>{selectedCoach && <View pointerEvents="none" style={{ width: 64, height: 80 }}><CoachRiveAnimation coach={selectedCoach} kind="waiting" active={focused} /></View>}<AppText accessibilityLiveRegion="polite" style={[styles.muted, { flex: 1 }]}>{coach} is reviewing your context…</AppText></View>}
     <View style={styles.composer}><TextInput accessibilityLabel="Message your coach" placeholder={`Ask ${coach} about your running…`} placeholderTextColor={colors.mutedInk} value={chat.active?.draft ?? ''} onChangeText={chat.setDraft} multiline maxLength={3000} style={styles.input} editable={!!chat.active} textAlignVertical="top" /><Pressable accessibilityRole="button" accessibilityLabel={chat.busy ? 'Cancel reply' : 'Send message'} disabled={!chat.busy && (!chat.consent.enabled || !chat.active?.draft.trim())} style={[styles.send, !chat.busy && (!chat.consent.enabled || !chat.active?.draft.trim()) && styles.disabled]} onPress={() => { if (chat.busy) chat.cancel(); else { nearBottom.current = true; void chat.send(); } }}><AppText style={styles.sendText}>{chat.busy ? 'Stop' : 'Send'}</AppText></Pressable></View>
   </KeyboardAvoidingView></SafeAreaView>;
 }

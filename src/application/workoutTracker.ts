@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { openAppDatabase } from '@/data/expoSqliteDatabase';
 import type { SqlDatabase } from '@/data/database';
 import { migrate } from '@/data/migrations';
@@ -114,9 +114,11 @@ async function ensureLocationPipelinePermissions() {
   const foreground = await Location.getForegroundPermissionsAsync();
   const foregroundPermission = foreground.granted ? foreground : await Location.requestForegroundPermissionsAsync();
   if (!foregroundPermission.granted) throw new Error('Location permission is required before a run can start. Enable location while using the app and try again.');
-  const background = await Location.getBackgroundPermissionsAsync();
-  const backgroundPermission = background.granted ? background : await Location.requestBackgroundPermissionsAsync();
-  if (!backgroundPermission.granted) throw new Error('Allow location all the time to keep recording when your screen is locked. On Android 11 or newer, choose this in Location settings.');
+  if (Platform.OS !== 'android') {
+    const background = await Location.getBackgroundPermissionsAsync();
+    const backgroundPermission = background.granted ? background : await Location.requestBackgroundPermissionsAsync();
+    if (!backgroundPermission.granted) throw new Error('Allow background location to keep recording when your screen is locked.');
+  }
   return androidLocationPrecision(foregroundPermission);
 }
 
@@ -279,9 +281,11 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
       const permission = foreground.granted ? foreground : await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) throw new Error('Location permission is required before a run can start. Enable it in system settings and try again.');
       locationPrecision = androidLocationPrecision(permission);
-      const background = await Location.getBackgroundPermissionsAsync();
-      const backgroundPermission = background.granted ? background : await Location.requestBackgroundPermissionsAsync();
-      if (!backgroundPermission.granted) throw new Error('Allow location all the time to keep recording when your screen is locked. On Android 11 or newer, choose this in Location settings.');
+      if (Platform.OS !== 'android') {
+        const background = await Location.getBackgroundPermissionsAsync();
+        const backgroundPermission = background.granted ? background : await Location.requestBackgroundPermissionsAsync();
+        if (!backgroundPermission.granted) throw new Error('Allow background location to keep recording when your screen is locked.');
+      }
       fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const acquired = acceptTrackPoint(emptyTrack(), trackPoint(fix), Date.now(), 2);
       if (!acquired.accepted) throw new Error('A reliable GPS fix is not available yet. Move to an open area and try again.');
@@ -308,7 +312,7 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
     if (!timerOnly) {
       try { await startLocationPipeline(); }
       catch (error) {
-        current = { ...current, session: transitionSession(current.session, 'pause', Date.now()), track: breakTrackSegment(current.track), message: 'Background location could not start. The workout is paused; grant location all the time and resume.' };
+        current = { ...current, session: transitionSession(current.session, 'pause', Date.now()), track: breakTrackSegment(current.track), message: 'Location recording could not start. The workout is paused; check location permission and resume.' };
         await checkpoint(current); await setGpsBindingLifecycle(current.session.id, current.session.ownerId, 'paused', current.session.segments.at(-1)?.endedAtMs ?? Date.now());
         throw error;
       }
@@ -470,12 +474,13 @@ export function handleTrackerAppStateChange(state: string): Promise<void> | void
     const saved = await syncTrackerFromPersistence();
     if (!saved || saved.timerOnly || saved.session.status !== 'recording') return;
     const attempt = refreshSequence; const revision = trackerRevision; const sessionId = saved.session.id;
-    let background: Location.LocationPermissionResponse;
-    try { background = await Location.getBackgroundPermissionsAsync(); }
-    catch (error) { refreshFailure('foreground_permission', error, attempt, Date.now(), revision, sessionId); throw error; }
-    if (!background.granted) return markRecordingInterrupted('Background location permission was removed. Recording stopped when Torto detected the change; GPS coverage before detection may be incomplete.');
-    try { const foreground = await Location.getForegroundPermissionsAsync(); recordGpsDiagnostic(saved.session.ownerId, sessionId, { atMs: Date.now(), kind: 'permission', permissionPrecision: androidLocationPrecision(foreground), sessionStartedAtMs: saved.session.startedAtMs ?? undefined }); }
-    catch (error) { refreshFailure('foreground_permission', error, attempt, Date.now(), revision, sessionId); throw error; }
+    let permission: Location.LocationPermissionResponse;
+    try {
+      const foreground = await Location.getForegroundPermissionsAsync();
+      permission = Platform.OS === 'android' ? foreground : await Location.getBackgroundPermissionsAsync();
+      recordGpsDiagnostic(saved.session.ownerId, sessionId, { atMs: Date.now(), kind: 'permission', permissionPrecision: androidLocationPrecision(foreground), sessionStartedAtMs: saved.session.startedAtMs ?? undefined });
+    } catch (error) { refreshFailure('foreground_permission', error, attempt, Date.now(), revision, sessionId); throw error; }
+    if (!permission.granted) return markRecordingInterrupted('Location permission was removed. Recording stopped when Torto detected the change; GPS coverage before detection may be incomplete.');
     let servicesEnabled: boolean;
     try { servicesEnabled = await Location.hasServicesEnabledAsync(); }
     catch (error) { refreshFailure('location_service', error, attempt, Date.now(), revision, sessionId); throw error; }

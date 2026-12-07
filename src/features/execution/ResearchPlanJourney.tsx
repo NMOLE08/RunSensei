@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Image, Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/design/components';
 import { colors } from '@/design/tokens';
+import { useFocusEffect } from 'expo-router';
+import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
+import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import { localDateOnly } from './viewModel';
 import type { ResearchPlanPresentation, ResearchPlanWorkout } from './researchPlanPresentation';
 import { journeyWorkoutSummary } from './workoutPresentation';
@@ -30,6 +33,7 @@ type Props = {
   selectedWeek: number;
   onWeekChange: (week: number) => void;
   leading?: ReactNode;
+  onLeadingVisibilityChange?: (visible: boolean) => void;
   footer?: ReactNode;
   primaryAction?: { label: string; onPress: () => void; disabled?: boolean };
   selectedWorkoutId?: string;
@@ -41,16 +45,24 @@ type Props = {
 };
 
 /** A navigable route through authored workouts. Position and bends are decorative. */
-export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading, footer, primaryAction, selectedWorkoutId, states, onSelectWorkout, onOpenWorkout, onLogResult, recoveryMessage }: Props) {
+export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading, onLeadingVisibilityChange, footer, primaryAction, selectedWorkoutId, states, onSelectWorkout, onOpenWorkout, onLogResult, recoveryMessage }: Props) {
+  const coach = useSelectedCoach();
+  const [focused, setFocused] = useState(false);
   const workouts = useMemo(() => [...plan.workouts].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), [plan.workouts]);
   const initial = workouts.find((item) => item.id === selectedWorkoutId) ?? workouts.find((item) => item.week === selectedWeek) ?? workouts[0];
   const [selectedId, setSelectedId] = useState(initial?.id ?? '');
   const [showSteps, setShowSteps] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => { setFocused(false); setDetailOpen(false); }; }, []));
   const [routeWidth, setRouteWidth] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(true);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const leadingHeight = useRef(0);
+  const scrollOffset = useRef(0);
+  const reportedLeadingVisibility = useRef<boolean | null>(null);
   const lastWeek = useRef(selectedWeek);
+  useEffect(() => { onLeadingVisibilityChange?.(!detailOpen && scrollOffset.current < leadingHeight.current); }, [detailOpen, onLeadingVisibilityChange]);
   const initialScroll = useRef(false);
   const chosen = workouts.find((item) => item.id === selectedId);
   const selected = chosen?.week === selectedWeek ? chosen : initial;
@@ -81,8 +93,17 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
     scrollRef.current?.scrollTo({ y: selectedIndex === 0 ? 0 : selectedIndex * ROW_HEIGHT + 80, animated: false });
   }, [contentHeight, routeWidth, selectedIndex]);
 
+  const reportLeadingVisibility = () => {
+    const visible = !detailOpen && scrollOffset.current < leadingHeight.current;
+    if (visible !== reportedLeadingVisibility.current) {
+      reportedLeadingVisibility.current = visible;
+      onLeadingVisibilityChange?.(visible);
+    }
+  };
+
   const select = (workout: ResearchPlanWorkout) => {
     setSelectedId(workout.id);
+    setDetailOpen(true);
     setShowSteps(false);
     onSelectWorkout?.(workout);
     if (workout.week !== selectedWeek && !onSelectWorkout) onWeekChange(workout.week);
@@ -97,19 +118,26 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
   };
 
   return <SafeAreaView edges={['left', 'right']} style={styles.screen}>
-    <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} onContentSizeChange={(_, height) => setContentHeight(height)} showsVerticalScrollIndicator={false}>
-      {leading}
+    <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} onContentSizeChange={(_, height) => setContentHeight(height)} showsVerticalScrollIndicator={false} scrollEventThrottle={16} onScroll={(event) => {
+      scrollOffset.current = event.nativeEvent.contentOffset.y;
+      reportLeadingVisibility();
+    }}>
+      {leading && <View onLayout={(event) => {
+        leadingHeight.current = event.nativeEvent.layout.height;
+        reportLeadingVisibility();
+      }}>{leading}</View>}
       <View style={styles.intro}>
         <AppText style={styles.eyebrow}>{plan.goalLabel.toUpperCase()} · TRAINING JOURNEY</AppText>
-        <AppText style={styles.heading}>Every run is a step forward.</AppText>
+        <AppText style={styles.heading}>One run at a time.</AppText>
         <AppText style={styles.introText}>{plan.weeks} weeks · {workouts.length} planned workouts</AppText>
       </View>
+      {primaryAction && <Pressable accessibilityRole="button" accessibilityLabel={primaryAction.label} accessibilityState={{ disabled: primaryAction.disabled }} disabled={primaryAction.disabled} onPress={primaryAction.onPress} style={[styles.detailAction, styles.primaryAction, primaryAction.disabled && styles.disabledAction]}><AppText style={[styles.detailActionText, styles.primaryActionText]}>{primaryAction.label}</AppText></Pressable>}
       <View style={styles.weekBar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous week" accessibilityState={{ disabled: selectedWeek <= 1 }} disabled={selectedWeek <= 1} onPress={() => jumpWeek(selectedWeek - 1)} style={styles.weekButton}><AppText style={styles.weekArrow}>‹</AppText></Pressable>
         <View style={styles.weekCopy}><AppText style={styles.weekTitle}>Week {selectedWeek} of {plan.weeks}</AppText></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Next week" accessibilityState={{ disabled: selectedWeek >= plan.weeks }} disabled={selectedWeek >= plan.weeks} onPress={() => jumpWeek(selectedWeek + 1)} style={styles.weekButton}><AppText style={styles.weekArrow}>›</AppText></Pressable>
       </View>
-      <View style={[styles.map, { height: Math.max(1, (workouts.length - 1) * ROW_HEIGHT + NODE_CENTER_Y + 380) }]} onLayout={(event) => setRouteWidth(event.nativeEvent.layout.width)}>
+      <View style={[styles.map, { height: Math.max(1, (workouts.length - 1) * ROW_HEIGHT + NODE_CENTER_Y + 120) }]} onLayout={(event) => setRouteWidth(event.nativeEvent.layout.width)}>
         {routeWidth > 0 && workouts.slice(0, -1).map((workout, index) => {
           const x1 = centerX(index, routeWidth);
           const x2 = centerX(index + 1, routeWidth);
@@ -131,7 +159,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
           const weekStart = index === 0 || workouts[index - 1]?.week !== workout.week;
           return <View key={workout.id} style={[styles.stopRow, { top: index * ROW_HEIGHT + NODE_CENTER_Y - NODE_SIZE / 2, left: routeWidth ? centerX(index, routeWidth) - 64 : 0 }]}>
             {weekStart && <AppText style={styles.sectionLabel}>WEEK {workout.week}</AppText>}
-            <Pressable accessibilityRole="button" accessibilityLabel={`Workout stop ${index + 1} of ${workouts.length}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${states?.[workout.id] ? `, ${statusLabel(states[workout.id])}` : ''}${next ? ', next scheduled workout' : ''}${active ? ', selected' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Shows this workout's details below the course" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, states?.[workout.id] === 'completed' && styles.stopComplete, states?.[workout.id] === 'partial' && styles.stopPartial, states?.[workout.id] === 'skipped' && styles.stopSkipped, states?.[workout.id] === 'past_unresolved' && styles.stopReview, active && styles.stopSelected, next && !active && styles.stopNext, pressed && styles.stopPressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Workout stop ${index + 1} of ${workouts.length}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${states?.[workout.id] ? `, ${statusLabel(states[workout.id])}` : ''}${next ? ', next scheduled workout' : ''}${active ? ', selected' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Opens this workout card" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, states?.[workout.id] === 'completed' && styles.stopComplete, states?.[workout.id] === 'partial' && styles.stopPartial, states?.[workout.id] === 'skipped' && styles.stopSkipped, states?.[workout.id] === 'past_unresolved' && styles.stopReview, active && styles.stopSelected, next && !active && styles.stopNext, pressed && styles.stopPressed]}>
               <AppText style={[styles.stopNumber, active && styles.stopNumberSelected]}>{states?.[workout.id] === 'completed' ? '✓' : index + 1}</AppText>
             </Pressable>
             <AppText numberOfLines={2} style={styles.stopName}>{workout.title}</AppText>
@@ -141,20 +169,31 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
       </View>
       {footer}
     </ScrollView>
-    {selected && <View style={styles.detail}>
+    {selected && <Modal visible={detailOpen} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => setDetailOpen(false)}>
+      <View style={styles.sheet}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close workout card" onPress={() => setDetailOpen(false)} style={styles.backdrop} />
+        <View accessibilityViewIsModal style={styles.detail}>
+          <View style={styles.detailTop}><AppText style={styles.detailWeek}>WEEK {selected.week} · WORKOUT {selectedIndex + 1}</AppText><Pressable accessibilityRole="button" accessibilityLabel="Close workout card" onPress={() => setDetailOpen(false)} style={styles.close}><AppText style={styles.closeText}>×</AppText></Pressable></View>
+          <ScrollView contentContainerStyle={styles.detailContent} showsVerticalScrollIndicator={false}>
       {recoveryMessage && <AppText style={styles.recoveryMessage}>{recoveryMessage}</AppText>}
-      <View style={styles.detailTop}><AppText style={styles.detailEyebrow}>STOP {selectedIndex + 1} OF {workouts.length} · {fullDate(selected.date)}</AppText><AppText style={styles.detailWeek}>WEEK {selected.week}</AppText></View>
-      <AppText style={styles.detailTitle}>{selected.title}</AppText>
+      <AppText style={styles.detailEyebrow}>{fullDate(selected.date)}</AppText>
+      <View style={styles.workoutHero}>
+        <View style={styles.workoutCopy}><AppText style={styles.detailTitle}>{selected.title}</AppText><AppText style={styles.heroTarget}>{selected.target ?? journeyWorkoutSummary(selected)}</AppText></View>
+        {coach && <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation key={selected.id} coach={coach} kind="waiting" active={detailOpen && focused} /></View>}
+      </View>
       {states?.[selected.id] && <AppText style={styles.detailStatus}>{statusLabel(states[selected.id])}</AppText>}
-      <AppText style={styles.detailTarget}>{[...new Set([selected.target, journeyWorkoutSummary(selected)].filter(Boolean))].join(' · ')}</AppText>
+      {journeyWorkoutSummary(selected) && journeyWorkoutSummary(selected) !== selected.target && <AppText style={styles.detailTarget}>{journeyWorkoutSummary(selected)}</AppText>}
       {selected.paceGuidance && <AppText style={styles.detailPace}>{selected.paceGuidance}</AppText>}
       {selected.effortCue && <AppText style={styles.detailPace}>Effort · {selected.effortCue}</AppText>}
-      {onOpenWorkout && <Pressable accessibilityRole="button" accessibilityLabel={`Open ${selected.title} workout`} onPress={() => onOpenWorkout(selected)} style={[styles.detailAction, styles.primaryAction]}><AppText style={styles.detailActionText}>Open full workout ›</AppText></Pressable>}
-      {onLogResult && <Pressable accessibilityRole="button" accessibilityLabel={`Log result for ${selected.title}`} onPress={() => onLogResult(selected)} style={styles.logAction}><AppText style={styles.logActionText}>Log result ›</AppText></Pressable>}
-      {primaryAction && <Pressable accessibilityRole="button" accessibilityLabel={primaryAction.label} accessibilityState={{ disabled: primaryAction.disabled }} disabled={primaryAction.disabled} onPress={primaryAction.onPress} style={[styles.detailAction, styles.primaryAction, primaryAction.disabled && styles.disabledAction]}><AppText style={styles.detailActionText}>{primaryAction.label}</AppText></Pressable>}
+      {onOpenWorkout && <Pressable accessibilityRole="button" accessibilityLabel={`Open ${selected.title} workout`} onPress={() => { setDetailOpen(false); onOpenWorkout(selected); }} style={[styles.detailAction, styles.primaryAction]}><AppText style={[styles.detailActionText, styles.primaryActionText]}>Open workout ›</AppText></Pressable>}
+      {onLogResult && <Pressable accessibilityRole="button" accessibilityLabel={`Log result for ${selected.title}`} onPress={() => { setDetailOpen(false); onLogResult(selected); }} style={styles.logAction}><AppText style={styles.logActionText}>Log result ›</AppText></Pressable>}
+      {primaryAction && <Pressable accessibilityRole="button" accessibilityLabel={primaryAction.label} accessibilityState={{ disabled: primaryAction.disabled }} disabled={primaryAction.disabled} onPress={primaryAction.onPress} style={[styles.detailAction, styles.primaryAction, primaryAction.disabled && styles.disabledAction]}><AppText style={[styles.detailActionText, styles.primaryActionText]}>{primaryAction.label}</AppText></Pressable>}
       <Pressable accessibilityRole="button" accessibilityLabel={showSteps ? 'Hide workout steps' : 'Show workout steps'} accessibilityState={{ expanded: showSteps }} onPress={() => setShowSteps((value) => !value)} style={styles.detailAction}><AppText style={styles.detailActionText}>{showSteps ? 'Hide workout steps' : 'See workout steps'} {showSteps ? '⌃' : '⌄'}</AppText></Pressable>
-      {showSteps && <ScrollView style={styles.steps} nestedScrollEnabled>{selected.timeline.map((section) => <View key={section.id} style={styles.stepSection}><AppText style={styles.stepHeading}>{section.title}</AppText>{section.rows.map((row) => <View key={row.id} style={styles.stepRow}><AppText style={styles.stepPrimary}>{row.primary}</AppText>{row.secondary && <AppText style={styles.stepSecondary}>{row.secondary}</AppText>}</View>)}</View>)}</ScrollView>}
-    </View>}
+      {showSteps && <View style={styles.steps}>{selected.timeline.map((section) => <View key={section.id} style={styles.stepSection}><AppText style={styles.stepHeading}>{section.title}</AppText>{section.rows.map((row) => <View key={row.id} style={styles.stepRow}><AppText style={styles.stepPrimary}>{row.primary}</AppText>{row.secondary && <AppText style={styles.stepSecondary}>{row.secondary}</AppText>}</View>)}</View>)}</View>}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>}
   </SafeAreaView>;
 }
 
@@ -176,10 +215,19 @@ const styles = StyleSheet.create({
   stopSelected: { backgroundColor: colors.butter, borderColor: colors.coral, borderWidth: 5, elevation: 10 }, stopNext: { borderColor: colors.butter }, stopPressed: { opacity: 0.75 },
   stopComplete: { backgroundColor: '#65735B', borderColor: '#B8C2B2' }, stopPartial: { backgroundColor: colors.butter }, stopSkipped: { backgroundColor: '#4A4F49', borderColor: '#B8C2B2' }, stopReview: { borderColor: colors.coral },
   stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberSelected: { color: '#202522' }, stopName: { backgroundColor: '#202722', borderRadius: 7, color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { color: colors.butter, fontSize: 9, fontWeight: '800', marginTop: 2 },
-  detail: { backgroundColor: colors.surface, borderColor: colors.butter, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, elevation: 16, gap: 6, maxHeight: '55%', paddingBottom: 12, paddingHorizontal: 20, paddingTop: 15 },
-  detailTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: 6 }, detailEyebrow: { color: colors.butter, flex: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }, detailWeek: { color: colors.mutedInk, fontSize: 10, fontWeight: '700' }, detailTitle: { color: colors.ink, fontSize: 22, fontWeight: '800' }, detailTarget: { color: colors.ink, fontSize: 14, lineHeight: 20 }, detailPace: { color: colors.mutedInk, fontSize: 13, lineHeight: 18 },
-  detailAction: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: 12, justifyContent: 'center', marginTop: 5, minHeight: 44 }, detailActionText: { color: '#202522', fontSize: 15, fontWeight: '800' },
-  primaryAction: { backgroundColor: colors.butter }, disabledAction: { opacity: 0.5 },
+  sheet: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+  backdrop: { flex: 1 },
+  close: { alignItems: 'center', justifyContent: 'center', minHeight: 48, minWidth: 48 },
+  closeText: { color: colors.mutedInk, fontSize: 30 },
+  detail: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '78%', paddingHorizontal: 24, paddingTop: 8 },
+  workoutHero: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  workoutCopy: { flex: 1, gap: 12 },
+  coach: { width: 100, height: 144 },
+  heroTarget: { color: colors.ink, fontSize: 24, lineHeight: 30, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  detailContent: { gap: 12, paddingBottom: 36 },
+  detailTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: 6 }, detailEyebrow: { color: colors.butter, flex: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }, detailWeek: { color: colors.mutedInk, fontSize: 10, fontWeight: '700' }, detailTitle: { color: colors.ink, fontSize: 30, lineHeight: 36, letterSpacing: -0.8, fontWeight: '800' }, detailTarget: { color: colors.ink, fontSize: 14, lineHeight: 20 }, detailPace: { color: colors.mutedInk, fontSize: 13, lineHeight: 18 },
+  detailAction: { alignItems: 'center', backgroundColor: colors.canvasRaised, borderRadius: 16, justifyContent: 'center', marginTop: 5, minHeight: 44 }, detailActionText: { color: colors.ink, fontSize: 15, fontWeight: '800' },
+  primaryAction: { backgroundColor: colors.butter }, primaryActionText: { color: colors.onAccent }, disabledAction: { opacity: 0.5 },
   logAction: { alignItems: 'center', borderColor: colors.butter, borderRadius: 12, borderWidth: 1, justifyContent: 'center', minHeight: 44 }, logActionText: { color: colors.ink, fontSize: 15, fontWeight: '700' }, detailStatus: { color: colors.butter, fontSize: 11, fontWeight: '800' }, recoveryMessage: { color: colors.butter, fontSize: 13, fontWeight: '700' },
   steps: { borderTopColor: colors.divider, borderTopWidth: 1, marginTop: 6 }, stepSection: { gap: 5, paddingTop: 10 }, stepHeading: { color: colors.butter, fontSize: 13, fontWeight: '800' }, stepRow: { gap: 2 }, stepPrimary: { color: colors.ink, fontSize: 14, fontWeight: '700' }, stepSecondary: { color: colors.mutedInk, fontSize: 12, lineHeight: 17 },
 });
