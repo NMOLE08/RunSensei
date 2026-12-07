@@ -36,17 +36,19 @@ class ReminderOverlayService : Service() {
   private var id = ""
   private var token = ""
   private var acted = false
-  private val timeout = Runnable { close() }
+  private val timeout = Runnable { dismissAndClose() }
   private val check = object : Runnable {
     override fun run() {
-      if (current() == null) close() else handler.postDelayed(this, 500)
+      if (current() == null) close(fallback = needsNotificationFallback()) else handler.postDelayed(this, 500)
     }
   }
   private val changed = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-      if (intent.action == Intent.ACTION_SCREEN_OFF || current() == null) close()
+      if (intent.action == Intent.ACTION_SCREEN_OFF) close(fallback = true)
+      else if (current() == null) close(fallback = needsNotificationFallback())
     }
   }
+  private fun needsNotificationFallback() = !Settings.canDrawOverlays(this) || getSystemService(KeyguardManager::class.java).isKeyguardLocked
   private fun current(): ReminderPayload? {
     if (acted || !engine.alarmStyle() || getSystemService(KeyguardManager::class.java).isKeyguardLocked || !Settings.canDrawOverlays(this)) return null
     return engine.ringing(id, token)
@@ -61,12 +63,17 @@ class ReminderOverlayService : Service() {
   }
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     // Foreground status is bounded to two minutes, below Android's shortService limit.
+    removeWindow()
+    acted = false
+    id = intent?.getStringExtra("id") ?: ""
+    token = intent?.getStringExtra("token") ?: ""
     try {
       val manager = getSystemService(NotificationManager::class.java)
-      val channel = "torto-reminder-display"
-      if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "Coach reminder display", NotificationManager.IMPORTANCE_LOW).apply {
+      val channel = "torto-reminder-display-v2"
+      if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "Coach reminder display", NotificationManager.IMPORTANCE_MIN).apply {
         setSound(null, null)
         enableVibration(false)
+        setShowBadge(false)
       })
       val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel) else Notification.Builder(this)
       val notification = builder.setSmallIcon(R.drawable.torto_reminder_icon).setContentTitle("Torto coach reminder")
@@ -74,11 +81,7 @@ class ReminderOverlayService : Service() {
         .setVisibility(Notification.VISIBILITY_PRIVATE).build()
       if (Build.VERSION.SDK_INT >= 34) startForeground(FOREGROUND_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
       else startForeground(FOREGROUND_ID, notification)
-      removeWindow()
-      acted = false
-      id = intent?.getStringExtra("id") ?: ""
-      token = intent?.getStringExtra("token") ?: ""
-      if (Build.VERSION.SDK_INT < 26 || current() == null) { close(); return START_NOT_STICKY }
+      if (Build.VERSION.SDK_INT < 26 || current() == null) { close(fallback = true); return START_NOT_STICKY }
       val themed = ContextThemeWrapper(this, R.style.TortoReminderOverlayTheme)
       val displayedId = id
       val displayedToken = token
@@ -115,13 +118,13 @@ class ReminderOverlayService : Service() {
       handler.postDelayed(timeout, minOf(120_000L, engine.remainingLifetime(id).coerceAtLeast(0)))
       handler.post(check)
     } catch (_: Exception) {
-      // The original actionable alarm notification remains if Android rejects the service/window.
-      close()
+      // Posting is deferred until display actually fails, so successful overlays have no duplicate banner.
+      close(fallback = true)
     }
     return START_NOT_STICKY
   }
   private fun perform(action: String) {
-    if (root == null || current() == null) { close(); return }
+    if (root == null || current() == null) { close(fallback = needsNotificationFallback()); return }
     val payload = engine.act(id, token, action) ?: run { close(); return }
     acted = true
     if (action == "open" && engine.owner() == payload.owner && !getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
@@ -149,7 +152,8 @@ class ReminderOverlayService : Service() {
     }
     web = null
   }
-  private fun close() {
+  private fun close(fallback: Boolean = false) {
+    if (fallback) engine.showNotificationFallback(id, token)
     acted = true
     handler.removeCallbacks(timeout)
     handler.removeCallbacks(check)
@@ -157,8 +161,13 @@ class ReminderOverlayService : Service() {
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
-  override fun onTimeout(startId: Int) { close() }
-  override fun onTimeout(startId: Int, fgsType: Int) { close() }
+  private fun dismissAndClose() {
+    // An exhausted display lifetime is consumed silently, never left ringing without a UI.
+    engine.act(id, token, "dismiss")
+    close()
+  }
+  override fun onTimeout(startId: Int) { dismissAndClose() }
+  override fun onTimeout(startId: Int, fgsType: Int) { dismissAndClose() }
   override fun onDestroy() {
     acted = true
     handler.removeCallbacksAndMessages(null)

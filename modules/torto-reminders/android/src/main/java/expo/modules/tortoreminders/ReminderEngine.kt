@@ -174,6 +174,23 @@ internal class ReminderEngine(context: Context) {
     }
     record.put("state", "ringing").put("shownAt", now); save(all)
     armExpiry(id, record)
+    val unlocked = !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    val overlay = alarmStyle() && unlocked && Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)
+    if (overlay) {
+      // A successful direct overlay owns presentation; never post a competing heads-up banner.
+      notifications.cancel(id, 1)
+      runCatching { context.startForegroundService(Intent(context, ReminderOverlayService::class.java).putExtra("id", id).putExtra("token", token)) }
+        .onFailure { showNotificationFallback(id, token) }
+    } else showNotificationFallback(id, token)
+    val process = ActivityManager.RunningAppProcessInfo(); ActivityManager.getMyMemoryState(process)
+    if (!overlay && alarmStyle() && foreground && process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
+      runCatching { context.startActivity(activityIntent(id, record).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+  }
+  /** A display failure may fall back only while this exact reminder is still actionable. */
+  fun showNotificationFallback(id: String, token: String) = synchronized(lock) {
+    val payload = ringing(id, token) ?: return@synchronized
+    val record = records().optJSONObject(id) ?: return@synchronized
     channel()
     val show = PendingIntent.getActivity(context, 0, activityIntent(id, record), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val public = builder().setSmallIcon(R.drawable.torto_reminder_icon).setContentTitle("Torto run reminder").setContentText("Your workout is ready").build()
@@ -184,19 +201,9 @@ internal class ReminderEngine(context: Context) {
       .setAutoCancel(false).setPriority(Notification.PRIORITY_HIGH)
       .addAction(Notification.Action.Builder(null, "Snooze 10 min", broadcast(id, record, "snooze")).build())
       .addAction(Notification.Action.Builder(null, "Dismiss", broadcast(id, record, "dismiss")).build())
-    if (Build.VERSION.SDK_INT >= 26) notification.setTimeoutAfter(ReminderPolicy.RINGING_LIFETIME_MS)
+    if (Build.VERSION.SDK_INT >= 26) notification.setTimeoutAfter(remainingLifetime(id).coerceAtLeast(1))
     if (alarmStyle() && context.getSystemService(KeyguardManager::class.java).isKeyguardLocked && capabilities()["fullScreen"] == true) notification.setFullScreenIntent(show, true)
     if (capabilities()["notifications"] == true) runCatching { notifications.notify(id, 1, notification.build()) }
-    val unlocked = !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-    val overlay = alarmStyle() && unlocked && Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)
-    if (overlay) {
-      // An exact user-requested alarm may start this short service; denied starts retain the notification.
-      runCatching { context.startForegroundService(Intent(context, ReminderOverlayService::class.java).putExtra("id", id).putExtra("token", token)) }
-    }
-    val process = ActivityManager.RunningAppProcessInfo(); ActivityManager.getMyMemoryState(process)
-    if (!overlay && alarmStyle() && foreground && process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-      runCatching { context.startActivity(activityIntent(id, record).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
   }
   private fun armExpiry(id: String, record: JSONObject) {
     alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, record.getLong("shownAt") + ReminderPolicy.RINGING_LIFETIME_MS, broadcast(id, record, "expire"))
