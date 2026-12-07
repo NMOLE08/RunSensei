@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/design/components';
@@ -11,6 +11,7 @@ import { TrackerHomeView } from './TrackerHomeView';
 import { useTrackerUnits } from './useTrackerUnits';
 import { trackerColors as t } from './trackerTheme';
 import { preparedCalendarWorkouts, selectCalendarDay } from './trainingDay';
+import { recoverTracker, startTracker } from '@/application/workoutTracker';
 
 function localDate(value: Date) { return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`; }
 function weekStartDate(value: Date) { const start = new Date(value.getFullYear(), value.getMonth(), value.getDate()); const day = (start.getDay() + 6) % 7; start.setDate(start.getDate() - day); return start; }
@@ -21,7 +22,28 @@ export function TrackerHome() {
   const { reload: reloadPlanAvailability } = planAvailability;
   const hasFocused = useRef(false);
   const isFocused = useRef(false);
+  const startingRef = useRef(false);
+  const [mode, setMode] = useState<'run' | 'walk'>('run');
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
   const { units, status: unitStatus } = useTrackerUnits();
+
+  const start = async () => {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
+    setStartError(null);
+    try {
+      if (!await recoverTracker()) await startTracker({ mode, timerOnly: false });
+      if (!await recoverTracker()) throw new Error('The workout could not be opened. Please try again.');
+      router.push('/run?direct=1' as Href);
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : 'The workout could not start. Please try again.');
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -52,8 +74,11 @@ export function TrackerHome() {
     summary={{ distanceMeters: gpsDistance, averagePaceSecPerKm: gpsDistance > 0 && gpsActiveSeconds > 0 ? gpsActiveSeconds * 1000 / gpsDistance : null, runs: thisWeek.filter(item => item.mode === 'run').length, walks: thisWeek.filter(item => item.mode === 'walk').length, activeSeconds: thisWeek.reduce((total, item) => total + item.activeSeconds, 0) }}
     summaryStatus={history.status}
     units={units}
-    onStartRun={() => router.push('/run?mode=run' as Href)}
-    onStartWalk={() => router.push('/run?mode=walk' as Href)}
+    mode={mode}
+    onModeChange={(value) => { setMode(value); setStartError(null); }}
+    onStart={() => { void start(); }}
+    starting={starting}
+    startError={startError}
     onHistory={() => router.push('/history' as Href)}
     onRetry={history.reload}
   >

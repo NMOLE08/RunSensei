@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { discardTracker, finishTracker, pauseTracker, recoverTracker, resumeTracker, startTracker, subscribeTracker, type TrackerSnapshot } from '@/application/workoutTracker';
 import { AppText } from '@/design/components';
@@ -15,7 +15,7 @@ import { LiveWorkoutControls, LiveWorkoutDashboard } from '@/features/execution/
 import { LiveWorkoutScreen } from '@/features/execution/LiveWorkoutScreen';
 
 export default function RunScreen() {
-  const params = useLocalSearchParams<{ mode?: string; researchBlockId?: string; assignmentId?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; direct?: string; researchBlockId?: string; assignmentId?: string }>();
   const { units } = useTrackerUnits();
   const [recovering, setRecovering] = useState(true);
   const [recoveryFailed, setRecoveryFailed] = useState(false);
@@ -27,7 +27,14 @@ export default function RunScreen() {
   const working = workingAction !== null;
   const operation = useRef(false);
   const recover = async () => { setRecovering(true); setRecoveryFailed(false); setError(null); try { const value = await recoverTracker(); setTracker(value); } catch { setRecoveryFailed(true); setError('The saved recording could not be recovered. Retry before starting a new activity.'); } finally { setRecovering(false); } };
-  useEffect(() => { let active = true; const unsubscribe = subscribeTracker(value => { if (active) setTracker(value); }); void recoverTracker().then(value => { if (active) setTracker(value); }).catch(() => { if (active) { setRecoveryFailed(true); setError('The saved recording could not be recovered. Retry before starting a new activity.'); } }).finally(() => { if (active) setRecovering(false); }); const timer = setInterval(() => setNow(Date.now()), 1000); return () => { active = false; unsubscribe(); clearInterval(timer); }; }, []);
+  useEffect(() => {
+    let active = true;
+    let latest: TrackerSnapshot | null = null;
+    const unsubscribe = subscribeTracker(value => { latest = value; if (active) { setTracker(value); if (value) setRecovering(false); } });
+    if (!latest) void recoverTracker().then(value => { if (active) setTracker(value); }).catch(() => { if (active && !latest) { setRecoveryFailed(true); setError('The saved recording could not be recovered. Retry before starting a new activity.'); } }).finally(() => { if (active) setRecovering(false); });
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => { active = false; unsubscribe(); clearInterval(timer); };
+  }, []);
   const run = async (action: () => Promise<void>, phase: Exclude<TrackerUiOperation, null>) => { if (operation.current) return; operation.current = true; setWorkingAction(phase); setError(null); try { await action(); } catch (caught) { setError(caught instanceof Error ? caught.message : 'The recording could not be updated.'); } finally { operation.current = false; setWorkingAction(null); } };
   const start = () => run(() => startTracker({ mode, timerOnly: false, ...(experimental5kPreviewEnabled && params.researchBlockId && params.assignmentId ? { researchCheckIn: { blockId: params.researchBlockId, assignmentId: params.assignmentId } } : {}) }), 'starting');
   const finish = () => run(async () => {
@@ -40,14 +47,36 @@ export default function RunScreen() {
   const discard = () => Alert.alert('Discard this recording?', 'The run will not appear in local History.', [{ text: 'Keep recording', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { void run(async () => { await discardTracker(); router.replace('/'); }, 'discarding'); } }]);
   const metrics = tracker ? liveRunMetrics(tracker, now) : null;
   if (tracker && metrics) {
-    return <LiveWorkoutScreen key={tracker.session.id} controls={<LiveWorkoutControls metrics={metrics} operation={workingAction} onPause={() => { void run(pauseTracker, 'pausing'); }} onResume={() => { void run(resumeTracker, 'resuming'); }} onFinish={() => { void finish(); }} />}>
+    return <LiveWorkoutScreen key={tracker.session.id} controls={<View style={styles.recordingActions}>
+      <LiveWorkoutControls metrics={metrics} operation={workingAction} onPause={() => { void run(pauseTracker, 'pausing'); }} onResume={() => { void run(resumeTracker, 'resuming'); }} onFinish={() => { void finish(); }} />
+      <Pressable disabled={working} accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: working }} onPress={discard} style={({ pressed }) => [styles.discard, pressed && styles.discardPressed, working && styles.discardDisabled]}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>
+    </View>}>
       <LiveWorkoutDashboard metrics={metrics} units={units} timerOnly={tracker.timerOnly} operation={workingAction} onFinish={() => { void finish(); }} showControls={false} />
       {tracker.message && <AppText accessibilityLiveRegion="polite" style={styles.liveMessage}>{tracker.message}</AppText>}
       {error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
-      <Pressable disabled={working} accessibilityRole="button" accessibilityLabel="Discard recording" onPress={discard} style={styles.discard}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>
+    </LiveWorkoutScreen>;
+  }
+  if (params.direct === '1') {
+    return <LiveWorkoutScreen key="opening" controls={null}>
+      <View style={styles.opening}>
+        <AppText style={styles.openingText}>{recovering ? 'Opening your workout…' : error ?? 'This workout is no longer active.'}</AppText>
+        {!recovering && <Pressable accessibilityRole="button" accessibilityLabel={recoveryFailed ? 'Try opening workout again' : 'Return to Tracker'} onPress={() => { if (recoveryFailed) void recover(); else router.replace('/tracker' as Href); }} style={styles.openingAction}><AppText style={styles.openingActionText}>{recoveryFailed ? 'Try again' : 'Return to Tracker'}</AppText></Pressable>}
+      </View>
     </LiveWorkoutScreen>;
   }
   return <LiveWorkoutScreen key="setup" controls={null}><TrackerSetup mode={mode} onModeChange={setMode} onStart={() => { if (!recovering && !recoveryFailed) void start(); }} onBack={() => router.back()} working={working} recovering={recovering} recoveryFailed={recoveryFailed} onRetry={() => { void recover(); }} error={error} /></LiveWorkoutScreen>;
 }
 
-const styles = StyleSheet.create({ error: { color: trackerColors.danger, paddingVertical: 12 }, liveMessage: { color: trackerColors.muted, paddingVertical: 12 }, discard: { alignItems: 'center', minHeight: 48, justifyContent: 'center' }, discardText: { color: trackerColors.muted, fontSize: 13 } });
+const styles = StyleSheet.create({
+  error: { color: trackerColors.danger, paddingVertical: 12 },
+  opening: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20, paddingHorizontal: 24 },
+  openingText: { color: trackerColors.text, fontSize: 18, textAlign: 'center' },
+  openingAction: { minHeight: 48, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 12, backgroundColor: trackerColors.surface },
+  openingActionText: { color: trackerColors.text, fontSize: 16, fontWeight: '700' },
+  liveMessage: { color: trackerColors.muted, paddingVertical: 12 },
+  recordingActions: { gap: 10 },
+  discard: { alignItems: 'center', backgroundColor: trackerColors.surface, borderColor: trackerColors.danger, borderRadius: 16, borderWidth: 1, justifyContent: 'center', minHeight: 52, paddingHorizontal: 16 },
+  discardText: { color: trackerColors.text, fontSize: 15, fontWeight: '700' },
+  discardPressed: { opacity: .8 },
+  discardDisabled: { opacity: .5 },
+});
