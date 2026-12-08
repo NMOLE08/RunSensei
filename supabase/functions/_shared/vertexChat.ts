@@ -1,5 +1,8 @@
 import { partialChatParagraphs, readChatSse } from './chatStream.ts';
 export { partialChatParagraphs } from './chatStream.ts';
+export const DEFAULT_CHAT_MODEL = 'gemini-3.5-flash-lite';
+export const resolveChatModel = (configured?: string) => configured?.trim() || DEFAULT_CHAT_MODEL;
+
 /** Shared Vertex transport for Expo Preview and the Supabase adapter. */
 export function chatGenerationConfig(model: string, thinking?: 'default' | 'low') {
   const stringList = { type: 'ARRAY', items: { type: 'STRING' } };

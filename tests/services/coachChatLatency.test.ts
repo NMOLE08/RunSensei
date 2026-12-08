@@ -1,6 +1,6 @@
 import { buildSeededChatEvidence } from '../../supabase/functions/_shared/coachChatSeed';
 import { createCoachChatHandler, type CoachChatDependencies } from '../../supabase/functions/_shared/coachChatRequest';
-import { chatGenerationConfig, generateVertexChat, partialChatParagraphs } from '../../supabase/functions/_shared/vertexChat';
+import { chatGenerationConfig, generateVertexChat, partialChatParagraphs, resolveChatModel } from '../../supabase/functions/_shared/vertexChat';
 import { savedWorkoutLookup } from '../../supabase/functions/_shared/savedWorkoutLookup';
 const evidence = buildSeededChatEvidence(Date.now());
 const answer = { paragraphs: ['Keep your next run comfortable.'], factIds: ['next_duration'], sourceIds: ['workout:demo_next'], suggestedQuestions: [] };
@@ -8,6 +8,11 @@ function dependencies(): CoachChatDependencies {
   return { verify: async () => 'runner', configured: () => true, reserve: async () => ({ kind: 'reserved' }), history: jest.fn(async () => []), complete: jest.fn(async () => true), fail: jest.fn(async () => undefined), remove: async () => undefined, generate: jest.fn(async (_system, _input, _signal, onText) => { onText?.('Keep your next run'); return answer; }) };
 }
 const request = (message: string, stream = false) => new Request('https://example.test/chat', { method: 'POST', headers: { Authorization: 'Bearer test', 'Content-Type': 'application/json', ...(stream ? { Accept: 'text/event-stream' } : {}) }, body: JSON.stringify({ action: 'send', conversationId: 'chat', requestId: 'request', message, evidence }) });
+test('defaults chat to Flash-Lite while preserving an explicit server override', () => {
+  expect(resolveChatModel()).toBe('gemini-3.5-flash-lite');
+  expect(resolveChatModel(' ')).toBe('gemini-3.5-flash-lite');
+  expect(resolveChatModel('gemini-3.8-flash')).toBe('gemini-3.8-flash');
+});
 test('uses LOW only for a model with verified support and keeps unrecognized models at their defaults', () => {
   expect(chatGenerationConfig('gemini-3.8-flash', 'low').thinkingConfig).toEqual({ thinkingLevel: 'LOW' });
   expect(chatGenerationConfig('unreviewed-model', 'low').thinkingConfig).toBeUndefined();

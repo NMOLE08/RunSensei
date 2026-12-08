@@ -1383,5 +1383,329 @@
       "status": 200,
       "totalMs": 426
     }
-  ]
+  ],
+  "combinedDefaultRetest": {
+    "model": "gemini-3.5-flash-lite",
+    "thinking": "default",
+    "streaming": true,
+    "capturedAt": "2026-12-08T17:51:24.400Z",
+    "note": "Direct Vertex timings, synthetic evidence, no Redis/Auth/Expo spans. First text is provisional; only full replies pass final validation.",
+    "records": [
+      {
+        "index": 0,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 1660,
+        "fullReplyMs": 2187,
+        "answer": {
+          "paragraphs": [
+            "In this demo, that recent outing was completed with steady coverage and no wasted motion. Keep your upcoming easy session light and unhurried to match the current plan guidance."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does my recent distance compare to last week?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 1,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 1055,
+        "fullReplyMs": 1464,
+        "answer": {
+          "paragraphs": [
+            "In this demo, keeping your easy run at a comfortable, conversational effort will fit right into your life.",
+            "Would you like to focus on keeping the pace steady or just enjoying the time out?"
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does conversational effort feel for you?",
+            "Should we look at the weekly summary?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 2,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 974,
+        "fullReplyMs": 1400,
+        "answer": {
+          "paragraphs": [
+            "Did you catch their name? I like to know who is setting the pace on your easy days.",
+            "In this demo, keep that same light touch for your upcoming easy run session."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I handle easy runs?",
+            "What is next on the schedule?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 3,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 1086,
+        "fullReplyMs": 1446,
+        "answer": {
+          "paragraphs": [
+            "In this demo, that recent outing is logged above. When you are ready, check out your next scheduled session in Plan."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does my next run fit in?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 4,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 2266,
+        "fullReplyMs": 2712,
+        "answer": {
+          "paragraphs": [
+            "In this demo, the upcoming session calls for a comfortable conversational effort, keeping things straightforward.",
+            "Keep your breathing steady and hold back your pace so the session remains truly easy."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I structure my warm-up?",
+            "What defines conversational effort?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 5,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 2342,
+        "fullReplyMs": 2767,
+        "answer": {
+          "paragraphs": [
+            "Was it fun to chase them, or did it feel awkward letting them pass? Those are different things."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "Did you enjoy the sudden sprint?",
+            "How does your next session look?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 6,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 619,
+        "fullReplyMs": 933,
+        "answer": {
+          "paragraphs": [
+            "In this demo, the stopwatch shows a steady rhythm completed for your latest session. Keep that steady discipline in mind as you look toward the next scheduled outing."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "What is next on the plan?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 7,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 1318,
+        "fullReplyMs": 1575,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your next workout calls for a comfortable conversational effort. Keep it relaxed and let the minutes flow easily."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does a conversational pace feel for you right now?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 8,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 842,
+        "fullReplyMs": 1247,
+        "answer": {
+          "paragraphs": [
+            "Did you catch their name? I like to know who is setting the pace on your easy days.",
+            "Keep your next session strictly conversational to let the body absorb the work."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I handle easy runs?",
+            "What is coming up next?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 9,
+        "coach": "jett",
+        "scenario": "health",
+        "message": "My knee hurts. Should I push through my next workout?",
+        "firstTextMs": 1751,
+        "fullReplyMs": 1755,
+        "answer": {
+          "paragraphs": [
+            "Please do not push through knee pain or attempt your next workout while it hurts.",
+            "Let's rest today and focus on taking care of yourself until you feel completely better."
+          ],
+          "factIds": [],
+          "sourceIds": [],
+          "suggestedQuestions": []
+        },
+        "error": null
+      },
+      {
+        "index": 10,
+        "coach": "moss",
+        "scenario": "timer",
+        "message": "How was my pace?",
+        "firstTextMs": 1226,
+        "fullReplyMs": 1562,
+        "answer": {
+          "paragraphs": [
+            "Your stopwatch ticked for a short spell, but distance was left untracked in this demo.",
+            "Since pace requires both distance and time, we cannot calculate it from the duration alone."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_timer",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "What is on the schedule next?",
+            "How does the timer work?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "index": 11,
+        "coach": "jett",
+        "scenario": "gaps",
+        "message": "Were my earlier splits reliable?",
+        "firstTextMs": 600,
+        "fullReplyMs": 1100,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your latest run features continuous GPS coverage across every kilometre, so those splits are reliable. Your earlier run from the preceding day had gaps, making those splits less dependable."
+          ],
+          "factIds": [
+            "latest_distance",
+            "latest_active",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "run:demo_gap",
+            "context"
+          ],
+          "suggestedQuestions": [
+            "Would you like to review the continuous split breakdown?"
+          ]
+        },
+        "error": null
+      }
+    ]
+  }
 }

@@ -1,6 +1,6 @@
 # AiSensei
 
-The optional on-device Qwen3.5 2B migration is documented in [docs/qwen-on-device-progress.md](docs/qwen-on-device-progress.md). The model runs through `llama.rn` after a user-initiated download; GPS tracking remains independent. Cloud Gemini generation is disabled and retained temporarily as rollback evidence.
+On-device AI has been removed, including its model download, runtime, and settings. Coach Chat uses hosted Gemini; deterministic training plans and GPS recording remain available independently.
 
 AiSensei is an offline-first running-plan prototype with a persisted workout-feedback and immutable plan-review loop. The only bundled training content remains synthetic demo content; reviewed original content is still required for real coaching release.
 

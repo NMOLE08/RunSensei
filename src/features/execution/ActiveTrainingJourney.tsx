@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { PlanCoachMoment } from '@/features/milestones/PlanCoachMoment';
+import { useMemo, useState } from 'react';
 import { router, type Href } from 'expo-router';
 import type { DateOnly } from '@/domain/calendar/dateOnly';
 import type { useActivePlan } from './useActivePlan';
@@ -12,6 +13,7 @@ type ActivePlanData = NonNullable<ReturnType<typeof useActivePlan>['data']>;
 
 /** The same workout route, backed by saved assignments and resolutions. */
 export function ActiveTrainingJourney({ data, selectedDate }: { data: ActivePlanData; selectedDate: DateOnly }) {
+  const [leadingVisible, setLeadingVisible] = useState(true);
   const today = localDateOnly();
   const sessions = useMemo(() => data.snapshot.assignments.flatMap((assignment) =>
     sessionsForDate([assignment], data.resolutions, assignment.plannedDate, today),
@@ -46,8 +48,9 @@ export function ActiveTrainingJourney({ data, selectedDate }: { data: ActivePlan
     if (first) router.replace(`/plan?date=${first.date}` as Href);
   };
   return <ResearchPlanJourney
-    key={selectedDate}
     plan={{ goalLabel: 'Your plan', weeks: Math.max(1, ...workouts.map((item) => item.week)), workouts }}
+    leading={<PlanCoachMoment data={data} selectedDate={selectedDate} week={selectedWeek} active={leadingVisible} />}
+    onLeadingVisibilityChange={setLeadingVisible}
     selectedWeek={selectedWeek}
     selectedWorkoutId={selected?.id}
     states={states}

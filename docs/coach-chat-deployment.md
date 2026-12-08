@@ -2,6 +2,20 @@ For the measured thinking/model/streaming experiments and current Preview access
 
 # Chat deployment handoff for nmole
 
+## Pending deployment · combined GPS and streamed-chat build, 8 December 2026
+
+The combined branch includes coach/GPS commit `0907d93`, nmole's Redis/Expo changes at `8179b94`, and streamed chat. Chat now defaults to **gemini-3.5-flash-lite** in both server adapters. **No backend deployment or production secret change was performed here.**
+
+For nmole:
+
+1. Merge this combined branch. It retains the coach animations/reminder overlay, direct Home run/walk starts, GPS v5 and SQLite lock fixes, and removes on-device AI.
+2. In Expo Preview **and** Supabase chat secrets, set `VERTEX_CHAT_MODEL=gemini-3.5-flash-lite` or remove the old override so the new code default applies. An existing explicit `gemini-3.8-flash` value still overrides the default. Remove `VERTEX_CHAT_THINKING_LEVEL=low`; Flash-Lite uses its own default. Keep all keys server-only. This changes Chat only, not weekly-plan generation.
+3. Deploy the Preview API from this merged commit using the commands below. Confirm streamed text and final fact cards on a signed-in app pointed at that Preview alias. Check both coach voices, pain, missing GPS data, exact next-workout lookup and cancellation. Preserve Redis/auth/quota/deletion behavior.
+4. Deploy `coach-chat` to Supabase only when ready. The normal APK's empty endpoint override uses this function; rebuilding the app alone does not update its backend. Keep JWT verification enabled. No database migration is introduced by this chat-default/streaming change.
+5. Repeat warm/cold Preview timings and inspect slow/error samples before production promotion. Expo account `adityaaa0986` still lacks project access, so local real-Gemini/native checks are not a hosted Preview claim.
+
+Early text is provisional and never saved as an assistant answer. Fact/source cards appear only after full JSON validation and successful save. Older JSON responses remain compatible. Simple saved-workout queries bypass Gemini; interpretation still uses the model.
+
 ## Coach prompt and Expo preview
 
 The short reply prompt and the Moss and Jett voices in `supabase/functions/_shared/coachChat.ts` are live on the RunSensei `coach-chat` Edge Function as version 3. JWT verification remains enabled. New replies default to one or two sentences and retain the verified fact cards.
@@ -49,7 +63,7 @@ Copy `supabase/functions/.env.coach-chat.example` to `supabase/functions/.env.co
 
 ```dotenv
 VERTEX_API_KEY=<Vertex express-mode API key from spillthereel>
-VERTEX_CHAT_MODEL=gemini-3.8-flash
+VERTEX_CHAT_MODEL=gemini-3.5-flash-lite
 ```
 
 This implementation uses **Vertex express mode**, calling `https://aiplatform.googleapis.com/v1/publishers/google/models/<model>:generateContent` with `x-goog-api-key`. The key selects its GCP project. The configured key/model pair was tested with real Gemini responses locally; confirm model access under the deployment project's key before rollout.

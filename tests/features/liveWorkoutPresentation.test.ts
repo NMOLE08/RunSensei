@@ -1,3 +1,5 @@
+import type { ReactElement, ReactNode } from 'react';
+import { LiveWorkoutControls, LiveWorkoutDashboard, type LiveWorkoutDashboardProps } from '@/features/execution/LiveWorkoutDashboard';
 import type { CompletedKmSplit, LiveRunMetrics } from '@/domain/tracking/liveRunMetrics';
 import { currentPaceAvailable, currentSplitPaceSecondsPerKm, dashboardRecordingCopy, formatActiveTime, formatPace, gpsQualityCopy, recentCompletedSplits, splitBarHeightPercent, unavailablePaceCopy } from '@/features/execution/liveWorkoutPresentation';
 
@@ -18,6 +20,17 @@ function metrics(overrides: Partial<LiveRunMetrics> = {}): LiveRunMetrics {
     ...overrides,
   };
 }
+
+
+function elements(node: ReactNode): ReactElement<Record<string, unknown> & { children?: ReactNode }>[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!node || typeof node !== 'object' || !('props' in node)) return [];
+  const element = node as ReactElement<Record<string, unknown> & { children?: ReactNode }>;
+  return [element, ...elements(element.props.children)];
+}
+
+// Inspect the memoized component's element tree, as other feature tests do.
+const renderDashboard = (LiveWorkoutDashboard as unknown as { type: (props: LiveWorkoutDashboardProps) => ReactElement }).type;
 
 describe('live workout presentation', () => {
   it('formats active time and preserves unavailable pace as a dash', () => {
@@ -94,4 +107,45 @@ describe('live workout presentation', () => {
     expect(currentSplitPaceSecondsPerKm(value)).toBeNull();
     expect(unavailablePaceCopy(value, true)).toBe('GPS distance is unavailable');
   });
+
+  it('keeps average pace prominent and renders active time and distance once', () => {
+    for (const recordingState of ['recording', 'paused'] as const) {
+      const value = metrics({ recordingState, activeElapsedMs: 600_000, distanceMeters: 2_000, averagePaceSecPerKm: 300, rollingPaceSecPerKm: 240 });
+      const rendered = elements(renderDashboard({ metrics: value, timerOnly: false, operation: null, showControls: false }));
+      const labels = rendered.map(element => element.props.accessibilityLabel);
+      const text = rendered.map(element => element.props.children);
+      expect(labels).toContain('Average pace 5:00 min/km');
+      expect(labels).toContain('Active time: 10:00. Excludes pauses.');
+      expect(labels).toContain('Distance: 2.00 km');
+      expect(text.filter(value => value === 'ACTIVE TIME')).toHaveLength(1);
+      expect(text.filter(value => value === 'AVERAGE PACE')).toHaveLength(1);
+      expect(text.filter(value => value === 'DISTANCE')).toHaveLength(1);
+      expect(text).not.toContain('4:00');
+      if (recordingState === 'paused') expect(text).toContain('GPS paused with workout');
+    }
+  });
+
+  it('keeps the average pace label when unavailable or timer-only instead of substituting time', () => {
+    for (const timerOnly of [false, true]) {
+      const value = metrics({ activeElapsedMs: 600_000, averagePaceSecPerKm: timerOnly ? 300 : null });
+      const rendered = elements(renderDashboard({ metrics: value, timerOnly, operation: null }));
+      expect(rendered.map(element => element.props.accessibilityLabel)).toContain('Average pace — min/km');
+      expect(rendered.map(element => element.props.children)).toContain('AVERAGE PACE');
+      expect(rendered.map(element => element.props.accessibilityLabel)).toContain('Active time: 10:00. Excludes pauses.');
+    }
+  });
+
+  it('keeps Pause for recording and Resume plus Finish for a paused workout', () => {
+    const onPause = jest.fn();
+    const onResume = jest.fn();
+    const onFinish = jest.fn();
+    const recording = elements(LiveWorkoutControls({ metrics: metrics(), operation: null, onPause, onResume, onFinish }));
+    const paused = elements(LiveWorkoutControls({ metrics: metrics({ recordingState: 'paused' }), operation: null, onPause, onResume, onFinish }));
+    expect(recording.filter(element => element.props.label).map(element => element.props.label)).toEqual(['Pause']);
+    expect(paused.filter(element => element.props.label).map(element => element.props.label)).toEqual(['Resume', 'Finish']);
+    expect(recording.find(element => element.props.label === 'Pause')?.props.onPress).toBe(onPause);
+    expect(paused.find(element => element.props.label === 'Resume')?.props.onPress).toBe(onResume);
+    expect(paused.find(element => element.props.label === 'Finish')?.props.onPress).toBe(onFinish);
+  });
+
 });

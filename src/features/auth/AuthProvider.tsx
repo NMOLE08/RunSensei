@@ -41,6 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [cloudBackupError, setCloudBackupError] = useState<string | null>(null);
   const running = useRef(false);
+  const statusRef = useRef(status);
+  useEffect(() => { statusRef.current = status; }, [status]);
   const userRef = useRef<User | null>(null);
   const transitionOwnerRef = useRef<string | null>(null);
   useEffect(() => { userRef.current = user; }, [user]);
@@ -109,7 +111,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const initialRestore = setTimeout(() => { void restore(); }, 0);
-    const listener = supabase.auth.onAuthStateChange((_event, session: Session | null) => {
+    const listener = supabase.auth.onAuthStateChange((event, session: Session | null) => {
+      if (session?.user.id === userRef.current?.id && statusRef.current === 'ready' && !transitionOwnerRef.current
+        && (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')) return;
       if (!session) { void (async () => {
         const prepared = await preparePersistedAccountExit(transitionOwnerRef.current, userRef.current?.id ?? null);
         const ownerId = prepared.ownerId;

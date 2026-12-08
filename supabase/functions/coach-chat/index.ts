@@ -1,14 +1,14 @@
 // Production Supabase adapter. Local-only development tools live in server/chat/.
 // eslint-disable-next-line import/no-unresolved
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
-import { generateVertexChat } from '../_shared/vertexChat.ts';
+import { generateVertexChat, resolveChatModel } from '../_shared/vertexChat.ts';
 import { createCoachChatHandler } from '../_shared/coachChatRequest.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
 const handler = createCoachChatHandler({
-  configured: () => !!Deno.env.get('VERTEX_API_KEY') && !!Deno.env.get('VERTEX_CHAT_MODEL'),
+  configured: () => !!Deno.env.get('VERTEX_API_KEY'),
   verify: async authorization => {
     const client = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
     const { data, error } = await client.auth.getUser(); return error ? null : data.user?.id ?? null;
@@ -30,7 +30,7 @@ const handler = createCoachChatHandler({
   remove: async (owner, conversation) => { const { error } = await admin.rpc('delete_coach_chat', { p_owner: owner, p_conversation: conversation }); if (error) throw new Error('chat_delete_unavailable'); },
   purge: async owner => { const { error } = await admin.rpc('purge_coach_chat', { p_owner: owner }); if (error) throw new Error('chat_delete_unavailable'); },
   generate: async (system, input, signal, onText) => generateVertexChat({
-    model: Deno.env.get('VERTEX_CHAT_MODEL')!, apiKey: Deno.env.get('VERTEX_API_KEY')!, system, input, signal, onText,
+    model: resolveChatModel(Deno.env.get('VERTEX_CHAT_MODEL')), apiKey: Deno.env.get('VERTEX_API_KEY')!, system, input, signal, onText,
     thinking: Deno.env.get('VERTEX_CHAT_THINKING_LEVEL') === 'low' ? 'low' : 'default',
   }),
 });

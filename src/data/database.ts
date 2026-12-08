@@ -6,5 +6,5 @@ export interface SqlDatabase {
   getAll<T>(sql: string, params?: SqlValue[]): Promise<T[]>;
   transaction<T>(operation: () => Promise<T>): Promise<T>;
   /** Isolated connection: publication writes must not join unrelated GPS transactions. */
-  exclusiveTransaction?<T>(operation: (database: SqlDatabase) => Promise<T>): Promise<T>;
+  exclusiveTransaction?<T>(operation: (database: SqlDatabase) => Promise<T>, mode?: 'deferred' | 'immediate'): Promise<T>;
 }

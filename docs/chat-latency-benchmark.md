@@ -55,9 +55,9 @@ node scripts/benchmark-coach-chat.cjs gemini-3.8-flash low json /tmp/chat-low.js
 node scripts/benchmark-coach-chat.cjs gemini-3.5-flash-lite default stream /tmp/chat-stream.json
 ```
 
-## Integration status
+## Integration status after requested merge
 
-At investigation time `origin/main` did not contain coach/GPS commit `0907d93`. This chat branch is based on nmole's latest main; the earlier coach/GPS branch remains intact. The final integration choice was requested separately. Do not assume that a main-based chat APK includes those missing changes.
+The combined chat branch now merges coach/GPS commit `0907d93`, retaining nmole's latest main at `8179b94`. Both chat adapters default to `gemini-3.5-flash-lite`; explicit server model overrides still take precedence and must be updated by nmole. Streaming, coach animations, GPS v5, direct starts and on-device-AI removal are retained together. No backend deployment has been performed. See `combined-gps-chat-verification.md` for the repeated checks and deployment handoff.
 
 ## References
 

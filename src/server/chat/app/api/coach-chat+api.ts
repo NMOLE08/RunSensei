@@ -1,4 +1,4 @@
-import { generateVertexChat } from '../../../../../supabase/functions/_shared/vertexChat';
+import { generateVertexChat, resolveChatModel } from '../../../../../supabase/functions/_shared/vertexChat';
 import { createClient } from '@supabase/supabase-js';
 import { compactHistory, summarizeEvidence } from '../../chatSummary';
 import { createChatRedis } from '../../redisTransport';
@@ -12,8 +12,8 @@ export async function POST(request: Request): Promise<Response> {
   const anonKey = process.env.SUPABASE_ANON_KEY;
   const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const vertexKey = process.env.VERTEX_API_KEY;
-  const model = process.env.VERTEX_CHAT_MODEL;
-  if (!url || !anonKey || !serviceRole || !vertexKey || !model) {
+  const model = resolveChatModel(process.env.VERTEX_CHAT_MODEL);
+  if (!url || !anonKey || !serviceRole || !vertexKey) {
     return Response.json({ code: 'coach_not_configured', message: 'The Expo chat backend is not configured yet.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 

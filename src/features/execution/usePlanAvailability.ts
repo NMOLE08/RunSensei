@@ -7,7 +7,7 @@ export function usePlanAvailability() {
   const read = useCallback((regenerate: boolean) => {
     const id = ++requestId.current;
     return openPlanAvailability({ regenerate })
-      .then((data) => { if (requestId.current === id) setState({ status: 'ready', data, error: null }); })
+      .then((data) => { if (requestId.current === id) setState({ status: 'ready', data, error: null }); return requestId.current === id ? data : undefined; })
       .catch((error: unknown) => { if (requestId.current === id) setState({ status: 'unavailable', data: null, error: error instanceof Error ? error.message : 'Plan status could not be read.' }); });
   }, []);
   const reload = useCallback((options: { regenerate?: boolean } = {}) => {

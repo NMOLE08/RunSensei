@@ -1,5 +1,5 @@
 /* global __dirname */
-/* Run with Node, e.g. node scripts/benchmark-coach-chat.cjs gemini-3.8-flash low stream /tmp/chat-timings.json */
+/* Run with Node, e.g. node scripts/benchmark-coach-chat.cjs gemini-3.5-flash-lite default stream /tmp/chat-timings.json */
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
@@ -8,9 +8,9 @@ const root = path.resolve(__dirname, '..');
 require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, file);
 const { buildSeededChatEvidence } = require(path.join(root, 'supabase/functions/_shared/coachChatSeed.ts'));
 const { chatSystemPrompt, validateChatAnswer } = require(path.join(root, 'supabase/functions/_shared/coachChat.ts'));
-const { generateVertexChat } = require(path.join(root, 'supabase/functions/_shared/vertexChat.ts'));
+const { generateVertexChat, DEFAULT_CHAT_MODEL } = require(path.join(root, 'supabase/functions/_shared/vertexChat.ts'));
 const { summarizeEvidence } = require(path.join(root, 'src/server/chat/chatSummary.ts'));
-const model = process.argv[2] || process.env.VERTEX_CHAT_MODEL || 'gemini-3.8-flash';
+const model = process.argv[2] || process.env.VERTEX_CHAT_MODEL || DEFAULT_CHAT_MODEL;
 const thinking = process.argv[3] === 'low' ? 'low' : 'default';
 const streaming = process.argv[4] === 'stream';
 const output = process.argv[5] || '/tmp/torto-chat-benchmark.json';
