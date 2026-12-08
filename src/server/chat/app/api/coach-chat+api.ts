@@ -1,3 +1,4 @@
+import { generateVertexChat } from '../../../../../supabase/functions/_shared/vertexChat';
 import { createClient } from '@supabase/supabase-js';
 import { compactHistory, summarizeEvidence } from '../../chatSummary';
 import { createChatRedis } from '../../redisTransport';
@@ -5,8 +6,6 @@ import { createCoachChatHandler, type CoachChatDependencies } from '../../../../
 
 type History = Awaited<ReturnType<CoachChatDependencies['history']>>;
 type Entry = { conversation: string; history: History; summary: ReturnType<typeof summarizeEvidence>; revision: string };
-
-const stringList = { type: 'ARRAY', items: { type: 'STRING' } };
 
 export async function POST(request: Request): Promise<Response> {
   const url = process.env.SUPABASE_URL;
@@ -68,6 +67,7 @@ export async function POST(request: Request): Promise<Response> {
       const { data, error } = await timed('save', () => admin.from('coach_chat_requests').update({ state: 'complete', answer }).eq('user_id', owner).eq('request_id', request).eq('state', 'running').select('request_id'));
       if (error) throw new Error('chat_storage_unavailable');
       if (data?.length !== 1) return false;
+      if (!pending) await clear(owner); // Direct lookups invalidate cached history after saving.
       const previous = snapshot;
       const current = pending;
       if (cache && previous && current) {
@@ -87,7 +87,7 @@ export async function POST(request: Request): Promise<Response> {
     fail: async (owner, request) => { const { error } = await admin.from('coach_chat_requests').update({ state: 'failed' }).eq('user_id', owner).eq('request_id', request).eq('state', 'running'); if (error) throw new Error('chat_storage_unavailable'); },
     remove: async (owner, conversation) => { const { error } = await admin.rpc('delete_coach_chat', { p_owner: owner, p_conversation: conversation }); if (error) throw new Error('chat_delete_unavailable'); await clear(owner); },
     purge: async owner => { const { error } = await admin.rpc('purge_coach_chat', { p_owner: owner }); if (error) throw new Error('chat_delete_unavailable'); await clear(owner); },
-    generate: async (system, input, signal) => {
+    generate: async (system, input, signal, onText) => {
       if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('invalid_model_configuration');
       const latestSummary = summarizeEvidence(input.evidence);
       const cachedSummary = snapshot?.entry?.summary;
@@ -99,39 +99,15 @@ export async function POST(request: Request): Promise<Response> {
         evidence: detailed ? input.evidence : { ...summary, sources: input.evidence.sources },
         history: pending.history,
       };
-      return timed('vertex', async () => {
-        const response = await fetch(`https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': vertexKey },
-          signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents: [{ role: 'user', parts: [{ text: JSON.stringify(promptData) }] }],
-            generationConfig: {
-              temperature: 0.2,
-              maxOutputTokens: 3000,
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: 'OBJECT',
-                required: ['paragraphs', 'factIds', 'sourceIds', 'suggestedQuestions'],
-                properties: { paragraphs: stringList, factIds: stringList, sourceIds: stringList, suggestedQuestions: stringList },
-              },
-            },
-          }),
-        });
-        if (!response.ok) throw new Error('vertex_unavailable');
-        const result = await response.json();
-        const candidate = result.candidates?.[0];
-        if (candidate?.finishReason !== 'STOP') throw new Error('incomplete_response');
-        return JSON.parse(candidate.content.parts.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join(''));
-      });
+      return timed('vertex', () => generateVertexChat({ model, apiKey: vertexKey, system, input: promptData, signal, onText, thinking: process.env.VERTEX_CHAT_THINKING_LEVEL === 'low' ? 'low' : 'default' }));
     },
   });
   const response = await handler(request);
   const headers = new Headers(response.headers);
+  const streaming = response.headers.get('Content-Type')?.includes('text/event-stream');
   headers.set('Server-Timing', [
-    `expo-chat;dur=${Math.round(performance.now() - startedAt)}`,
-    `cache-${cacheStatus}`,
+    `${streaming ? 'expo-chat-headers' : 'expo-chat'};dur=${Math.round(performance.now() - startedAt)}`,
+    ...(streaming ? [] : [`cache-${cacheStatus}`]),
     ...Array.from(timings, ([name, duration]) => `${name};dur=${Math.round(duration)}`),
   ].join(', '));
   return new Response(response.body, { status: response.status, headers });

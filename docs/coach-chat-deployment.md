@@ -1,3 +1,5 @@
+For the measured thinking/model/streaming experiments and current Preview access limitation, see [chat-latency-benchmark.md](chat-latency-benchmark.md).
+
 # Chat deployment handoff for nmole
 
 ## Coach prompt and Expo preview
