@@ -7,7 +7,7 @@ describe('tracking metrics migration 21', () => {
     const database = new MemoryDatabase();
     await migrate(database, '2026-11-11T00:00:00.000Z');
     expect(migrations.find((migration) => migration.version === 28)).toBeDefined();
-    expect(migrations.at(-1)?.version).toBe(31);
+    expect(migrations.at(-1)?.version).toBe(32);
     expect(database.statements.some(sql => sql.includes('CREATE TABLE IF NOT EXISTS tracking_metric_edges'))).toBe(true);
     expect(database.statements.some(sql => sql.includes('CREATE TABLE IF NOT EXISTS tracking_km_splits'))).toBe(true);
     expect(database.statements.some(sql => sql.includes('CREATE TABLE IF NOT EXISTS tracking_gps_state'))).toBe(true);
@@ -77,4 +77,18 @@ describe('tracking metrics migration 21', () => {
     })).rejects.toThrow('Injected failure');
     expect(database.table('tracking_metric_edges')).toHaveLength(0);
   });
+});
+
+test('migration 32 adds optional speed without changing historical points or distances', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const database = new DatabaseSync(':memory:');
+  try {
+    database.exec("CREATE TABLE tracking_points (id TEXT PRIMARY KEY, latitude REAL, longitude REAL); INSERT INTO tracking_points VALUES ('old-point',1,2); CREATE TABLE tracking_sessions (id TEXT, metric_version INTEGER, distance_meters REAL); INSERT INTO tracking_sessions VALUES ('old-session',3,382.3)");
+    const migration = migrations.find(item => item.version === 32)!;
+    for (const sql of migration.statements) database.exec(sql);
+    expect(database.prepare('SELECT * FROM tracking_points').get()).toEqual({ id: 'old-point', latitude: 1, longitude: 2, speed_meters_per_second: null });
+    expect(database.prepare('SELECT * FROM tracking_sessions').get()).toEqual({ id: 'old-session', metric_version: 3, distance_meters: 382.3 });
+    database.prepare('INSERT INTO tracking_points VALUES (?,?,?,?)').run('new-point',1.1,2.1,1.2);
+    expect(database.prepare('SELECT speed_meters_per_second AS speed FROM tracking_points WHERE id=?').get('new-point')).toEqual({ speed: 1.2 });
+  } finally { database.close(); }
 });

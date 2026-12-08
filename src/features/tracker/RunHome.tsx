@@ -1,4 +1,4 @@
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { useRouter, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, Screen } from '@/design/components';
@@ -10,6 +10,7 @@ import { recoverTracker, startTracker } from '@/application/workoutTracker';
 type StartMode = 'run' | 'walk';
 
 export function RunHome() {
+  const router = useRouter();
   const coach = useSelectedCoach();
   const [focused, setFocused] = useState(false);
   const [heroVisible, setHeroVisible] = useState(true);

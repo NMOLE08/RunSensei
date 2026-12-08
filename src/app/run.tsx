@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { LiveWorkoutControls, LiveWorkoutDashboard } from '@/features/execution/
 import { LiveWorkoutScreen } from '@/features/execution/LiveWorkoutScreen';
 
 export default function RunScreen() {
+  const router = useRouter();
   const params = useLocalSearchParams<{ mode?: string; direct?: string; researchBlockId?: string; assignmentId?: string }>();
   const { units } = useTrackerUnits();
   const [recovering, setRecovering] = useState(true);
@@ -49,7 +50,7 @@ export default function RunScreen() {
   if (tracker && metrics) {
     return <LiveWorkoutScreen key={tracker.session.id} controls={<View style={styles.recordingActions}>
       <LiveWorkoutControls metrics={metrics} operation={workingAction} onPause={() => { void run(pauseTracker, 'pausing'); }} onResume={() => { void run(resumeTracker, 'resuming'); }} onFinish={() => { void finish(); }} />
-      <Pressable disabled={working} accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: working }} onPress={discard} style={({ pressed }) => [styles.discard, pressed && styles.discardPressed, working && styles.discardDisabled]}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>
+      {tracker.session.status !== 'recording' && <Pressable disabled={working} accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: working }} onPress={discard} style={({ pressed }) => [styles.discard, pressed && styles.discardPressed, working && styles.discardDisabled]}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>}
     </View>}>
       <LiveWorkoutDashboard metrics={metrics} units={units} timerOnly={tracker.timerOnly} operation={workingAction} onFinish={() => { void finish(); }} showControls={false} />
       {tracker.message && <AppText accessibilityLiveRegion="polite" style={styles.liveMessage}>{tracker.message}</AppText>}
@@ -75,8 +76,8 @@ const styles = StyleSheet.create({
   openingActionText: { color: trackerColors.text, fontSize: 16, fontWeight: '700' },
   liveMessage: { color: trackerColors.muted, paddingVertical: 12 },
   recordingActions: { gap: 10 },
-  discard: { alignItems: 'center', backgroundColor: trackerColors.surface, borderColor: trackerColors.danger, borderRadius: 16, borderWidth: 1, justifyContent: 'center', minHeight: 52, paddingHorizontal: 16 },
-  discardText: { color: trackerColors.text, fontSize: 15, fontWeight: '700' },
+  discard: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: 16 },
+  discardText: { color: trackerColors.muted, fontSize: 15, fontWeight: '700' },
   discardPressed: { opacity: .8 },
   discardDisabled: { opacity: .5 },
 });
