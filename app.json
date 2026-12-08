@@ -2,6 +2,7 @@
   "expo": {
     "name": "Torto",
     "slug": "aisensei",
+    "owner": "nmole",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -44,6 +45,11 @@
           "isAndroidForegroundServiceEnabled": true
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "747a59db-7595-49d6-b3cd-f80ee637b97d"
+      }
+    }
   }
 }

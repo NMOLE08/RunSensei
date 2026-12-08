@@ -37,9 +37,11 @@
     "llama.rn": "0.13.0-rc.6",
     "lottie-react-native": "~7.5.0",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "0.88.0",
     "react-native-nitro-modules": "^0.37.2",
-    "react-native-safe-area-context": "~5.10.1"
+    "react-native-safe-area-context": "~5.10.1",
+    "react-native-web": "~0.21.4"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",

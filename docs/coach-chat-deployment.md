@@ -1,5 +1,27 @@
 # Chat deployment handoff for nmole
 
+## Coach prompt and Expo preview
+
+The short reply prompt and the Moss and Jett voices in `supabase/functions/_shared/coachChat.ts` are live on the RunSensei `coach-chat` Edge Function as version 3. JWT verification remains enabled. New replies default to one or two sentences and retain the verified fact cards.
+
+The Expo Hosting preview uses the same prompt and request validation. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VERTEX_API_KEY` and `VERTEX_CHAT_MODEL` in the Expo project's Preview environment. Set the two privileged keys as Sensitive. Run these commands from a checkout without local dotenv files so Hosting receives only the intended Preview variables:
+
+```sh
+TORTO_CHAT_API_EXPORT=true EXPO_NO_DOTENV=1 npx expo export --platform web --api-only --output-dir .expo/chat-preview
+npx eas-cli deploy --export-dir .expo/chat-preview --environment preview --alias chat-preview --no-source-maps
+```
+
+Build a test app with `EXPO_PUBLIC_COACH_CHAT_URL` set to the preview alias URL plus `/api/coach-chat`. A signed-in message checks the full Gemini round trip. An empty override selects the Supabase Edge Function.
+
+To redeploy only the chat function to the existing Torto project:
+
+```sh
+npx supabase functions deploy coach-chat --project-ref simzbjtoyxvdswasccid --use-api
+```
+
+Keep JWT verification enabled. This prompt-only update needs no schema migration or secret changes. Verify with a new “Review my last run” request: expect a brief paragraph plus the existing metric boxes. Previously saved chat replies keep their original text.
+
+
 Deploy the migration and `coach-chat` Edge Function to Torto's Supabase project after integrating the chat feature. The production app uses Supabase Auth and Supabase Postgres for server chat records, quotas, request replay and deletion. Chat combines recent offline phone records with bounded owner-scoped Supabase archive summaries, deduplicates copies, and sends bounded analytics snapshots with each question. Existing archive summaries lack full GPS-edge quality, so their distance is marked as partial coverage and excluded from trustworthy pace/change comparisons; missing quality is never invented.
 
 ## 1. Mobile environment
