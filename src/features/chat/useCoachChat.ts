@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import type { ChatEvidence } from '../../../supabase/functions/_shared/coachChat';
-import { openChatRepository, loadChatEvidence } from './chatEvidence';
+import { openChatRepository, loadChatEvidence, type ChatEvidenceBundle } from './chatEvidence';
 import { ChatRepository, newChatId, type ChatConversation, type ChatMessage } from './chatRepository';
 import { canPublishChatReply, type ChatTicket } from './chatLifecycle';
 import { ChatRequestError, deleteCloudConversation, sendCoachChat } from './chatClient';
@@ -14,8 +16,11 @@ export function useCoachChat(ownerId: string | null) {
   const current = useRef(state); const owner = useRef(ownerId);
   const epoch = useRef(0); const repository = useRef<ChatRepository | null>(null);
   const pending = useRef<{ ticket: ChatTicket; controller: AbortController; messageId: string } | null>(null);
+  const cachedEvidence = useRef<{ ownerId: string; bundle: ChatEvidenceBundle } | null>(null);
+  const focusGeneration = useRef(0);
   const update = (patch: Partial<State>) => { current.current = { ...current.current, ...patch }; setState(current.current); };
   const matches = (ticket: ChatTicket) => canPublishChatReply(ticket, { ownerId: owner.current ?? '', conversationId: current.current.active?.id ?? '', consentRevision: current.current.consent.revision, epoch: epoch.current }, current.current.consent.enabled);
+  const clearEvidenceCache = () => { cachedEvidence.current = null; ++focusGeneration.current; };
 
   const flushDeletes = async (repo: ChatRepository) => {
     let failed = false;
@@ -27,19 +32,22 @@ export function useCoachChat(ownerId: string | null) {
   };
 
   const reload = async () => {
-    const generation = ++epoch.current; pending.current?.controller.abort(); pending.current = null;
+    const generation = ++epoch.current; const focus = focusGeneration.current; pending.current?.controller.abort(); pending.current = null;
     repository.current = null; update(initial(owner.current)); const id = owner.current; if (!id) return;
     try {
       const repo = await openChatRepository(id); const [list, consent, bundle] = await Promise.all([repo.list(), repo.readConsent(), loadChatEvidence(id).catch(() => null)]);
       if (owner.current !== id || epoch.current !== generation) return;
       const conversations = list; const active = (list[0] ? await repo.load(list[0].id) : null) ?? await repo.create();
       if (owner.current !== id || epoch.current !== generation) return;
-      repository.current = repo; update({ phase: 'ready', conversations: conversations.length ? conversations : [active], hasMoreConversations: list.length === 30, active: interrupted(active), consent, evidence: bundle?.evidence ?? null, error: bundle ? null : 'Running context is unavailable. Your saved conversations remain readable; refresh data before sending.' });
+      repository.current = repo; if (bundle && focusGeneration.current === focus) cachedEvidence.current = { ownerId: id, bundle };
+      update({ phase: 'ready', conversations: conversations.length ? conversations : [active], hasMoreConversations: list.length === 30, active: interrupted(active), consent, evidence: bundle?.evidence ?? null, error: bundle ? null : 'Running context is unavailable. Your saved conversations remain readable; refresh data before sending.' });
       void flushDeletes(repo).catch(() => { if (owner.current === id) update({ cleanupPending: true }); });
     } catch { if (owner.current === id && epoch.current === generation) update({ phase: 'unavailable', error: 'Chat storage or running data could not be opened. Your runs have not been changed.' }); }
   };
-  useLayoutEffect(() => { owner.current = ownerId; ++epoch.current; pending.current?.controller.abort(); pending.current = null; }, [ownerId]);
+  useLayoutEffect(() => { owner.current = ownerId; ++epoch.current; clearEvidenceCache(); pending.current?.controller.abort(); pending.current = null; }, [ownerId]);
   useEffect(() => { void reload(); return () => { ++epoch.current; pending.current?.controller.abort(); pending.current = null; }; }, [ownerId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => () => { clearEvidenceCache(); }, []));
+  useEffect(() => { const subscription = AppState.addEventListener('change', next => { if (next !== 'active') clearEvidenceCache(); }); return () => subscription.remove(); }, []);
 
   const setDraft = (draft: string) => {
     const repo = repository.current, active = current.current.active;
@@ -58,6 +66,7 @@ export function useCoachChat(ownerId: string | null) {
   };
   const setConsent = async (enabled: boolean) => {
     cancel(); const repo = repository.current; if (!repo || repo.ownerId !== owner.current) return;
+    if (!enabled) clearEvidenceCache();
     const generation = epoch.current; update({ consent: { ...current.current.consent, enabled: false }, error: null });
     try { const consent = await repo.setConsent(enabled); if (owner.current === repo.ownerId && epoch.current === generation) update({ consent }); }
     catch { if (owner.current === repo.ownerId) update({ error: 'Cloud coaching preference could not be saved. Sending stays disabled.' }); }
@@ -76,7 +85,8 @@ export function useCoachChat(ownerId: string | null) {
   };
   const refreshEvidence = async () => {
     const id = owner.current; if (!id || current.current.busy) return;
-    try { const bundle = await loadChatEvidence(id); if (owner.current === id) update({ evidence: bundle.evidence, error: null }); }
+    const focus = focusGeneration.current;
+    try { const bundle = await loadChatEvidence(id); if (owner.current === id) { if (focusGeneration.current === focus) cachedEvidence.current = { ownerId: id, bundle }; update({ evidence: bundle.evidence, error: null }); } }
     catch { if (owner.current === id) update({ error: 'Running data could not be refreshed.' }); }
   };
 
@@ -86,12 +96,16 @@ export function useCoachChat(ownerId: string | null) {
     const message = (retry?.text ?? text ?? active.draft).trim(); if (!message || message.length > 3000) return;
     if (active.messages.length >= 98 && !retry) { update({ error: 'This conversation is full. Start a new conversation.' }); return; }
     const controller = new AbortController(); const ticket: ChatTicket = { ownerId: repo.ownerId, conversationId: active.id, consentRevision: s.consent.revision, epoch: ++epoch.current };
+    const focusAt = focusGeneration.current;
     const userMessage: ChatMessage = retry ? { ...retry, state: 'sending', error: undefined } : { id: newChatId(), requestId: newChatId(), role: 'user', text: message, createdAt: new Date().toISOString(), state: 'sending' };
     let messages: ChatMessage[] = retry ? active.messages.map(m => m.id === retry.id ? userMessage : m) : [...active.messages, userMessage];
     pending.current = { ticket, controller, messageId: userMessage.id }; update({ busy: true, error: null, active: { ...active, messages, draft: !text && !retry ? '' : active.draft } });
     if (!text && !retry) void repo.saveDraft(active.id, '').catch(() => undefined);
     try {
-      const bundle = retry?.evidence ? { evidence: retry.evidence, sourceRoutes: retry.sourceRoutes ?? {} } : await loadChatEvidence(repo.ownerId);
+      const cached = cachedEvidence.current;
+      const reusable = !retry?.evidence && cached && cached.ownerId === repo.ownerId && Date.now() - cached.bundle.evidence.capturedAtMs < 60000 ? cached.bundle : null;
+      const bundle = retry?.evidence ? { evidence: retry.evidence, sourceRoutes: retry.sourceRoutes ?? {} } : reusable ?? await loadChatEvidence(repo.ownerId);
+      if (!retry?.evidence && !reusable && focusGeneration.current === focusAt && matches(ticket)) cachedEvidence.current = { ownerId: repo.ownerId, bundle };
       const { evidence, sourceRoutes } = bundle;
       if (!matches(ticket)) return;
       userMessage.evidence = evidence; userMessage.sourceRoutes = sourceRoutes;
