@@ -1,3 +1,5 @@
+For the latest first-text investigation, rejected prompt experiment and standard-billing constraint, see [chat-first-text-study.md](chat-first-text-study.md).
+
 For the measured thinking/model/streaming experiments and current Preview access limitation, see [chat-latency-benchmark.md](chat-latency-benchmark.md).
 
 # Chat deployment handoff for nmole
@@ -9,7 +11,7 @@ The combined branch includes coach/GPS commit `0907d93`, nmole's Redis/Expo chan
 For nmole:
 
 1. Merge this combined branch. It retains the coach animations/reminder overlay, direct Home run/walk starts, GPS v5 and SQLite lock fixes, and removes on-device AI.
-2. In Expo Preview **and** Supabase chat secrets, set `VERTEX_CHAT_MODEL=gemini-3.5-flash-lite` or remove the old override so the new code default applies. An existing explicit `gemini-3.8-flash` value still overrides the default. Remove `VERTEX_CHAT_THINKING_LEVEL=low`; Flash-Lite uses its own default. Keep all keys server-only. This changes Chat only, not weekly-plan generation.
+2. In Expo Preview **and** Supabase chat secrets, set `VERTEX_CHAT_MODEL=gemini-3.5-flash-lite` or remove the old override so the new code default applies. An existing explicit `gemini-3.8-flash` value still overrides the default. Remove `VERTEX_CHAT_THINKING_LEVEL=low`; The code explicitly pins Flash-Lite to MINIMAL thinking. Keep all keys server-only. This changes Chat only, not weekly-plan generation.
 3. Deploy the Preview API from this merged commit using the commands below. Confirm streamed text and final fact cards on a signed-in app pointed at that Preview alias. Check both coach voices, pain, missing GPS data, exact next-workout lookup and cancellation. Preserve Redis/auth/quota/deletion behavior.
 4. Deploy `coach-chat` to Supabase only when ready. The normal APK's empty endpoint override uses this function; rebuilding the app alone does not update its backend. Keep JWT verification enabled. No database migration is introduced by this chat-default/streaming change.
 5. Repeat warm/cold Preview timings and inspect slow/error samples before production promotion. Expo account `adityaaa0986` still lacks project access, so local real-Gemini/native checks are not a hosted Preview claim.

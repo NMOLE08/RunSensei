@@ -193,3 +193,12 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// Expo embeds public settings in JS; changing the endpoint must invalidate the bundle.
+tasks.configureEach { task ->
+    if (task.name.startsWith("createBundle") && task.name.endsWith("JsAndAssets")) {
+        task.inputs.property("tortoCoachChatUrl", providers.environmentVariable("EXPO_PUBLIC_COACH_CHAT_URL").orElse(""))
+        task.inputs.files([".env", ".env.local", ".env.production", ".env.production.local", ".env.development", ".env.development.local"].collect { new File(projectRoot, it) })
+            .withPropertyName("tortoExpoEnvironmentFiles").optional()
+    }
+}

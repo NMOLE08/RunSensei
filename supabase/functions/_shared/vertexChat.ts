@@ -8,8 +8,8 @@ export function chatGenerationConfig(model: string, thinking?: 'default' | 'low'
   const stringList = { type: 'ARRAY', items: { type: 'STRING' } };
   return {
     temperature: 0.2, maxOutputTokens: 3000, responseMimeType: 'application/json',
-    responseSchema: { type: 'OBJECT', required: ['paragraphs', 'factIds', 'sourceIds', 'suggestedQuestions'], properties: { paragraphs: stringList, factIds: stringList, sourceIds: stringList, suggestedQuestions: stringList } },
-    ...(thinking === 'low' && model === 'gemini-3.8-flash' ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+    responseSchema: { type: 'OBJECT', propertyOrdering: ['paragraphs', 'factIds', 'sourceIds', 'suggestedQuestions'], required: ['paragraphs', 'factIds', 'sourceIds', 'suggestedQuestions'], properties: { paragraphs: stringList, factIds: stringList, sourceIds: stringList, suggestedQuestions: stringList } },
+    ...(model === DEFAULT_CHAT_MODEL ? { thinkingConfig: { thinkingLevel: 'MINIMAL' } } : thinking === 'low' && model === 'gemini-3.8-flash' ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
   };
 }
 

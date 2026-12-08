@@ -59,8 +59,16 @@ export function createCoachChatHandler(deps: CoachChatDependencies): (request: R
     try { evidence = validateChatEvidence(input.evidence); } catch { return reply(400, { code: 'invalid_evidence', message: 'Refresh your running data before sending again.' }); }
     if (!deps.configured()) return reply(503, { code: 'coach_not_configured', message: 'The cloud coach is not configured yet. Your runs remain available.' });
     const message = input.message.trim(); const conversationId = input.conversationId; const requestId = input.requestId;
+    const lookup = savedWorkoutLookup(message, evidence);
+    let prefetchedHistory: Promise<Awaited<ReturnType<CoachChatDependencies['history']>> | null> | null = null;
     let reservation: Reservation;
-    try { const fingerprint = await chatFingerprint({ conversationId, message, evidence }); reservation = await deps.reserve({ ownerId, conversationId, requestId, fingerprint, message, evidence }); }
+    try {
+      const fingerprint = await chatFingerprint({ conversationId, message, evidence });
+      const reserving = deps.reserve({ ownerId, conversationId, requestId, fingerprint, message, evidence });
+      // Both operations are owner-scoped; generation still waits for reservation approval.
+      if (!lookup) prefetchedHistory = (async () => { try { return await deps.history(ownerId, conversationId); } catch { return null; } })();
+      reservation = await reserving;
+    }
     catch { return reply(503, { code: 'storage_unavailable', message: 'Chat storage is unavailable. Retry this request later.' }); }
     if (reservation.kind === 'complete') {
       try { return reply(200, { requestId, answer: validateChatAnswer(reservation.answer, evidence), replayed: true }); }
@@ -75,8 +83,8 @@ export function createCoachChatHandler(deps: CoachChatDependencies): (request: R
     if (request.signal.aborted) abort(); else request.signal.addEventListener('abort', abort, { once: true });
     const execute = async (onText?: (text: string) => void) => {
       try {
-        const lookup = savedWorkoutLookup(message, evidence);
-        const history = lookup ? [] : await deps.history(ownerId, conversationId);
+        const history = lookup ? [] : await prefetchedHistory;
+        if (!history) throw new Error('chat_history_unavailable');
         const input = { message, evidence, history };
         const generated = lookup ?? (onText ? await deps.generate(chatSystemPrompt(evidence.context.coach), input, controller.signal, onText) : await deps.generate(chatSystemPrompt(evidence.context.coach), input, controller.signal));
         const answer = validateChatAnswer(generated, evidence);
@@ -101,6 +109,6 @@ export function createCoachChatHandler(deps: CoachChatDependencies): (request: R
       },
       cancel() { closed = true; controller.abort(); },
     });
-    return new Response(stream, { headers: { ...headers, 'Content-Type': 'text/event-stream', 'X-Accel-Buffering': 'no' } });
+    return new Response(stream, { headers: { ...headers, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' } });
   };
 }

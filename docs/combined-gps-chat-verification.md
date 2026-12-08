@@ -22,6 +22,16 @@ See the pending combined-build section of `coach-chat-deployment.md`. No backend
 
 Expo account `adityaaa0986` lacks access to the nmole project. The real-Gemini local adapter and native checks are not claimed as hosted Preview verification. Physical-phone GPS accuracy against Strava remains unverified.
 
-## Checkpoint status
+## Historical checkpoint status
 
-At this checkpoint, the merged hosted APK is built/installed and the controlled GPS replay reached recording with foreground-only permission, background/screen-off return and Pause. Native Resume/Finish and the combined streaming-client recheck are still in progress; no completion claim is made for those remaining steps. Further first-text optimization was requested after reviewing the initial results. The screenshot's third-party timing figures are targets to verify, not established benchmarks for this app.
+At the saved checkpoint, the merged hosted APK is built/installed and the controlled GPS replay reached recording with foreground-only permission, background/screen-off return and Pause. Native Resume/Finish and the combined streaming-client recheck are still in progress; no completion claim is made for those remaining steps. Further first-text optimization was requested after reviewing the initial results. The screenshot's third-party timing figures are targets to verify, not established benchmarks for this app.
+
+
+## Completed merged native lifecycle
+
+The merged hosted APK completed direct Home Start a walk → recording → background/screen-off → foreground → Pause → Resume → Finish → saved walk summary with precise foreground permission granted and background permission denied. The controlled 44 m input displayed 0.03 km with an explicit GPS-gap indicator; this is functional lifecycle evidence, not field-accuracy or exact-route agreement. No reproduced SQLite-lock or router failure appeared. Pauses and idle inspection time account for the slow displayed pace.
+
+An initial attempted chat timing used a stale compiled endpoint and reached the existing Supabase backend; it is excluded from new-server performance claims. The corrected native test verified the local URL in the actual bundle and then reached real Flash-Lite: Google first text 1.502 s, Google completion 2.068 s, authenticated local request 2.997 s. UI completion was observed between 2.07 and 5.53 seconds. The adapter uses memory-only test storage and is not Expo Preview.
+
+
+For the completed native checks, final first-text changes, standard-billing constraint and updated test counts, see `chat-first-text-study.md`. The final APK is `../builds/torto-coach-gps-streaming-arm64.apk`; the code is ready for nmole's Preview/Supabase deployment, which was not performed here.

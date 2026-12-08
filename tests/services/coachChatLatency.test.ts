@@ -18,6 +18,11 @@ test('uses LOW only for a model with verified support and keeps unrecognized mod
   expect(chatGenerationConfig('unreviewed-model', 'low').thinkingConfig).toBeUndefined();
   expect(chatGenerationConfig('gemini-3.8-flash').thinkingConfig).toBeUndefined();
 });
+test('prioritizes visible prose and pins the fastest supported Flash-Lite thinking level', () => {
+  const config = chatGenerationConfig('gemini-3.5-flash-lite');
+  expect(config.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
+  expect(config.responseSchema.propertyOrdering).toEqual(['paragraphs', 'factIds', 'sourceIds', 'suggestedQuestions']);
+});
 test('extracts only prose from incomplete JSON, handles escapes, and suppresses numerical prose', () => {
   expect(partialChatParagraphs('{"paragraphs":["Keep it ea')).toBe('Keep it ea');
   expect(partialChatParagraphs('{"paragraphs":["A \\"quiet\\" run"],"factIds":["secret')).toBe('A "quiet" run');
@@ -40,6 +45,7 @@ test('lookup is saved through the existing reservation without a model/history c
 test('streams prose first and exposes fact cards only after validation and persistence', async () => {
   const d = dependencies(); const response = await createCoachChatHandler(d)(request('How should I approach it?', true));
   expect(response.headers.get('Content-Type')).toContain('text/event-stream');
+  expect(response.headers.get('Cache-Control')).toContain('no-transform');
   const body = await response.text();
   expect(body.indexOf('"type":"text"')).toBeLessThan(body.indexOf('"type":"answer"'));
   expect(body.split('\n\n')[0]).not.toContain('factIds'); expect(d.complete).toHaveBeenCalled();
@@ -62,4 +68,16 @@ test('reads fragmented Vertex SSE, ignores thought parts, requires STOP, and val
     expect(onText).toHaveBeenCalled(); expect(JSON.stringify(onText.mock.calls)).not.toContain('private reasoning');
     expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain('streamGenerateContent?alt=sse');
   } finally { global.fetch = original; }
+});
+
+test('overlaps owner-scoped history reads with reservation, but waits for reservation before generation', async () => {
+  const d = dependencies();
+  let reserveStarted!: () => void;
+  let finishReservation!: (value: { kind: 'reserved' }) => void;
+  const started = new Promise<void>(resolve => { reserveStarted = resolve; });
+  d.reserve = () => { reserveStarted(); return new Promise(resolve => { finishReservation = resolve; }); };
+  const pending = createCoachChatHandler(d)(request('Review my last run'));
+  await started;
+  try { expect(d.history).toHaveBeenCalled(); expect(d.generate).not.toHaveBeenCalled(); }
+  finally { finishReservation({ kind: 'reserved' }); await pending; }
 });
