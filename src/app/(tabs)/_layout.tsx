@@ -1,13 +1,15 @@
 import { Link, Tabs, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/design/components';
 import { AnimatedIcon } from '@/design/AnimatedIcon';
 import { trackerOnly } from '@/config/productMode';
-import { colors, elevation, fontFamily } from '@/design/tokens';
+import { colors, elevation, fontFamily, radius, spacing } from '@/design/tokens';
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   const [iconTrigger, setIconTrigger] = useState<Record<'index' | 'tracker' | 'plan' | 'history', number>>({ index: 0, tracker: 0, plan: 0, history: 0 });
   const animateTab = (name: 'index' | 'tracker' | 'plan' | 'history') => () => setIconTrigger((current) => ({ ...current, [name]: current[name] + 1 }));
   return (
@@ -19,7 +21,17 @@ export default function TabLayout() {
       tabBarActiveTintColor: colors.coral,
       tabBarInactiveTintColor: colors.mutedInk,
       tabBarLabelStyle: { fontFamily: fontFamily.body, fontSize: 12, fontWeight: '700', marginTop: 1 },
-      tabBarStyle: { ...elevation.floating, backgroundColor: colors.surface, borderTopColor: 'transparent', height: 76, paddingBottom: 8, paddingTop: 7 },
+      tabBarStyle: {
+        ...elevation.floating,
+        backgroundColor: colors.surface,
+        borderRadius: radius.large,
+        borderTopWidth: 0,
+        height: 64,
+        marginBottom: insets.bottom + spacing.xs,
+        marginHorizontal: spacing.sm,
+        paddingBottom: spacing.xxs,
+        paddingTop: spacing.xxs,
+      },
       headerRightContainerStyle: { paddingRight: 16 },
       headerRight: () => <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}><Link href={'/profile' as Href} asChild><Pressable accessibilityLabel="Open profile" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AnimatedIcon name="profile" size={25} /></Pressable></Link><Link href="/settings" asChild><Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AppText style={{ fontSize: 21 }}>⚙</AppText></Pressable></Link></View>,
       headerTitleAlign: 'left',

@@ -11,6 +11,9 @@ import type { ExecutionState } from './viewModel';
 const ROW_HEIGHT = 176;
 const NODE_SIZE = 64;
 const NODE_CENTER_Y = 74;
+const WEEK_HEADER_SPACE = 84;
+const WEEK_HEADER_OFFSET = 130;
+const FLOATING_WEEK_IDLE_MS = 1500;
 const LANDING_WIDTH = 136;
 const LANDING_HEIGHT = 120;
 const POSITIONS = [0.24, 0.67, 0.78, 0.43, 0.21, 0.60] as const;
@@ -43,13 +46,39 @@ type Props = {
 /** A navigable route through authored workouts. Position and bends are decorative. */
 export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading, footer, primaryAction, selectedWorkoutId, states, onSelectWorkout, onOpenWorkout, onLogResult, recoveryMessage }: Props) {
   const workouts = useMemo(() => [...plan.workouts].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), [plan.workouts]);
+  const stops = useMemo(() => {
+    const layout: { workout: (typeof workouts)[number]; startsWeek: boolean; session: number; y: number }[] = [];
+    let weekCount = 0;
+    let weekStartIndex = 0;
+    for (const [index, workout] of workouts.entries()) {
+      const startsWeek = index === 0 || workouts[index - 1].week !== workout.week;
+      if (startsWeek) {
+        weekCount += 1;
+        weekStartIndex = index;
+      }
+      layout.push({
+        workout,
+        startsWeek,
+        session: index - weekStartIndex + 1,
+        y: index * ROW_HEIGHT + NODE_CENTER_Y + weekCount * WEEK_HEADER_SPACE,
+      });
+    }
+    return layout;
+  }, [workouts]);
   const initial = workouts.find((item) => item.id === selectedWorkoutId) ?? workouts.find((item) => item.week === selectedWeek) ?? workouts[0];
   const [selectedId, setSelectedId] = useState(initial?.id ?? '');
   const [showSteps, setShowSteps] = useState(false);
+  const [floatingWeek, setFloatingWeek] = useState<number | null>(null);
+  const floatingWeekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (floatingWeekTimer.current !== null) clearTimeout(floatingWeekTimer.current);
+  }, []);
   const [routeWidth, setRouteWidth] = useState(0);
+  const [mapTop, setMapTop] = useState<number | null>(null);
   const [contentHeight, setContentHeight] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(true);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollOffset = useRef(0);
   const lastWeek = useRef(selectedWeek);
   const initialScroll = useRef(false);
   const chosen = workouts.find((item) => item.id === selectedId);
@@ -66,20 +95,22 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
     return () => { mounted = false; listener.remove(); };
   }, []);
   useEffect(() => {
-    if (lastWeek.current === selectedWeek) return;
+    if (lastWeek.current === selectedWeek || mapTop === null) return;
     lastWeek.current = selectedWeek;
-    const destination = selected?.week === selectedWeek ? selected : workouts.find((item) => item.week === selectedWeek);
+    const destination = stops.find(({ workout }) => workout.week === selectedWeek);
     if (destination) {
-      const index = workouts.findIndex((item) => item.id === destination.id);
-      scrollRef.current?.scrollTo({ y: index === 0 ? 0 : index * ROW_HEIGHT + 80, animated: !reduceMotion });
+      const y = destination === stops[0] ? 0 : mapTop + destination.y - WEEK_HEADER_OFFSET;
+      scrollRef.current?.scrollTo({ y, animated: !reduceMotion });
     }
-  }, [reduceMotion, selected, selectedWeek, workouts]);
+  }, [mapTop, reduceMotion, selectedWeek, stops]);
 
   useEffect(() => {
-    if (initialScroll.current || routeWidth <= 0 || contentHeight <= 0 || selectedIndex < 0) return;
+    const stop = stops[selectedIndex];
+    if (initialScroll.current || mapTop === null || routeWidth <= 0 || contentHeight <= 0 || !stop) return;
     initialScroll.current = true;
-    scrollRef.current?.scrollTo({ y: selectedIndex === 0 ? 0 : selectedIndex * ROW_HEIGHT + 80, animated: false });
-  }, [contentHeight, routeWidth, selectedIndex]);
+    const y = selectedIndex === 0 ? 0 : mapTop + stop.y - (stop.startsWeek ? WEEK_HEADER_OFFSET : 80);
+    scrollRef.current?.scrollTo({ y, animated: false });
+  }, [contentHeight, mapTop, routeWidth, selectedIndex, stops]);
 
   const select = (workout: ResearchPlanWorkout) => {
     setSelectedId(workout.id);
@@ -89,32 +120,63 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
   };
   const jumpWeek = (week: number) => {
     const bounded = Math.max(1, Math.min(plan.weeks, week));
-    if (bounded === selectedWeek) return;
+    if (bounded === selectedWeek) {
+      const destination = stops.find(({ workout }) => workout.week === bounded);
+      if (destination && mapTop !== null) {
+        const y = destination === stops[0] ? 0 : mapTop + destination.y - WEEK_HEADER_OFFSET;
+        scrollRef.current?.scrollTo({ y, animated: !reduceMotion });
+      }
+      return;
+    }
     const first = workouts.find((item) => item.week === bounded);
     if (first) setSelectedId(first.id);
     setShowSteps(false);
     onWeekChange(bounded);
   };
 
+  const updateFloatingWeek = (offset: number) => {
+    if (floatingWeekTimer.current !== null) clearTimeout(floatingWeekTimer.current);
+    if (mapTop === null || offset < mapTop - 20 || !stops.length) {
+      if (floatingWeek !== null) setFloatingWeek(null);
+      return;
+    }
+    const visibleStop = stops.findLast((stop) => stop.startsWeek && mapTop + stop.y - WEEK_HEADER_OFFSET <= offset + 100);
+    const week = (visibleStop ?? stops[0]).workout.week;
+    if (week !== floatingWeek) setFloatingWeek(week);
+    floatingWeekTimer.current = setTimeout(() => setFloatingWeek(null), FLOATING_WEEK_IDLE_MS);
+  };
+
+  const renderWeekBar = (week: number, floating: boolean) => (
+    <View style={[styles.weekBar, floating && styles.floatingWeekBar]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Previous week" accessibilityState={{ disabled: week <= 1 }} disabled={week <= 1} onPress={() => jumpWeek(week - 1)} style={styles.weekButton}><AppText style={styles.weekArrow}>‹</AppText></Pressable>
+      <View style={styles.weekCopy}><AppText style={styles.weekTitle}>Week {week} of {plan.weeks}</AppText></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Next week" accessibilityState={{ disabled: week >= plan.weeks }} disabled={week >= plan.weeks} onPress={() => jumpWeek(week + 1)} style={styles.weekButton}><AppText style={styles.weekArrow}>›</AppText></Pressable>
+    </View>
+  );
+
   return <SafeAreaView edges={['left', 'right']} style={styles.screen}>
-    <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} onContentSizeChange={(_, height) => setContentHeight(height)} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} onContentSizeChange={(_, height) => setContentHeight(height)} showsVerticalScrollIndicator={false} scrollEventThrottle={16} onScroll={(event) => {
+      const offset = event.nativeEvent.contentOffset.y;
+      if (offset !== scrollOffset.current) updateFloatingWeek(offset);
+      scrollOffset.current = offset;
+    }}>
       {leading}
       <View style={styles.intro}>
         <AppText style={styles.eyebrow}>{plan.goalLabel.toUpperCase()} · TRAINING JOURNEY</AppText>
         <AppText style={styles.heading}>Every run is a step forward.</AppText>
         <AppText style={styles.introText}>{plan.weeks} weeks · {workouts.length} planned workouts</AppText>
       </View>
-      <View style={styles.weekBar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous week" accessibilityState={{ disabled: selectedWeek <= 1 }} disabled={selectedWeek <= 1} onPress={() => jumpWeek(selectedWeek - 1)} style={styles.weekButton}><AppText style={styles.weekArrow}>‹</AppText></Pressable>
-        <View style={styles.weekCopy}><AppText style={styles.weekTitle}>Week {selectedWeek} of {plan.weeks}</AppText></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next week" accessibilityState={{ disabled: selectedWeek >= plan.weeks }} disabled={selectedWeek >= plan.weeks} onPress={() => jumpWeek(selectedWeek + 1)} style={styles.weekButton}><AppText style={styles.weekArrow}>›</AppText></Pressable>
-      </View>
-      <View style={[styles.map, { height: Math.max(1, (workouts.length - 1) * ROW_HEIGHT + NODE_CENTER_Y + 380) }]} onLayout={(event) => setRouteWidth(event.nativeEvent.layout.width)}>
-        {routeWidth > 0 && workouts.slice(0, -1).map((workout, index) => {
+      {renderWeekBar(selectedWeek, false)}
+      <View style={[styles.map, { height: stops.length ? stops[stops.length - 1].y + 380 : 1 }]} onLayout={({ nativeEvent: { layout } }) => {
+        setRouteWidth(layout.width);
+        setMapTop(layout.y);
+      }}>
+        {routeWidth > 0 && stops.slice(0, -1).map(({ workout, y: y1 }, index) => {
+          const next = stops[index + 1];
+          if (next.startsWeek) return null;
           const x1 = centerX(index, routeWidth);
           const x2 = centerX(index + 1, routeWidth);
-          const y1 = index * ROW_HEIGHT + NODE_CENTER_Y;
-          const y2 = (index + 1) * ROW_HEIGHT + NODE_CENTER_Y;
+          const y2 = next.y;
           const length = Math.hypot(x2 - x1, y2 - y1);
           const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
           const gap = length - LANDING_WIDTH + 18;
@@ -124,23 +186,35 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
             {split && <Image source={LINKS[(index + 1) % LINKS.length]} resizeMode="stretch" style={{ position: 'absolute', left: LANDING_WIDTH / 2 - 10, top: 51, width: gap - 4, height: 60 }} />}
           </View>;
         })}
-        {routeWidth > 0 && workouts.map((workout, index) => <Image key={`${workout.id}-landing`} source={LANDINGS[index % LANDINGS.length]} resizeMode="stretch" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.landing, { left: centerX(index, routeWidth) - LANDING_WIDTH / 2, top: index * ROW_HEIGHT + NODE_CENTER_Y - LANDING_HEIGHT / 2, transform: [{ rotate: `${((index * 7) % 9) - 4}deg` }] }]} />)}
-        {workouts.map((workout, index) => {
+        {routeWidth > 0 && stops.map(({ workout, y }, index) => <Image key={`${workout.id}-landing`} source={LANDINGS[index % LANDINGS.length]} resizeMode="stretch" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.landing, { left: centerX(index, routeWidth) - LANDING_WIDTH / 2, top: y - LANDING_HEIGHT / 2, transform: [{ rotate: `${((index * 7) % 9) - 4}deg` }] }]} />)}
+        {stops.map(({ workout, startsWeek, session, y }, index) => {
           const active = selected?.id === workout.id;
           const next = currentIndex === index;
-          const weekStart = index === 0 || workouts[index - 1]?.week !== workout.week;
-          return <View key={workout.id} style={[styles.stopRow, { top: index * ROW_HEIGHT + NODE_CENTER_Y - NODE_SIZE / 2, left: routeWidth ? centerX(index, routeWidth) - 64 : 0 }]}>
-            {weekStart && <AppText style={styles.sectionLabel}>WEEK {workout.week}</AppText>}
-            <Pressable accessibilityRole="button" accessibilityLabel={`Workout stop ${index + 1} of ${workouts.length}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${states?.[workout.id] ? `, ${statusLabel(states[workout.id])}` : ''}${next ? ', next scheduled workout' : ''}${active ? ', selected' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Shows this workout's details below the course" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, states?.[workout.id] === 'completed' && styles.stopComplete, states?.[workout.id] === 'partial' && styles.stopPartial, states?.[workout.id] === 'skipped' && styles.stopSkipped, states?.[workout.id] === 'past_unresolved' && styles.stopReview, active && styles.stopSelected, next && !active && styles.stopNext, pressed && styles.stopPressed]}>
-              <AppText style={[styles.stopNumber, active && styles.stopNumberSelected]}>{states?.[workout.id] === 'completed' ? '✓' : index + 1}</AppText>
-            </Pressable>
-            <AppText numberOfLines={2} style={styles.stopName}>{workout.title}</AppText>
-            {states?.[workout.id] && states[workout.id] !== 'future' && states[workout.id] !== 'scheduled' ? <AppText style={styles.nextTag}>{statusLabel(states[workout.id])}</AppText> : next && <AppText style={styles.nextTag}>NEXT RUN</AppText>}
+          const state = states?.[workout.id] ?? (workout.date >= today ? (workout.date === today ? 'scheduled' : 'future') : undefined);
+          const upcoming = state === 'future';
+          const gold = state === 'scheduled' || state === 'partial';
+          const needsCheckIn = state === 'past_unresolved';
+          const label = `Session ${session}`;
+          return <View key={workout.id} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+            {startsWeek && <View style={[styles.weekHeading, { top: y - WEEK_HEADER_OFFSET }]}>
+              <View style={styles.weekRule} />
+              <AppText accessibilityRole="header" style={styles.weekTitle}>Week {workout.week}</AppText>
+              <View style={styles.weekRule} />
+            </View>}
+            <View style={[styles.stopRow, { top: y - NODE_SIZE / 2, left: routeWidth ? centerX(index, routeWidth) - 64 : 0 }]}>
+              <AppText style={[styles.sessionLabel, upcoming && styles.upcomingLabel]}>{label}</AppText>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Week ${workout.week}, ${label}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${state ? `, ${statusLabel(state)}` : ''}${next ? ', next scheduled workout' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Shows this workout's details below the course" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, state === 'completed' && styles.stopComplete, gold && styles.stopGold, state === 'skipped' && styles.stopSkipped, needsCheckIn && styles.stopReview, upcoming && styles.stopUpcoming, active && (upcoming ? styles.stopUpcomingSelected : styles.stopSelected), pressed && styles.stopPressed]}>
+                <AppText style={[styles.stopNumber, (gold || needsCheckIn) && styles.stopNumberDark]}>{state === 'completed' ? '✓' : index + 1}</AppText>
+              </Pressable>
+              <AppText numberOfLines={2} style={[styles.stopName, upcoming && styles.upcomingLabel]}>{workout.title}</AppText>
+              {state && <AppText style={[styles.nextTag, upcoming && styles.upcomingTag]}>{next && state === 'future' ? 'NEXT RUN' : statusLabel(state)}</AppText>}
+            </View>
           </View>;
         })}
       </View>
       {footer}
     </ScrollView>
+    {floatingWeek !== null && renderWeekBar(floatingWeek, true)}
     {selected && <View style={styles.detail}>
       {recoveryMessage && <AppText style={styles.recoveryMessage}>{recoveryMessage}</AppText>}
       <View style={styles.detailTop}><AppText style={styles.detailEyebrow}>STOP {selectedIndex + 1} OF {workouts.length} · {fullDate(selected.date)}</AppText><AppText style={styles.detailWeek}>WEEK {selected.week}</AppText></View>
@@ -168,14 +242,22 @@ const styles = StyleSheet.create({
   intro: { gap: 7, paddingTop: 24 }, eyebrow: { color: colors.butter, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
   heading: { color: colors.ink, fontSize: 28, fontWeight: '800', lineHeight: 33 }, introText: { color: colors.mutedInk, fontSize: 14 },
   weekBar: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 8, paddingVertical: 4 },
+  floatingWeekBar: { backgroundColor: colors.surface, borderRadius: 28, elevation: 5, left: 28, marginTop: 0, position: 'absolute', right: 28, top: 12, zIndex: 1 },
   weekButton: { alignItems: 'center', justifyContent: 'center', minHeight: 48, minWidth: 48 }, weekArrow: { color: colors.ink, fontSize: 28 }, weekCopy: { alignItems: 'center' }, weekTitle: { color: colors.ink, fontSize: 18, fontWeight: '800' },
   map: { marginTop: 20, minHeight: 1, position: 'relative' },
   linkGroup: { height: 112, position: 'absolute' }, landing: { height: LANDING_HEIGHT, position: 'absolute', width: LANDING_WIDTH },
-  stopRow: { alignItems: 'center', position: 'absolute', width: 128 }, sectionLabel: { color: colors.butter, fontSize: 10, fontWeight: '700', letterSpacing: 1, position: 'absolute', top: -18 },
+  weekHeading: { alignItems: 'center', flexDirection: 'row', gap: 12, left: 0, position: 'absolute', right: 0 },
+  weekRule: { backgroundColor: colors.mutedInk, flex: 1, height: StyleSheet.hairlineWidth },
+  stopRow: { alignItems: 'center', position: 'absolute', width: 128 },
+  sessionLabel: { backgroundColor: colors.surface, borderRadius: 7, bottom: '100%', color: colors.ink, fontSize: 11, fontWeight: '700', marginBottom: 4, paddingHorizontal: 5, position: 'absolute', textAlign: 'center' },
   stop: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.butter, borderRadius: 40, borderWidth: 4, elevation: 6, height: NODE_SIZE, justifyContent: 'center', shadowColor: '#111612', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.3, shadowRadius: 0, width: NODE_SIZE },
-  stopSelected: { backgroundColor: colors.butter, borderColor: colors.coral, borderWidth: 5, elevation: 10 }, stopNext: { borderColor: colors.butter }, stopPressed: { opacity: 0.75 },
-  stopComplete: { backgroundColor: '#65735B', borderColor: '#B8C2B2' }, stopPartial: { backgroundColor: colors.butter }, stopSkipped: { backgroundColor: '#4A4F49', borderColor: '#B8C2B2' }, stopReview: { borderColor: colors.coral },
-  stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberSelected: { color: '#202522' }, stopName: { backgroundColor: '#202722', borderRadius: 7, color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { color: colors.butter, fontSize: 9, fontWeight: '800', marginTop: 2 },
+  stopSelected: { borderColor: colors.ink, borderWidth: 5, elevation: 10 }, stopPressed: { opacity: 0.75 },
+  stopComplete: { backgroundColor: '#65735B', borderColor: colors.butter }, stopGold: { backgroundColor: colors.butter }, stopSkipped: { backgroundColor: colors.coralWash, borderColor: colors.coral }, stopReview: { backgroundColor: colors.coral, borderColor: colors.coral },
+  stopUpcoming: { backgroundColor: '#454545', borderColor: '#979797' },
+  stopUpcomingSelected: { backgroundColor: '#606060', borderColor: '#E1E1E1', borderWidth: 5, elevation: 10 },
+  stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberDark: { color: colors.onAccent }, stopName: { backgroundColor: colors.surface, borderRadius: 7, color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { color: colors.butter, fontSize: 9, fontWeight: '800', marginTop: 2 },
+  upcomingLabel: { backgroundColor: '#454545', color: '#F0F0F0' },
+  upcomingTag: { backgroundColor: '#454545', borderRadius: 4, color: '#F0F0F0', overflow: 'hidden', paddingHorizontal: 4 },
   detail: { backgroundColor: colors.surface, borderColor: colors.butter, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, elevation: 16, gap: 6, maxHeight: '55%', paddingBottom: 12, paddingHorizontal: 20, paddingTop: 15 },
   detailTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: 6 }, detailEyebrow: { color: colors.butter, flex: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }, detailWeek: { color: colors.mutedInk, fontSize: 10, fontWeight: '700' }, detailTitle: { color: colors.ink, fontSize: 22, fontWeight: '800' }, detailTarget: { color: colors.ink, fontSize: 14, lineHeight: 20 }, detailPace: { color: colors.mutedInk, fontSize: 13, lineHeight: 18 },
   detailAction: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: 12, justifyContent: 'center', marginTop: 5, minHeight: 44 }, detailActionText: { color: '#202522', fontSize: 15, fontWeight: '800' },
