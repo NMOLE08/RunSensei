@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/design/components';
 import { colors } from '@/design/tokens';
 import { localDateOnly } from './viewModel';
+import { getJourneyWorkoutStatus, nextEligibleWorkoutId } from './journeyWorkoutStatus';
 import type { ResearchPlanPresentation, ResearchPlanWorkout } from './researchPlanPresentation';
 import { journeyWorkoutSummary } from './workoutPresentation';
 import type { ExecutionState } from './viewModel';
@@ -85,8 +86,8 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
   const selected = chosen?.week === selectedWeek ? chosen : initial;
   const selectedIndex = workouts.findIndex((item) => item.id === selected?.id);
   const today = localDateOnly();
-  const nextIndex = workouts.findIndex((item) => item.date >= today);
-  const currentIndex = nextIndex;
+  const nextWorkoutId = nextEligibleWorkoutId(workouts, states, today);
+  const selectedStatus = selected ? getJourneyWorkoutStatus({ state: states?.[selected.id], date: selected.date, today, isNext: nextWorkoutId === selected.id }) : null;
 
   useEffect(() => {
     let mounted = true;
@@ -189,11 +190,8 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
         {routeWidth > 0 && stops.map(({ workout, y }, index) => <Image key={`${workout.id}-landing`} source={LANDINGS[index % LANDINGS.length]} resizeMode="stretch" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.landing, { left: centerX(index, routeWidth) - LANDING_WIDTH / 2, top: y - LANDING_HEIGHT / 2, transform: [{ rotate: `${((index * 7) % 9) - 4}deg` }] }]} />)}
         {stops.map(({ workout, startsWeek, session, y }, index) => {
           const active = selected?.id === workout.id;
-          const next = currentIndex === index;
-          const state = states?.[workout.id] ?? (workout.date >= today ? (workout.date === today ? 'scheduled' : 'future') : undefined);
-          const upcoming = state === 'future';
-          const gold = state === 'scheduled' || state === 'partial';
-          const needsCheckIn = state === 'past_unresolved';
+          const isNext = nextWorkoutId === workout.id;
+          const status = getJourneyWorkoutStatus({ state: states?.[workout.id], date: workout.date, today, isNext });
           const label = `Session ${session}`;
           return <View key={workout.id} style={StyleSheet.absoluteFill} pointerEvents="box-none">
             {startsWeek && <View style={[styles.weekHeading, { top: y - WEEK_HEADER_OFFSET }]}>
@@ -202,12 +200,12 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
               <View style={styles.weekRule} />
             </View>}
             <View style={[styles.stopRow, { top: y - NODE_SIZE / 2, left: routeWidth ? centerX(index, routeWidth) - 64 : 0 }]}>
-              <AppText style={[styles.sessionLabel, upcoming && styles.upcomingLabel]}>{label}</AppText>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Week ${workout.week}, ${label}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${state ? `, ${statusLabel(state)}` : ''}${next ? ', next scheduled workout' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Shows this workout's details below the course" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, state === 'completed' && styles.stopComplete, gold && styles.stopGold, state === 'skipped' && styles.stopSkipped, needsCheckIn && styles.stopReview, upcoming && styles.stopUpcoming, active && (upcoming ? styles.stopUpcomingSelected : styles.stopSelected), pressed && styles.stopPressed]}>
-                <AppText style={[styles.stopNumber, (gold || needsCheckIn) && styles.stopNumberDark]}>{state === 'completed' ? '✓' : index + 1}</AppText>
+              <AppText style={styles.sessionLabel}>{label}</AppText>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Week ${workout.week}, ${label}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${status.label ? `, ${status.label}` : ''}${isNext ? ', next scheduled workout' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Shows this workout's details below the course" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, status.fill !== null && { backgroundColor: status.fill, borderColor: status.fill }, active && styles.stopSelected, pressed && styles.stopPressed]}>
+                <AppText style={[styles.stopNumber, status.darkMarker && styles.stopNumberDark]}>{status.checkmark ? '✓' : index + 1}</AppText>
               </Pressable>
-              <AppText numberOfLines={2} style={[styles.stopName, upcoming && styles.upcomingLabel]}>{workout.title}</AppText>
-              {state && <AppText style={[styles.nextTag, upcoming && styles.upcomingTag]}>{next && state === 'future' ? 'NEXT RUN' : statusLabel(state)}</AppText>}
+              <AppText numberOfLines={2} style={styles.stopName}>{workout.title}</AppText>
+              {status.label && <AppText style={[styles.nextTag, status.fill !== null && { color: status.fill }]}>{status.label}</AppText>}
             </View>
           </View>;
         })}
@@ -219,7 +217,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
       {recoveryMessage && <AppText style={styles.recoveryMessage}>{recoveryMessage}</AppText>}
       <View style={styles.detailTop}><AppText style={styles.detailEyebrow}>STOP {selectedIndex + 1} OF {workouts.length} · {fullDate(selected.date)}</AppText><AppText style={styles.detailWeek}>WEEK {selected.week}</AppText></View>
       <AppText style={styles.detailTitle}>{selected.title}</AppText>
-      {states?.[selected.id] && <AppText style={styles.detailStatus}>{statusLabel(states[selected.id])}</AppText>}
+      {selectedStatus?.saved && selectedStatus.label && <AppText style={[styles.detailStatus, selectedStatus.fill !== null && { color: selectedStatus.fill }]}>{selectedStatus.label}</AppText>}
       <AppText style={styles.detailTarget}>{[...new Set([selected.target, journeyWorkoutSummary(selected)].filter(Boolean))].join(' · ')}</AppText>
       {selected.paceGuidance && <AppText style={styles.detailPace}>{selected.paceGuidance}</AppText>}
       {selected.effortCue && <AppText style={styles.detailPace}>Effort · {selected.effortCue}</AppText>}
@@ -234,7 +232,6 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
 
 function centerX(index: number, width: number): number { return Math.max(Math.min(70, width / 2), Math.min(width - 70, width * (POSITIONS[index % POSITIONS.length] ?? 0.5))); }
 function fullDate(date: string): string { return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); }
-function statusLabel(state: ExecutionState): string { return ({ scheduled: 'TODAY', completed: 'COMPLETED', partial: 'PARTIAL', skipped: 'SKIPPED', past_unresolved: 'CHECK-IN NEEDED', future: 'UPCOMING', unavailable: 'UNAVAILABLE' })[state]; }
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.canvas, flex: 1 },
@@ -252,16 +249,11 @@ const styles = StyleSheet.create({
   sessionLabel: { backgroundColor: colors.surface, borderRadius: 7, bottom: '100%', color: colors.ink, fontSize: 11, fontWeight: '700', marginBottom: 4, paddingHorizontal: 5, position: 'absolute', textAlign: 'center' },
   stop: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.butter, borderRadius: 40, borderWidth: 4, elevation: 6, height: NODE_SIZE, justifyContent: 'center', shadowColor: '#111612', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.3, shadowRadius: 0, width: NODE_SIZE },
   stopSelected: { borderColor: colors.ink, borderWidth: 5, elevation: 10 }, stopPressed: { opacity: 0.75 },
-  stopComplete: { backgroundColor: '#65735B', borderColor: colors.butter }, stopGold: { backgroundColor: colors.butter }, stopSkipped: { backgroundColor: colors.coralWash, borderColor: colors.coral }, stopReview: { backgroundColor: colors.coral, borderColor: colors.coral },
-  stopUpcoming: { backgroundColor: '#454545', borderColor: '#979797' },
-  stopUpcomingSelected: { backgroundColor: '#606060', borderColor: '#E1E1E1', borderWidth: 5, elevation: 10 },
-  stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberDark: { color: colors.onAccent }, stopName: { backgroundColor: colors.surface, borderRadius: 7, color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { color: colors.butter, fontSize: 9, fontWeight: '800', marginTop: 2 },
-  upcomingLabel: { backgroundColor: '#454545', color: '#F0F0F0' },
-  upcomingTag: { backgroundColor: '#454545', borderRadius: 4, color: '#F0F0F0', overflow: 'hidden', paddingHorizontal: 4 },
+  stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberDark: { color: colors.onAccent }, stopName: { backgroundColor: colors.surface, borderRadius: 7, color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { backgroundColor: colors.surface, borderRadius: 4, color: colors.mutedInk, fontSize: 9, fontWeight: '800', marginTop: 2, overflow: 'hidden', paddingHorizontal: 4 },
   detail: { backgroundColor: colors.surface, borderColor: colors.butter, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, elevation: 16, gap: 6, maxHeight: '55%', paddingBottom: 12, paddingHorizontal: 20, paddingTop: 15 },
   detailTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: 6 }, detailEyebrow: { color: colors.butter, flex: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }, detailWeek: { color: colors.mutedInk, fontSize: 10, fontWeight: '700' }, detailTitle: { color: colors.ink, fontSize: 22, fontWeight: '800' }, detailTarget: { color: colors.ink, fontSize: 14, lineHeight: 20 }, detailPace: { color: colors.mutedInk, fontSize: 13, lineHeight: 18 },
   detailAction: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: 12, justifyContent: 'center', marginTop: 5, minHeight: 44 }, detailActionText: { color: '#202522', fontSize: 15, fontWeight: '800' },
   primaryAction: { backgroundColor: colors.butter }, disabledAction: { opacity: 0.5 },
-  logAction: { alignItems: 'center', borderColor: colors.butter, borderRadius: 12, borderWidth: 1, justifyContent: 'center', minHeight: 44 }, logActionText: { color: colors.ink, fontSize: 15, fontWeight: '700' }, detailStatus: { color: colors.butter, fontSize: 11, fontWeight: '800' }, recoveryMessage: { color: colors.butter, fontSize: 13, fontWeight: '700' },
+  logAction: { alignItems: 'center', borderColor: colors.butter, borderRadius: 12, borderWidth: 1, justifyContent: 'center', minHeight: 44 }, logActionText: { color: colors.ink, fontSize: 15, fontWeight: '700' }, detailStatus: { color: colors.ink, fontSize: 11, fontWeight: '800' }, recoveryMessage: { color: colors.butter, fontSize: 13, fontWeight: '700' },
   steps: { borderTopColor: colors.divider, borderTopWidth: 1, marginTop: 6 }, stepSection: { gap: 5, paddingTop: 10 }, stepHeading: { color: colors.butter, fontSize: 13, fontWeight: '800' }, stepRow: { gap: 2 }, stepPrimary: { color: colors.ink, fontSize: 14, fontWeight: '700' }, stepSecondary: { color: colors.mutedInk, fontSize: 12, lineHeight: 17 },
 });
