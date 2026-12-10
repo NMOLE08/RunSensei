@@ -27,36 +27,88 @@ async function loadPaceRevisionRelease(goal: Extract<ActiveDistancePaceProposal,
   return !error && !!data && matchesApprovedPaceRevisionRelease(data as PaceRevisionReleaseRow, goal) ? data as PaceRevisionReleaseRow : null;
 }
 
+type PaceProposal = Extract<ActiveDistancePaceProposal, { kind: 'proposal' }>;
+
+function paceProposalExplanation(proposal: PaceProposal, releaseReady: boolean): string {
+  const releaseNote = ' The revised training rule needs coach release before it can replace this approved plan.';
+  switch (proposal.adaptation) {
+    case 'comfort_baseline':
+      return releaseReady
+        ? 'The revised calendar starts the long run from your comfortable and longest-session answers.'
+        : 'The opening long run exceeds the proposed comfortable-capacity start. The corrected calendar needs coach release before it can replace the saved plan.';
+    case 'completed_long_run_pace': {
+      const shortened = proposal.newWeekCount < proposal.oldWeekCount;
+      const base = 'Two faster continuous completed long runs support an updated future pace.';
+      const detail = shortened
+        ? ' The revised future calendar is shorter.'
+        : ' Future workout dates stay the same.';
+      return releaseReady ? `${base}${detail}` : `${base}${detail}${releaseNote}`;
+    }
+    case 'completed_easy_run_pace':
+      return releaseReady
+        ? 'Recent completed easy runs support an updated future pace. Future workout dates stay the same.'
+        : `Recent completed easy runs support an updated future pace. Future workout dates stay the same.${releaseNote}`;
+    case 'slower_run_pace':
+      return releaseReady
+        ? 'A completed workout felt harder than expected, so future guidance slows while workout dates stay the same.'
+        : `A completed workout felt harder than expected, so future guidance slows while workout dates stay the same.${releaseNote}`;
+    case 'comfortable_distance':
+      return releaseReady
+        ? 'Your reported comfortable distance supports a new long-run progression. This is based on your report, not a measured pace.'
+        : `Your reported comfortable distance supports a new long-run progression. This is based on your report, not a measured pace.${releaseNote}`;
+    default:
+      return releaseReady
+        ? 'Reliable completed runs support updated easy pace and a revised future calendar.'
+        : `A new pace and future calendar have been calculated.${releaseNote}`;
+  }
+}
+
 async function review(repository: TrainingRepository, persist: boolean, draft: FitnessAssessmentDraft | null): Promise<PlanReviewView> {
   const execution = await repository.getActiveExecution(); if (!execution) throw new Error('No active plan is available for review.'); const { snapshot } = execution;
   if (snapshot.plan.mode === 'real') {
     if (!snapshot.revision.engineVersion.startsWith('dynamic-distance-')) throw new Error('Reviewed adjustment content is not available for this plan.');
     const inputs = await repository.getReviewInputs(snapshot);
     const today = localDateOnly() as `${number}-${number}-${number}`;
-    const paceProposal = draft && snapshot.plan.recommendationState !== 'health_hold'
-      ? proposeActiveDistancePace({ snapshot, draft, logs: inputs.logs, resolutions: inputs.resolutions, today })
+    let effectiveDraft = draft;
+    let goalMismatchReason: string | null = null;
+    if (draft && inputs.goal) {
+      effectiveDraft = {
+        ...draft,
+        goalDate: inputs.goal.raceDate ?? '',
+        goalDateFixed: inputs.goal.mode === 'fixed_date',
+      };
+      const expectedMeters: Record<string, number> = { '5k': 5000, '10k': 10000, half_marathon: 21097.5, marathon: 42195 };
+      const expected = expectedMeters[draft.goal];
+      if (typeof expected === 'number' && Math.abs(inputs.goal.distanceMeters - expected) >= 1) {
+        goalMismatchReason = `The saved plan distance (${inputs.goal.distanceMeters} m) does not match this profile goal (${draft.goal}).`;
+      }
+    }
+    const paceProposal: ActiveDistancePaceProposal = goalMismatchReason
+      ? { kind: 'no_evidence', reason: goalMismatchReason }
+      : effectiveDraft && snapshot.plan.recommendationState !== 'health_hold'
+      ? proposeActiveDistancePace({ snapshot, draft: effectiveDraft, logs: inputs.logs, resolutions: inputs.resolutions, today })
       : { kind: 'no_evidence' as const, reason: 'A current running profile is needed for pace review.' };
-    const openingIssue = draft && !inputs.resolutions.length ? openingLongRunIssue(snapshot, draft, today) : null;
+    const openingIssue = !goalMismatchReason && effectiveDraft && !inputs.resolutions.length ? openingLongRunIssue(snapshot, effectiveDraft, today) : null;
     const paceRelease = paceProposal.kind === 'proposal' ? await loadPaceRevisionRelease(paceProposal.candidate.goalFamily) : null;
     const paceReleaseReady = paceRelease !== null;
     const inputFingerprint = fingerprint({ revision: snapshot.revision.id, logs: inputs.logs.map((log) => [log.id, log.previousVersionId]),
       resolutions: inputs.resolutions.map((item) => item.eventId), today, paceProposal, paceReleaseReady });
-    const result: AdjustmentResult = snapshot.plan.recommendationState === 'health_hold'
+    const result: AdjustmentResult = snapshot.plan.recommendationState === 'health_hold' || (paceProposal.kind === 'blocked' && paceProposal.reasonCodes.includes('health_review_required'))
       ? { kind: 'unsupported', reasonCodes: ['health_hold'], explanation: 'A health concern needs review before training continues.', targetDateEffect: null, keepCurrentAllowed: false, inputFingerprint }
       : openingIssue && paceProposal.kind !== 'proposal'
       ? { kind: 'unsupported', reasonCodes: ['no_change_needed'], explanation: `The saved ${openingIssue.currentMinutes}-minute opening long run exceeds the proposed ${openingIssue.suggestedMinutes}-minute start. A corrected calendar could not be generated from the current dates and training availability. Review those inputs before training.`, targetDateEffect: null, keepCurrentAllowed: false, inputFingerprint }
-      : paceProposal.kind === 'proposal' && paceProposal.adaptation === 'comfort_baseline' && !paceReleaseReady
-      ? { kind: 'unsupported', reasonCodes: ['no_change_needed'], explanation: 'The opening long run exceeds the proposed comfortable-capacity start. The corrected calendar needs coach release before it can replace the saved plan.', targetDateEffect: null, keepCurrentAllowed: false, inputFingerprint }
+      : paceProposal.kind === 'proposal' && (paceProposal as PaceProposal).adaptation === 'comfort_baseline' && !paceReleaseReady
+      ? { kind: 'unsupported', reasonCodes: ['no_change_needed'], explanation: paceProposalExplanation(paceProposal as PaceProposal, false), targetDateEffect: null, keepCurrentAllowed: false, inputFingerprint }
       : paceProposal.kind === 'proposal' && paceReleaseReady
       ? { kind: 'proposal', reasonCodes: ['no_change_needed'], before: snapshot.assignments.filter((item) => item.plannedDate >= paceProposal.cutover),
-        after: [], constraints: [], explanation: paceProposal.adaptation === 'comfort_baseline'
-          ? 'The revised calendar starts the long run from your comfortable and longest-session answers.'
-          : 'Reliable completed runs support updated easy pace and a revised future calendar.',
+        after: [], constraints: [], explanation: paceProposalExplanation(paceProposal as PaceProposal, true),
         targetDateEffect: null, keepCurrentAllowed: false, inputFingerprint }
-      : { kind: 'no_change', reasonCodes: ['no_change_needed'], before: [], after: [], constraints: [],
+      : { kind: 'no_change', reasonCodes: paceProposal.kind === 'no_evidence' && paceProposal.reasonCode ? [paceProposal.reasonCode] : ['no_change_needed'], before: [], after: [], constraints: [],
         explanation: paceProposal.kind === 'proposal'
-          ? 'A new pace and future calendar have been calculated. The revised training rule needs coach release before it can replace this approved plan.'
-          : 'Your recorded workout is saved. The current approved calendar can continue.',
+          ? paceProposalExplanation(paceProposal as PaceProposal, false)
+          : paceProposal.kind === 'blocked'
+          ? 'The updated schedule could not fit your current goal or availability. Your current calendar stays the same.'
+          : paceProposal.reason,
         targetDateEffect: null, keepCurrentAllowed: true, inputFingerprint };
     const proposalId = `review:${snapshot.plan.id}:${inputFingerprint}`;
     if (persist) await repository.saveReviewState({ planId: snapshot.plan.id, proposalId, resultJson: JSON.stringify(result), inputFingerprint, reminderError: null, updatedAt: new Date().toISOString() });

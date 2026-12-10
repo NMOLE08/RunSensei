@@ -2,6 +2,7 @@ import { recordSessionOutcomeOnDevice, type RecordSessionOutcomeInput } from '@/
 import { migrate } from '@/data/migrations';
 import { TrainingRepository } from '@/data/repositories';
 import type { Plan } from '@/domain/training/entities';
+import { decodeWorkoutFeedback, encodeWorkoutFeedback } from '@/domain/training/feedback';
 import { MemoryDatabase } from '../support/memoryDatabase';
 
 const now = '2026-11-28T00:00:00.000Z';
@@ -13,6 +14,7 @@ const mockRefresh = jest.fn(async () => undefined);
 jest.mock('@/data/expoSqliteDatabase', () => ({ openAppDatabase: async () => mockDatabase }));
 jest.mock('@/application/localAccount', () => ({ requireActiveAccountId: async () => 'account-a' }));
 jest.mock('@/application/reminderRefresh', () => ({ refreshActivePlanReminders: () => mockRefresh() }));
+jest.mock('@/services/account/accountCloudBackup', () => ({ syncAccountData: async () => undefined }));
 
 beforeEach(async () => {
   mockDatabase = new MemoryDatabase();
@@ -41,4 +43,85 @@ it('keeps saved tracked feedback when the reminder refresh fails and returns the
   expect(result.reminderWarning).toBe('Your outcome was saved, but reminders could not be updated yet.');
   expect(mockDatabase.table('activity_logs')).toHaveLength(1);
   expect(mockDatabase.table('session_resolutions')).toHaveLength(1);
+});
+
+describe('recordSessionOutcomeOnDevice tracked recording evidence', () => {
+  const forgedEffort = encodeWorkoutFeedback({ version: 1, comparison: 'expected', exertion: null, continuousGps: true });
+
+  const baseRow = {
+    mode: 'run' as const,
+    status_reason: 'gps',
+    started_at_ms: 1000,
+    ended_at_ms: 1801000,
+    distance_meters: 4000,
+    has_movement: 1,
+  };
+
+  const continuousRow = {
+    ...baseRow,
+    segments_json: JSON.stringify([{ startedAtMs: 1000, endedAtMs: 1801000 }]),
+    has_gap: 0,
+  };
+
+  const pausedRow = {
+    ...baseRow,
+    segments_json: JSON.stringify([
+      { startedAtMs: 1000, endedAtMs: 900000 },
+      { startedAtMs: 901000, endedAtMs: 1801000 },
+    ]),
+    has_gap: 0,
+  };
+
+  const gapRow = {
+    ...baseRow,
+    segments_json: JSON.stringify([{ startedAtMs: 1000, endedAtMs: 1801000 }]),
+    has_gap: 1,
+  };
+
+  it.each([
+    { name: 'continuous', row: continuousRow, expectContinuous: true, expectDbMetrics: true, foreign: false },
+    { name: 'paused/resumed', row: pausedRow, expectContinuous: false, expectDbMetrics: false, foreign: false },
+    { name: 'GPS gap', row: gapRow, expectContinuous: false, expectDbMetrics: false, foreign: false },
+    { name: 'foreign/missing track', row: null, expectContinuous: false, expectDbMetrics: false, foreign: true },
+  ])('applies continuous GPS trust only for valid verified track ($name)', async ({ row, expectContinuous, expectDbMetrics, foreign }) => {
+    const realGetFirst = mockDatabase.getFirst.bind(mockDatabase);
+    const spy = jest.spyOn(mockDatabase, 'getFirst').mockImplementation(async (sql: string, params: unknown[] = []) => {
+      if (sql.includes('FROM tracking_sessions t')) {
+        if (foreign) {
+          expect(params).toEqual(['track-1', 'account-a', 'session-1', 'revision-1']);
+        }
+        return row as never;
+      }
+      return realGetFirst(sql, params);
+    });
+
+    const result = await recordSessionOutcomeOnDevice(input({
+      kind: 'as_planned',
+      trackedRecordingId: 'track-1',
+      reportedEffort: forgedEffort,
+      idempotencyKey: `tracked-${expectContinuous ? 'continuous' : foreign ? 'foreign' : expectDbMetrics ? 'metrics' : 'untrusted'}-${row === gapRow ? 'gap' : row === pausedRow ? 'paused' : row === continuousRow ? 'ok' : 'missing'}`,
+    }));
+
+    expect(result.saved).toBe(true);
+    expect(spy).toHaveBeenCalled();
+
+    const saved = mockDatabase.table('activity_logs')[0] as { reported_effort: string | null; duration_seconds: number | null; distance_meters: number | null; source: string };
+    const decoded = decodeWorkoutFeedback(saved.reported_effort);
+
+    if (expectContinuous) {
+      expect(decoded?.continuousGps).toBe(true);
+    } else {
+      expect(decoded?.continuousGps).toBeUndefined();
+    }
+    // Caller forged continuousGps true in all cases; only verified row keeps it.
+    expect(decoded?.comparison).toBe('expected');
+
+    if (expectDbMetrics) {
+      expect(saved.duration_seconds).toBe(1800);
+      expect(saved.distance_meters).toBe(4000);
+      expect(saved.source).toBe('gps');
+    }
+
+    spy.mockRestore();
+  });
 });
