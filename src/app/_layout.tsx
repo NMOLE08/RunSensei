@@ -1,5 +1,6 @@
 import { Directory, Paths } from 'expo-file-system';
 import { useEffect } from 'react';
+import { View, StyleSheet } from 'react-native';
 import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -7,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { ReminderLifecycle } from '@/features/reminders/ReminderLifecycle';
 import { AuthBoundary } from '@/features/auth/AuthBoundary';
-import { colors, fontFamily } from '@/design/tokens';
+import { colors, fontFamily, glass } from '@/design/tokens';
 import '@/application/backgroundGpsTask';
 
 export default function RootLayout() {
@@ -27,7 +28,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider><ReminderLifecycle /><AuthBoundary><Stack screenOptions={{ contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
+      <AuthProvider><ReminderLifecycle /><AuthBoundary><Stack screenOptions={{ contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerBackground: () => <View style={styles.header} />, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[sessionId]" options={{ title: 'Workout detail' }} />
         <Stack.Screen name="training/[sessionId]" options={{ title: 'Start workout' }} />
@@ -49,3 +50,5 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({ header: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient } });

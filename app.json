@@ -22,7 +22,7 @@
       "typedRoutes": true
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "root": "./src/app" }],
       "expo-status-bar",
       "expo-font",
       "expo-sqlite",

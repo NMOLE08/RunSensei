@@ -1,37 +1,72 @@
-'use strict';
-(async () => {
-  const payload = await fetch('payload.json').then(r => r.json());
-  const $ = id => document.getElementById(id);
-  if (!payload.coach) return;
-  document.documentElement.classList.toggle('overlay', payload.displayMode === 'overlay');
+import {createPuppet, fitCoachFallback} from './puppet.js';
+import {speechMotion} from './speech-motion.js';
+
+const $ = id => document.getElementById(id);
+
+async function showReminder() {
+  const payload = await fetch('payload.json').then(response => response.json());
+  if (payload.coach !== 'moss' && payload.coach !== 'jett') return;
+  document.documentElement.dataset.coach = payload.coach;
+  document.documentElement.classList.toggle('overlay',payload.displayMode === 'overlay');
   const at = new Date(payload.scheduledAtMs);
-  const options = { timeZone: payload.timezone };
-  $('time').textContent = new Intl.DateTimeFormat(undefined, { ...options, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
-  $('day').textContent = new Intl.DateTimeFormat(undefined, { ...options, weekday: 'long', day: 'numeric', month: 'long' }).format(at);
+  const options = {timeZone:payload.timezone};
+  $('time').textContent = new Intl.DateTimeFormat(undefined,{...options,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at);
+  $('day').textContent = new Intl.DateTimeFormat(undefined,{...options,weekday:'long',day:'numeric',month:'long'}).format(at);
   $('workout').textContent = payload.title;
-  if (payload.durationSeconds) $('duration').textContent = Math.ceil(payload.durationSeconds / 60) + ' min';
+  if (payload.durationSeconds) $('duration').textContent = Math.ceil(payload.durationSeconds/60)+' min';
   else { $('divider').hidden = true; $('duration').hidden = true; }
-  $('prompt').textContent = payload.coach === 'moss' ? 'A little movement. A good start.' : 'Shoes on. Let’s go.';
-  const asset = payload.coach === 'jett' ? 'jett' : payload.mossTimerVariant === 'wrist' ? 'moss_wrist' : 'moss';
-  const image = $('coach');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let timer;
-  let finished = false;
-  const duration = payload.coach === 'jett' ? 9999 : 5999;
-  const play = () => {
-    clearTimeout(timer);
-    if (reduced.matches || document.hidden) { image.src = asset + '-first.webp'; return; }
-    if (finished) { image.src = asset + '-last.webp'; return; }
-    image.onload = () => {
-      image.onload = null;
-      timer = setTimeout(() => { finished = true; image.src = asset + '-last.webp'; }, duration + 60);
-    };
-    image.src = asset + '-animation.webp';
+  $('prompt').textContent = 'Time to lace up.';
+  let audio, analyser, speaking=false, frame;
+  let dismissed=false;
+  function stop() {
+    speaking=false;
+    cancelAnimationFrame(frame);
+    if (audio && audio.state !== 'closed') void audio.close().catch(()=>{});
+  }
+  for (const action of ['open','snooze','dismiss']) $(action).onclick = () => {
+    dismissed=true;
+    stop();
+    window.TortoReminder?.action(action);
   };
-  document.addEventListener('visibilitychange', play);
-  reduced.addEventListener('change', play);
-  for (const action of ['open', 'snooze', 'dismiss']) $(action).addEventListener('click', () => {
-    if (window.TortoReminder) window.TortoReminder.action(action);
-  });
-  play();
-})().catch(() => { document.getElementById('prompt').textContent = 'Close this reminder and return to Torto.'; });
+  window.addEventListener('pagehide',stop,{once:true});
+  let puppet;
+  try {
+    puppet = createPuppet($('coach'),$('coach-fallback'));
+    void puppet?.setCoach(payload.coach);
+  } catch { /* The portrait stays visible when WebGL is unavailable. */ }
+  if (!puppet) fitCoachFallback($('coach-fallback'),payload.coach);
+  function draw(now) {
+    const motion = speechMotion(speaking ? analyser : null,speaking);
+    puppet?.draw(now,{...motion,speaking,listening:false});
+    frame=requestAnimationFrame(draw);
+  }
+  if (puppet) frame=requestAnimationFrame(draw);
+  const lines = await fetch('lines.json').then(r=>r.json());
+  const index = Math.floor(Math.random()*lines[payload.coach].length);
+  if (dismissed) return;
+  $('prompt').textContent = lines[payload.coach][index];
+  try {
+    audio = new AudioContext();
+    analyser = audio.createAnalyser();
+    analyser.fftSize=256;
+    analyser.connect(audio.destination);
+    const clip = await fetch(payload.coach+'-'+index+'.mp3').then(r=>r.arrayBuffer());
+    if (audio.state === 'closed') return;
+    const source = audio.createBufferSource();
+    source.buffer=await audio.decodeAudioData(clip);
+    if (audio.state === 'closed') return;
+    source.connect(analyser);
+    source.onended = () => {
+      speaking=false;
+      if (audio.state !== 'closed') void audio.close().catch(()=>{});
+    };
+    await audio.resume();
+    if (audio.state === 'closed') return;
+    speaking=true;
+    source.start();
+  } catch {
+    // Android may suppress audio. Keep the randomized line and workout actions visible.
+    speaking=false;
+  }
+}
+void showReminder().catch(() => { $('prompt').textContent='Your scheduled run is ready.'; });

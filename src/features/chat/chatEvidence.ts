@@ -22,9 +22,9 @@ export async function openChatRepository(ownerId: string): Promise<ChatRepositor
 
 export type ChatEvidenceBundle = { evidence: ChatEvidence; sourceRoutes: Record<string, string> };
 
-export async function loadChatEvidence(ownerId: string): Promise<ChatEvidenceBundle> {
+export async function loadChatEvidence(ownerId: string, { recordedOnly = false } = {}): Promise<ChatEvidenceBundle> {
   if (await getAuthenticatedAccountId() !== ownerId) throw new Error('Your account changed. Reopen Chat.');
-  if (seededChatAnalytics) return { evidence: buildSeededChatEvidence(Date.now()), sourceRoutes: {} };
+  if (seededChatAnalytics && !recordedOnly) return { evidence: buildSeededChatEvidence(Date.now()), sourceRoutes: {} };
   const db = await openAppDatabase(); const nowMs = Date.now(); await migrate(db, new Date(nowMs).toISOString());
   const [rows, draft, execution, outcomeRows, units, manual] = await Promise.all([
     db.getAll<{ id: string; mode: 'run' | 'walk'; started_at_ms: number; ended_at_ms: number; segments_json: string; distance_meters: number | null; has_gaps: number; planned_session_id: string | null }>("SELECT t.id,t.mode,t.started_at_ms,t.ended_at_ms,t.segments_json,t.distance_meters,t.planned_session_id,EXISTS(SELECT 1 FROM tracking_metric_edges e WHERE e.owner_id=t.owner_id AND e.session_id=t.id AND e.edge_kind='gap') AS has_gaps FROM tracking_sessions t WHERE t.owner_id = ? AND t.state = 'saved' AND t.started_at_ms >= ? AND t.started_at_ms <= ? ORDER BY t.started_at_ms DESC LIMIT ?", [ownerId, nowMs - CHAT_LIMITS.historyDays * 86400000, nowMs, CHAT_LIMITS.activities]),

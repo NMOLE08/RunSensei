@@ -3,7 +3,7 @@ import { Fragment, useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { colors, spacing } from '@/design/tokens';
+import { colors, glass, spacing } from '@/design/tokens';
 import { trackerColors as t } from '@/features/tracker/trackerTheme';
 import { distanceUnit, formatTrackerDistance, formatTrackerPace, formatTrackerTime, paceUnit } from '@/features/tracker/trackerFormatting';
 import { useTrackerUnits } from '@/features/tracker/useTrackerUnits';
@@ -78,7 +78,7 @@ function LegacyHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: t.background }, content: { alignSelf: 'center', width: '100%', maxWidth: 760, flexGrow: 1, gap: spacing.md, padding: 20, paddingBottom: 20 },
+  safe: { flex: 1, backgroundColor: t.background, backgroundImage: glass.gradient }, content: { alignSelf: 'center', width: '100%', maxWidth: 760, flexGrow: 1, gap: spacing.md, padding: 20, paddingBottom: 20 },
   heading: { gap: spacing.xs, paddingTop: spacing.sm, paddingBottom: spacing.md }, eyebrow: { color: t.accent, fontSize: 10, fontWeight: '800', letterSpacing: 2 }, title: { color: t.text, fontSize: 34, fontWeight: '800', letterSpacing: -1 }, body: { color: t.muted, fontSize: 14, lineHeight: 21 }, note: { color: t.muted, fontSize: 11, lineHeight: 17 },
   activity: { backgroundColor: t.surface, borderRadius: 26, overflow: 'hidden' }, activityBody: { gap: spacing.md, padding: 20 }, cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, cardTitle: { flex: 1, gap: 5 }, mode: { color: t.text, fontSize: 17, fontWeight: '700' }, date: { color: t.muted, fontSize: 11, lineHeight: 17 }, arrow: { color: t.text, fontSize: 22 }, distanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs }, distance: { flexShrink: 1, minWidth: 0, color: t.text, fontSize: 42, lineHeight: 49, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -2 }, unit: { color: t.muted, fontSize: 18 }, metrics: { flexDirection: 'row', gap: spacing.sm }, metric: { flex: 1, minWidth: 0, gap: 4 }, metricValue: { color: t.text, fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   coachFooter: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 28, minHeight: 190 }, coach: { height: 156, width: 104 }, bubble: { flex: 1, backgroundColor: t.surface, borderRadius: 28, padding: 20, marginBottom: 45, minHeight: 70, justifyContent: 'center' }, bubbleText: { color: t.text, fontSize: 16, lineHeight: 23, fontWeight: '600' }, bubbleTail: { position: 'absolute', left: -12, bottom: 18, borderTopWidth: 12, borderBottomWidth: 4, borderRightWidth: 16, borderTopColor: 'transparent', borderBottomColor: 'transparent', borderRightColor: t.surface },

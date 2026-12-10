@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AccessibilityInfo, Image, Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/design/components';
-import { colors } from '@/design/tokens';
+import { colors, glass } from '@/design/tokens';
 import { useFocusEffect } from 'expo-router';
 import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
 import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
@@ -202,7 +202,7 @@ function fullDate(date: string): string { return new Date(`${date}T12:00:00`).to
 function statusLabel(state: ExecutionState): string { return ({ scheduled: 'TODAY', completed: 'COMPLETED', partial: 'PARTIAL', skipped: 'SKIPPED', past_unresolved: 'CHECK-IN NEEDED', future: 'UPCOMING', unavailable: 'UNAVAILABLE' })[state]; }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: colors.canvas, flex: 1 },
+  screen: { backgroundColor: colors.canvas, backgroundImage: glass.gradient, flex: 1 },
   scroll: { paddingBottom: 24, paddingHorizontal: 20 },
   intro: { gap: 7, paddingTop: 24 }, eyebrow: { color: colors.butter, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
   heading: { color: colors.ink, fontSize: 28, fontWeight: '800', lineHeight: 33 }, introText: { color: colors.mutedInk, fontSize: 14 },

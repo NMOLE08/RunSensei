@@ -23,7 +23,7 @@ internal object ReminderWebView {
       settings.setSupportMultipleWindows(false)
       settings.javaScriptCanOpenWindowsAutomatically = false
       settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-      settings.mediaPlaybackRequiresUserGesture = true
+      settings.mediaPlaybackRequiresUserGesture = false
       isLongClickable = false
       setOnLongClickListener { true }
       addJavascriptInterface(ReminderWebActions(action), "TortoReminder")
@@ -39,12 +39,16 @@ internal object ReminderWebView {
             } ?: "{}"
             return WebResourceResponse("application/json", "UTF-8", ByteArrayInputStream(payload.toByteArray(Charsets.UTF_8)))
           }
-          val mime = when(file) {
-            "index.html" -> "text/html"
-            "app.js" -> "application/javascript"
-            "style.css" -> "text/css"
-            "inter.ttf" -> "font/ttf"
-            "moss-animation.webp", "moss-first.webp", "moss-last.webp", "moss_wrist-animation.webp", "moss_wrist-first.webp", "moss_wrist-last.webp", "jett-animation.webp", "jett-first.webp", "jett-last.webp" -> "image/webp"
+          if (file == "puppet.js" || file == "speech-motion.js" || file.startsWith("art/")) {
+            return bundledCoachAsset(context, file) ?: blocked()
+          }
+          val mime = when {
+            file.matches(Regex("(moss|jett)-[0-3]\\.mp3")) -> "audio/mpeg"
+            file == "lines.json" -> "application/json"
+            file == "index.html" -> "text/html"
+            file == "app.js" -> "application/javascript"
+            file == "style.css" -> "text/css"
+            file == "inter.ttf" -> "font/ttf"
             else -> return blocked()
           }
           return runCatching { WebResourceResponse(mime, if(mime.startsWith("text") || mime == "application/javascript") "UTF-8" else null, context.assets.open("torto-reminders/$file")) }.getOrElse { blocked() }
