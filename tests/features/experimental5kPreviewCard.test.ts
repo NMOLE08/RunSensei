@@ -1,5 +1,6 @@
 import { calendarMonthYear, initialPreviewWeek, movePreviewWeek, previewPathwayLabel, previewWorkoutName, shortWorkoutLabel } from '@/features/execution/Experimental5kPreviewCard';
 import { simulateFirst5kDraft } from '@/domain/planning/first5kPolicyPack';
+jest.mock('@/features/coaches/CoachRiveAnimation', () => ({ CoachRiveAnimation: () => null }));
 
 describe('5K preview presentation', () => {
   const simulation = simulateFirst5kDraft('2026-11-02', [0, 3, 5]);

@@ -1,19 +1,21 @@
+import { Directory, Paths } from 'expo-file-system';
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { ReminderLifecycle } from '@/features/reminders/ReminderLifecycle';
 import { AuthBoundary } from '@/features/auth/AuthBoundary';
 import { colors, fontFamily } from '@/design/tokens';
 import '@/application/backgroundGpsTask';
 
 export default function RootLayout() {
   useEffect(() => {
-    void import('@/ai/runtime/localModel').then(async ({ localModelManager }) => {
-      const state = await localModelManager.inspect();
-      if (state.kind === 'available') await localModelManager.load();
-    }).catch(() => undefined);
+    try {
+      const oldModels = new Directory(Paths.document, 'ai-models');
+      if (oldModels.exists) oldModels.delete();
+    } catch (error) { console.warn('Local model cleanup will retry on next launch.', error); }
   }, []);
   const [fontsLoaded] = useFonts({
     Inter: require('../../assets/fonts/Inter-Variable.ttf'),
@@ -25,7 +27,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider><AuthBoundary><Stack screenOptions={{ contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
+      <AuthProvider><ReminderLifecycle /><AuthBoundary><Stack screenOptions={{ contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[sessionId]" options={{ title: 'Workout detail' }} />
         <Stack.Screen name="training/[sessionId]" options={{ title: 'Start workout' }} />
@@ -33,7 +35,6 @@ export default function RootLayout() {
         <Stack.Screen name="activity/[activityId]" options={{ headerShown: false }} />
         <Stack.Screen name="research-guided/[blockId]/[assignmentId]" options={{ title: 'Guided workout' }} />
         <Stack.Screen name="integrations/strava" options={{ title: 'Connected apps' }} />
-        <Stack.Screen name="ai/model" options={{ title: 'Local AI model' }} />
         <Stack.Screen name="log/[sessionId]" options={{ title: 'Record activity' }} />
         <Stack.Screen name="onboarding/[step]" options={{ title: 'Onboarding' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
@@ -43,7 +44,6 @@ export default function RootLayout() {
         <Stack.Screen name="developer/training-lab" options={{ title: 'Training Lab' }} />
         <Stack.Screen name="developer/plan-generation-lab" options={{ title: 'Plan Generation Lab' }} />
         <Stack.Screen name="developer/talking-jett-lab" options={{ title: 'Talking Jett Lab' }} />
-        <Stack.Screen name="developer/coach-animation-preview" options={{ title: 'Coach animations' }} />
       </Stack></AuthBoundary></AuthProvider>
       <StatusBar style="light" />
     </SafeAreaProvider>

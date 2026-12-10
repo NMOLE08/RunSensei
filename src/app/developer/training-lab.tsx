@@ -22,7 +22,7 @@ export default function TrainingLabScreen() {
   const performanceRows = performanceRowsForLab(result);
 
   return <Screen>
-    <Card style={styles.warning}><AppText variant="meta">DEVELOPER TRAINING LAB / RESEARCH ONLY</AppText><AppText variant="title">Not an approved workout prescription</AppText><AppText>Uses synthetic fixtures and draft policies only. It does not read or write user records, SQLite, Qwen, Strava, onboarding, or production plans.</AppText></Card>
+    <Card style={styles.warning}><AppText variant="meta">DEVELOPER TRAINING LAB / RESEARCH ONLY</AppText><AppText variant="title">Not an approved workout prescription</AppText><AppText>Uses synthetic fixtures and draft policies only. It does not read or write user records, SQLite, Strava, onboarding, or production plans.</AppText></Card>
     <Card><AppText variant="title">Synthetic runner fixture</AppText><ChoiceGrid items={trainingLabFixtures} value={fixtureId} onChange={(value) => { setFixtureId(value as TrainingLabFixtureId); setWeek(1); setExpandedSession(null); }} /><AppText variant="meta">Strict gate: {result.strictGate.kind} · Research compatibility: {result.candidateCompatibility.outcome}</AppText></Card>
     <Card><AppText variant="title">Simulated outcome</AppText><ChoiceGrid items={trainingLabScenarios} value={scenario} onChange={(value) => { setScenario(value as ResearchScenario); setExpandedSession(null); }} /></Card>
 

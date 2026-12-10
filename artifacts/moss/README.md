@@ -29,3 +29,7 @@ recommended before treating these frames as production-final.
 Background removal uses edge-connected near-white flood fill. It avoids using
 all light pixels globally so the eyes and cream jacket are retained, but the
 anti-aliased outline still needs Android visual review.
+
+## Animated exports (2026-12-07)
+
+User-supplied animated WebP files are preserved in `animation/` beside the matching Rive exports. See [the animation catalog](../mascot-animation-catalog.json) for measured durations, frame counts and SHA-256 hashes, and [the placement review](../../docs/mascot-animation-placements.md) for page/position recommendations. Android uses animated WebP for coach motion. Other supported platforms use Rive.

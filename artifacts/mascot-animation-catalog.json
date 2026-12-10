@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "reviewedDate": "2026-12-07",
+  "baseCommit": "dc402d5",
+  "source": "User-supplied animated WebP exports; preserved byte-for-byte. Matching Rive files arrived on main in 7baf20f.",
+  "runtimeRecommendation": "Use existing Rive exports in the app. WebP files are review/source artifacts and are not imported into the mobile bundle.",
+  "assets": [
+    {
+      "coach": "jett",
+      "file": "artifacts/jet/animation/Jett - Milestone Celebration - 6s.webp",
+      "riveFile": "artifacts/jet/animation/Jett - Milestone Celebration - 6s.riv",
+      "width": 246,
+      "height": 540,
+      "frameCount": 179,
+      "durationMs": 5999,
+      "bytes": 2984850,
+      "sha256": "6e1833fc612079eaa590cc6ccfce9706af4ac153a3f5e5bce99a7f1e1abbda1c",
+      "hasAlpha": true
+    },
+    {
+      "coach": "jett",
+      "file": "artifacts/jet/animation/Jett - Sleepy Wall Loop - 6.6s.webp",
+      "riveFile": "artifacts/jet/animation/Jett - Sleepy Wall Loop - 6.6s.riv",
+      "width": 356,
+      "height": 540,
+      "frameCount": 190,
+      "durationMs": 6599,
+      "bytes": 3422696,
+      "sha256": "25af132d7fc3127556caa6f91307dd6a81adcd7f1706cc931c0b29f524c343a0",
+      "hasAlpha": true
+    },
+    {
+      "coach": "jett",
+      "file": "artifacts/jet/animation/Jett - Wait Signal to Thumbs-Up - 10s.webp",
+      "riveFile": "artifacts/jet/animation/Jett - Wait Signal to Thumbs-Up - 10s.riv",
+      "width": 294,
+      "height": 540,
+      "frameCount": 290,
+      "durationMs": 9999,
+      "bytes": 5660264,
+      "sha256": "c813a80be5205c04943cb3d4b568433758148036ae530c1354baf1dec45785ef",
+      "hasAlpha": true
+    },
+    {
+      "coach": "jett",
+      "file": "artifacts/jet/animation/Jett - Waiting Loop - 10s.webp",
+      "riveFile": "artifacts/jet/animation/Jett - Waiting Loop - 10s.riv",
+      "width": 290,
+      "height": 540,
+      "frameCount": 266,
+      "durationMs": 9999,
+      "bytes": 1601334,
+      "sha256": "0052b670c828bd2484038ba369144cae8c954aa60a3157e2053018850a4a6cac",
+      "hasAlpha": true
+    },
+    {
+      "coach": "jett",
+      "file": "artifacts/jet/animation/Jett-App-Opening-Lip-Corners.webp",
+      "riveFile": "artifacts/jet/animation/Jett-App-Opening-Lip-Corners.riv",
+      "width": 432,
+      "height": 540,
+      "frameCount": 90,
+      "durationMs": 2999,
+      "bytes": 1817180,
+      "sha256": "aa88cddc56f7856b02c13e59429d2ae22c531550697b5039765f79cf313419d7",
+      "hasAlpha": true
+    },
+    {
+      "coach": "moss",
+      "file": "artifacts/moss/animation/Moss - App Opening.webp",
+      "riveFile": "artifacts/moss/animation/Moss - App Opening.riv",
+      "width": 360,
+      "height": 540,
+      "frameCount": 107,
+      "durationMs": 4699,
+      "bytes": 894350,
+      "sha256": "ab50bd73e97d20f5ef218ad26b4be35049ef70daf86e5f11ee73b421fd26086d",
+      "hasAlpha": true
+    },
+    {
+      "coach": "moss",
+      "file": "artifacts/moss/animation/Moss - Milestone Completion - 6s.webp",
+      "riveFile": "artifacts/moss/animation/Moss - Milestone Completion - 6s.riv",
+      "width": 328,
+      "height": 540,
+      "frameCount": 159,
+      "durationMs": 5999,
+      "bytes": 1209602,
+      "sha256": "cbba6f21861df6b1e2c1255c0a36ee4073a249510a9304fcfb009d45d81e94b3",
+      "hasAlpha": true
+    },
+    {
+      "coach": "moss",
+      "file": "artifacts/moss/animation/Moss - Recovery Sleep Loop - 6.8s.webp",
+      "riveFile": "artifacts/moss/animation/Moss - Recovery Sleep Loop - 6.8s.riv",
+      "width": 302,
+      "height": 540,
+      "frameCount": 204,
+      "durationMs": 6799,
+      "bytes": 2605190,
+      "sha256": "2d7a15512d96a8065f34e127e38a41acc4612b539c42714f4098946c43d0af58",
+      "hasAlpha": true
+    },
+    {
+      "coach": "moss",
+      "file": "artifacts/moss/animation/Moss - Timer Signal - Redrawn Hands.webp",
+      "riveFile": "artifacts/moss/animation/Moss - Timer Signal - Redrawn Hands.riv",
+      "width": 440,
+      "height": 540,
+      "frameCount": 177,
+      "durationMs": 5999,
+      "bytes": 3311782,
+      "sha256": "a70933d8313375cee2c362c54c60387e84f024887e29c3d62ac84d8b2c1189b9",
+      "hasAlpha": true
+    },
+    {
+      "coach": "moss",
+      "file": "artifacts/moss/animation/Moss - Timer Signal - Wrist Turn.webp",
+      "riveFile": "artifacts/moss/animation/Moss - Timer Signal - Wrist Turn.riv",
+      "width": 440,
+      "height": 540,
+      "frameCount": 177,
+      "durationMs": 5999,
+      "bytes": 3368418,
+      "sha256": "b61e32e3d1d8b5d8462615f33e67529fdaa5515f13b3b32eaea0ce9158d82256",
+      "hasAlpha": true
+    },
+    {
+      "coach": "moss",
+      "file": "artifacts/moss/animation/Moss - Waiting 45 Right.webp",
+      "riveFile": "artifacts/moss/animation/Moss - Waiting 45 Right.riv",
+      "width": 432,
+      "height": 540,
+      "frameCount": 430,
+      "durationMs": 15199,
+      "bytes": 5019574,
+      "sha256": "4527e2421e06f47cca2b82cc40842fbe31c1c36093195d86e9c77f36bd724312",
+      "hasAlpha": true
+    }
+  ]
+}

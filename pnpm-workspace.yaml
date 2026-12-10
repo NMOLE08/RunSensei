@@ -1,6 +1,5 @@
 allowBuilds:
   '@parcel/watcher': true
-  llama.rn: true
   unrs-resolver: true
 minimumReleaseAgeExclude:
   - '@expo/env@2.5.3'

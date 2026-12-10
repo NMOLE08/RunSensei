@@ -22,10 +22,10 @@ const reasonCopy: Record<string, string> = {
 
 export function EventDistancePlanCard({ value, selectedWeek, onSelectedWeekChange, onRegenerate, leading, primaryAction }: { value: EventDistanceCandidate; selectedWeek: number; onSelectedWeekChange: (week: number, maximumWeek: number) => void; onRegenerate: () => void; leading?: ReactNode; primaryAction?: { label: string; onPress: () => void; disabled?: boolean } }) {
   if (value.kind === 'blocked') return <Blocked value={value} onRegenerate={onRegenerate} />;
-  return <Calendar value={value} selectedWeek={selectedWeek} onSelectedWeekChange={onSelectedWeekChange} leading={leading} primaryAction={primaryAction} />;
+  return <Calendar onRegenerate={onRegenerate} value={value} selectedWeek={selectedWeek} onSelectedWeekChange={onSelectedWeekChange} leading={leading} primaryAction={primaryAction} />;
 }
 
-function Calendar({ value, selectedWeek, onSelectedWeekChange, leading, primaryAction }: { value: Extract<EventDistanceCandidate, { kind: 'plan' }>; selectedWeek: number; onSelectedWeekChange: (week: number, maximumWeek: number) => void; leading?: ReactNode; primaryAction?: { label: string; onPress: () => void; disabled?: boolean } }) {
+function Calendar({ value, selectedWeek, onSelectedWeekChange, leading, primaryAction, onRegenerate }: { onRegenerate: () => void; value: Extract<EventDistanceCandidate, { kind: 'plan' }>; selectedWeek: number; onSelectedWeekChange: (week: number, maximumWeek: number) => void; leading?: ReactNode; primaryAction?: { label: string; onPress: () => void; disabled?: boolean } }) {
   const plan = useMemo(() => presentPolicyResearchPlan({
     id: `${value.policy.id}@${value.policy.version}:${value.weeks[0]?.workouts[0]?.date ?? ''}`,
     kind: value.goalFamily,
@@ -39,7 +39,7 @@ function Calendar({ value, selectedWeek, onSelectedWeekChange, leading, primaryA
     workouts: value.weeks.flatMap((week) => week.workouts),
   }), [value]);
   const week = Math.max(1, Math.min(plan.weeks, selectedWeek));
-  return <ResearchPlanJourney plan={plan} selectedWeek={week} onWeekChange={(next) => onSelectedWeekChange(next, plan.weeks)} leading={leading} primaryAction={primaryAction} />;
+  return <ResearchPlanJourney plan={plan} selectedWeek={week} onWeekChange={(next) => onSelectedWeekChange(next, plan.weeks)} leading={leading} primaryAction={primaryAction} footer={<Button label="Update calendar" tone="quiet" onPress={onRegenerate} />} />;
 }
 
 function Blocked({ value, onRegenerate }: { value: Extract<EventDistanceCandidate, { kind: 'blocked' }>; onRegenerate: () => void }) {

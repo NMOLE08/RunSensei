@@ -9,6 +9,10 @@ import { colors, radius, spacing } from '@/design/tokens';
 import { presentAuthoredTimeline, presentAuthoredWorkout } from '@/features/execution/workoutPresentation';
 import { WorkoutStepTimeline } from '@/features/execution/WorkoutStepTimeline';
 
+function WalkingBadge({ trigger = 0 }: { trigger?: number }) {
+  return <View style={styles.walkBadge}><AnimatedIcon name="walk" size={32} active trigger={trigger} /></View>;
+}
+
 export default function WorkoutDetailScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const { status, data, error, reload } = useActivePlan();
@@ -32,10 +36,10 @@ export default function WorkoutDetailScreen() {
     <View style={styles.sectionHeading}><AppText variant="section">Your workout</AppText><AppText variant="meta">{session.prescription.steps.length} AUTHORED STEPS</AppText></View>
     <WorkoutStepTimeline accent={workout.accent} sections={timeline} />
     {session.prescription.approvedAlternatives.length > 0 && <Card><AppText variant="meta">APPROVED ALTERNATIVES</AppText>{session.prescription.approvedAlternatives.map((alternative) => <AppText key={alternative}>{alternative}</AppText>)}</Card>}
-    {session.state !== 'completed' && <Button label="Start workout" icon={<AnimatedIcon name="walk" size={24} />} onPress={() => router.push({ pathname: '/training/[sessionId]', params: { sessionId: session.assignment.id } })} />}
+    {session.state !== 'completed' && <Button label="Start workout" icon={<WalkingBadge />} onPress={() => router.push({ pathname: '/training/[sessionId]', params: { sessionId: session.assignment.id } })} />}
     <Button label="Back to plan" onPress={() => router.back()} tone="secondary" />
   </Screen>;
 }
 
 function accentStyle(accent: ReturnType<typeof presentAuthoredWorkout>['accent']): ViewStyle { return ({ moss: { backgroundColor: colors.moss }, coral: { backgroundColor: colors.coral }, butter: { backgroundColor: colors.butter }, lavender: { backgroundColor: colors.coral }, event: { backgroundColor: colors.butter } })[accent]; }
-const styles = StyleSheet.create({ hero: { gap: spacing.md, overflow: 'hidden', paddingTop: spacing.lg, position: 'relative' }, accent: { height: 6, left: 0, position: 'absolute', right: 0, top: 0 }, heroTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, target: { color: colors.ink, textAlign: 'right' }, effort: { backgroundColor: colors.canvasRaised, borderRadius: radius.medium, gap: 3, padding: spacing.sm }, sectionHeading: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' } });
+const styles = StyleSheet.create({ hero: { gap: spacing.md, overflow: 'hidden', paddingTop: spacing.lg, position: 'relative' }, accent: { height: 6, left: 0, position: 'absolute', right: 0, top: 0 }, heroTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, target: { color: colors.ink, textAlign: 'right' }, effort: { backgroundColor: colors.canvasRaised, borderRadius: radius.medium, gap: 3, padding: spacing.sm }, sectionHeading: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' }, walkBadge: { alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.pill, height: 36, justifyContent: 'center', width: 36 } });

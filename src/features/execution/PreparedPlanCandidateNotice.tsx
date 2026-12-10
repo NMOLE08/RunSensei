@@ -16,7 +16,7 @@ export function PreparedPlanCandidateNotice({ value, onRegenerate }: { value?: P
     {__DEV__ && <Disclosure title="Technical details" summary="Developer-only safety reasons"><AppText variant="meta">{healthHold.reasonCodes.join(' · ')}</AppText></Disclosure>}
   </Card>;
   const olderWorkoutRules = (value?.payload.kind === 'event_distance' || value?.payload.kind === 'half_marathon')
-    && value.candidate.provenance.policyVersion !== '4.1.0-draft';
+    && value.candidate.provenance.policyVersion !== '4.2.0-draft';
   if (olderWorkoutRules) return <Card>
     <AppText variant="meta">SAVED CALENDAR</AppText>
     <AppText variant="label">This calendar uses earlier workout rules</AppText>
@@ -28,7 +28,8 @@ export function PreparedPlanCandidateNotice({ value, onRegenerate }: { value?: P
   return <Card>
     <AppText variant="meta">SAVED CALENDAR</AppText>
     <AppText variant="label">This calendar was prepared from earlier information</AppText>
-    <AppText>Your saved calendar is still shown below. Review it against your current profile, or refresh it to rebuild it from the information saved now.</AppText>
+    <AppText>Your running information has changed. Update the calendar before activating this plan.</AppText>
+    {onRegenerate && <Button label="Update calendar" tone="secondary" onPress={onRegenerate} />}
     {__DEV__ && <Disclosure title="Technical details" summary="Developer-only evidence fingerprints"><AppText variant="meta">PREPARED · {mismatch.generatedEvidenceFingerprint}</AppText><AppText variant="meta">CURRENT · {mismatch.currentEvidenceFingerprint}</AppText></Disclosure>}
   </Card>;
 }
