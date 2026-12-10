@@ -14,7 +14,7 @@ export type EventDistanceCandidate =
   | Readonly<{ kind: 'plan'; goalFamily: '5k' | '10k' | 'half_marathon' | 'marathon'; title: string; policy: MultiDistanceTrainingPolicy; weeks: readonly { week: number; workouts: readonly ScheduledPolicyWorkout[]; recoveryWeek: boolean; taper: boolean }[]; validation: { valid: true; issues: readonly [] } }>
   | Readonly<{ kind: 'blocked'; goalFamily: '5k' | '10k' | 'half_marathon' | 'marathon'; reasonCodes: readonly string[] }>;
 
-export type EventDistanceCandidateOptions = { completedEasyPaceSecondsPerKm?: number; observedLongestRunMinutes?: number; easyStartMinutes?: number; easyBuildProgression?: 'eight_percent' };
+export type EventDistanceCandidateOptions = { completedEasyPaceSecondsPerKm?: number; observedLongestRunMinutes?: number; easyStartMinutes?: number; easyBuildProgression?: 'eight_percent'; minimumWeeks?: number };
 
 export function generateEventDistanceCandidate(draft: FitnessAssessmentDraft, assessment: FitnessAssessmentResult, options: EventDistanceCandidateOptions = {}): EventDistanceCandidate | null {
   if (draft.goal !== '5k' && draft.goal !== '10k' && draft.goal !== 'half_marathon' && draft.goal !== 'marathon') return null;
@@ -55,7 +55,7 @@ export function generateEventDistanceCandidate(draft: FitnessAssessmentDraft, as
     healthHeld: false,
     reassessmentHeld: false,
     qualityEligible: observedLongestRunMinutes !== null && draft.currentTrainingStatus === 'currently_training',
-    projectedWeeks: projection.estimatedWeeks,
+    projectedWeeks: Math.max(options.minimumWeeks ?? 0, projection.estimatedWeeks),
     dynamicDistance: true,
   });
   if (workload.kind === 'blocked' || workload.weeks === null) return blocked(...workload.reasonCodes);

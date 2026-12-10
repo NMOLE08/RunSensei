@@ -31,6 +31,27 @@ function authoredTarget(target: AuthoredWorkoutTarget, key: TargetKey): number |
   return value;
 }
 
+export function prescribedEasyPace(prescription: AuthoredPrescription, fallbackSecondsPerKm = 480): number {
+  for (const step of prescription.steps) {
+    if (step.paceRange?.label !== 'easy') continue;
+    const low = positiveFinite(step.paceRange.minSecondsPerKm);
+    const high = positiveFinite(step.paceRange.maxSecondsPerKm);
+    if (low !== null && high !== null && low <= high) return (low + high) / 2;
+  }
+  return fallbackSecondsPerKm;
+}
+
+/** A GPS run can cover the full planned distance before its timer target. */
+export function completedPlannedDistance(prescription: AuthoredPrescription | null | undefined, measured: MeasuredWorkout | null | undefined): boolean {
+  if (!prescription || measured?.source !== 'gps') return false;
+  const distance = positiveFinite(measured.distanceMeters);
+  if (distance === null) return false;
+  const explicit = authoredTarget(prescription.target, 'distanceMeters');
+  if (explicit !== undefined) return explicit !== null && distance >= explicit;
+  const duration = authoredTarget(prescription.target, 'durationSeconds');
+  return typeof duration === 'number' && distance >= duration * 1000 / prescribedEasyPace(prescription);
+}
+
 /**
  * A measured run is as planned only when it meets every authored duration/distance target.
  * At least one finite positive target is required, and timer-only recordings cannot verify distance.

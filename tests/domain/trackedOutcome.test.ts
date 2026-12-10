@@ -31,4 +31,14 @@ describe('tracked workout target matching', () => {
     expect(meetsPrescriptionTarget({ durationSeconds: 1800, distanceMeters: 0 }, { durationSeconds: 1800, distanceMeters: 5000 })).toBe(false);
     expect(meetsPrescriptionTarget({ durationSeconds: 1800 }, { durationSeconds: '1800', source: 'timer_only' })).toBe(true);
   });
+
+  it('explicit distance priority: distance target is required even when duration is met', () => {
+    expect(meetsPrescriptionTarget({ distanceMeters: 5000 }, { durationSeconds: 9999, distanceMeters: 5000, source: 'gps' })).toBe(true);
+    expect(meetsPrescriptionTarget({ distanceMeters: 5000 }, { durationSeconds: 9999, source: 'gps' })).toBe(false);
+  });
+
+  it('timer-only invalid inputs', () => {
+    expect(meetsPrescriptionTarget({ durationSeconds: 1800 }, { durationSeconds: -1, source: 'timer_only' })).toBe(false);
+    expect(meetsPrescriptionTarget({ durationSeconds: 1800 }, { durationSeconds: NaN, source: 'timer_only' })).toBe(false);
+  });
 });

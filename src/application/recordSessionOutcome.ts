@@ -5,6 +5,9 @@ import type { ActivityLog, ResolutionKind } from '@/domain/training/entities';
 import { refreshActivePlanReminders } from '@/application/reminderRefresh';
 import { requireActiveAccountId } from './localAccount';
 import { syncAccountData } from '@/services/account/accountCloudBackup';
+import { decodeWorkoutFeedback, encodeWorkoutFeedback } from '@/domain/training/feedback';
+import { activeSeconds, validateRecordingTimeline, type RecordingSegment } from '@/domain/tracking/session';
+import type { SqlDatabase } from '@/data/database';
 
 export type OutcomeKind = 'as_planned' | 'partial' | 'different_workout' | 'did_not_run';
 export interface RecordSessionOutcomeInput {
@@ -22,6 +25,7 @@ export interface RecordSessionOutcomeInput {
   reviewedConcernFlags: string[];
   previousLogId?: string | null;
   idempotencyKey: string;
+  trackedRecordingId?: string | null;
 }
 
 export interface OutcomeContext { now(): string; id(prefix: string): string; }
@@ -39,13 +43,59 @@ export async function recordSessionOutcome(repository: TrainingRepository, input
   const saved = await repository.recordOutcome({ planId: input.planId, eventId, log, resolution: { id: context.id('resolution'), sessionId: input.logicalSessionId, revisionId: input.revisionId, kind: resolutionByOutcome[input.kind], reason: input.reasons.join('; ') || null, eventId, createdAt: timestamp }, audit: { id: context.id('audit'), actionType: input.previousLogId ? 'activity_corrected' : 'activity_recorded', relatedIdsJson: JSON.stringify([logId, input.logicalSessionId]), occurredAt: timestamp }, recommendationState: input.reviewedConcernFlags.length > 0 ? 'health_hold' : 'needs_review' });
   return { saved, logId };
 }
+type SavedRecording = {
+  mode: 'run' | 'walk';
+  status_reason: string | null;
+  started_at_ms: number | null;
+  ended_at_ms: number | null;
+  segments_json: string;
+  distance_meters: number | null;
+  has_movement: number;
+  has_gap: number;
+};
+
+async function withRecordingEvidence(database: SqlDatabase, ownerId: string, input: RecordSessionOutcomeInput): Promise<RecordSessionOutcomeInput> {
+  const feedback = decodeWorkoutFeedback(input.reportedEffort);
+  const cleanFeedback = feedback ? { ...feedback, continuousGps: undefined } : null;
+  const sanitized = { ...input, reportedEffort: cleanFeedback ? encodeWorkoutFeedback(cleanFeedback) : input.reportedEffort };
+  if (input.kind === 'did_not_run' || !input.trackedRecordingId) return sanitized;
+  const row = await database.getFirst<SavedRecording>(
+    `SELECT t.mode, t.status_reason, t.started_at_ms, t.ended_at_ms, t.segments_json, t.distance_meters,
+      EXISTS (SELECT 1 FROM tracking_metric_edges e WHERE e.owner_id = t.owner_id AND e.session_id = t.id AND e.edge_kind = 'movement') AS has_movement,
+      EXISTS (SELECT 1 FROM tracking_metric_edges e WHERE e.owner_id = t.owner_id AND e.session_id = t.id AND e.edge_kind = 'gap') AS has_gap
+     FROM tracking_sessions t WHERE t.id = ? AND t.owner_id = ? AND t.planned_session_id = ? AND t.revision_id = ? AND t.state = 'saved'`,
+    [input.trackedRecordingId, ownerId, input.logicalSessionId, input.revisionId],
+  );
+  if (!row || row.ended_at_ms === null) return sanitized;
+  let segments: RecordingSegment[];
+  try {
+    const parsed: unknown = JSON.parse(row.segments_json);
+    if (!Array.isArray(parsed) || !validateRecordingTimeline(parsed as RecordingSegment[]).valid) return sanitized;
+    segments = parsed as RecordingSegment[];
+  } catch {
+    return sanitized;
+  }
+  const durationSeconds = Math.round(activeSeconds(segments, row.ended_at_ms));
+  const distanceMeters = row.distance_meters !== null && Number.isFinite(row.distance_meters) ? Math.round(row.distance_meters) : null;
+  const source = row.status_reason === 'gps' ? 'gps' : row.status_reason === 'timer_only' ? 'timer_only' : 'manual';
+  if (cleanFeedback?.comfortableDistanceMeters && distanceMeters !== null && cleanFeedback.comfortableDistanceMeters > distanceMeters) {
+    throw new Error('Comfortable distance cannot exceed the total distance.');
+  }
+  const continuousGps = source === 'gps' && row.mode === 'run' && segments.length === 1
+    && segments[0]?.startedAtMs === row.started_at_ms && segments[0]?.endedAtMs === row.ended_at_ms
+    && row.has_movement === 1 && row.has_gap === 0 && durationSeconds > 0 && (distanceMeters ?? 0) > 0;
+  const trustedFeedback = continuousGps
+    ? encodeWorkoutFeedback({ ...(cleanFeedback ?? { version: 1, comparison: null, exertion: null }), continuousGps: true })
+    : sanitized.reportedEffort;
+  return { ...sanitized, durationSeconds, distanceMeters, source, reportedEffort: trustedFeedback };
+}
 
 export async function recordSessionOutcomeOnDevice(input: RecordSessionOutcomeInput): Promise<{ saved: boolean; logId: string; reminderWarning: string | null }> {
   const ownerId = await requireActiveAccountId();
   const database = await openAppDatabase();
   await migrate(database, new Date().toISOString());
   const repository = new TrainingRepository(database, ownerId);
-  const result = await recordSessionOutcome(repository, input);
+  const result = await recordSessionOutcome(repository, await withRecordingEvidence(database, ownerId, input));
   if (!result.saved) return { ...result, reminderWarning: null };
   let reminderWarning: string | null = null;
   try {
