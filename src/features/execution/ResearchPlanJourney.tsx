@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Image, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, Image, Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/design/components';
 import { colors } from '@/design/tokens';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import { localDateOnly } from './viewModel';
-import { getJourneyWorkoutStatus, nextEligibleWorkoutId } from './journeyWorkoutStatus';
+import { getJourneyWorkoutStatus, JOURNEY_WORKOUT_FILL, nextEligibleWorkoutId } from './journeyWorkoutStatus';
 import type { ResearchPlanPresentation, ResearchPlanWorkout } from './researchPlanPresentation';
 import { journeyWorkoutSummary } from './workoutPresentation';
 import type { ExecutionState } from './viewModel';
@@ -46,6 +48,10 @@ type Props = {
 
 /** A navigable route through authored workouts. Position and bends are decorative. */
 export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading, footer, primaryAction, selectedWorkoutId, states, onSelectWorkout, onOpenWorkout, onLogResult, recoveryMessage }: Props) {
+  const { status: authStatus, onboarding } = useAuth();
+  const savedCoach = authStatus === 'ready' || authStatus === 'network_error' ? onboarding?.answers?.coachId : null;
+  const coach = savedCoach === 'moss' || savedCoach === 'jett' ? savedCoach : null;
+  const [lockedWorkoutId, setLockedWorkoutId] = useState<string | null>(null);
   const workouts = useMemo(() => [...plan.workouts].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), [plan.workouts]);
   const stops = useMemo(() => {
     const layout: { workout: (typeof workouts)[number]; startsWeek: boolean; session: number; y: number }[] = [];
@@ -84,6 +90,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
   const initialScroll = useRef(false);
   const chosen = workouts.find((item) => item.id === selectedId);
   const selected = chosen?.week === selectedWeek ? chosen : initial;
+  const lockedStop = lockedWorkoutId ? stops.find(({ workout }) => workout.id === lockedWorkoutId) : undefined;
   const selectedIndex = workouts.findIndex((item) => item.id === selected?.id);
   const today = localDateOnly();
   const nextWorkoutId = nextEligibleWorkoutId(workouts, states, today);
@@ -193,6 +200,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
           const isNext = nextWorkoutId === workout.id;
           const status = getJourneyWorkoutStatus({ state: states?.[workout.id], date: workout.date, today, isNext });
           const label = `Session ${session}`;
+          const markerLocked = status.fill === JOURNEY_WORKOUT_FILL.pending;
           return <View key={workout.id} style={StyleSheet.absoluteFill} pointerEvents="box-none">
             {startsWeek && <View style={[styles.weekHeading, { top: y - WEEK_HEADER_OFFSET }]}>
               <View style={styles.weekRule} />
@@ -201,7 +209,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
             </View>}
             <View style={[styles.stopRow, { top: y - NODE_SIZE / 2, left: routeWidth ? centerX(index, routeWidth) - 64 : 0 }]}>
               <AppText style={styles.sessionLabel}>{label}</AppText>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Week ${workout.week}, ${label}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${status.label ? `, ${status.label}` : ''}${isNext ? ', next scheduled workout' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Shows this workout's details below the course" onPress={() => select(workout)} style={({ pressed }) => [styles.stop, status.fill !== null && { backgroundColor: status.fill, borderColor: status.fill }, active && styles.stopSelected, pressed && styles.stopPressed]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={markerLocked ? `Week ${workout.week}, ${label}, ${status.label ?? 'Locked'}` : `Week ${workout.week}, ${label}: ${workout.title}, ${fullDate(workout.date)}, ${workout.target ?? 'target not specified'}${status.label ? `, ${status.label}` : ''}${isNext ? ', next scheduled workout' : ''}`} accessibilityState={{ selected: active }} accessibilityHint="Opens this workout card" onPress={() => markerLocked ? setLockedWorkoutId(workout.id) : select(workout)} style={({ pressed }) => [styles.stop, status.fill !== null && { backgroundColor: status.fill, borderColor: status.fill }, active && styles.stopSelected, pressed && styles.stopPressed]}>
                 <AppText style={[styles.stopNumber, status.darkMarker && styles.stopNumberDark]}>{status.checkmark ? '✓' : index + 1}</AppText>
               </Pressable>
               <AppText numberOfLines={2} style={styles.stopName}>{workout.title}</AppText>
@@ -213,7 +221,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
       {footer}
     </ScrollView>
     {floatingWeek !== null && renderWeekBar(floatingWeek, true)}
-    {selected && <View style={styles.detail}>
+    {selected && selectedStatus?.fill !== JOURNEY_WORKOUT_FILL.pending && <View style={styles.detail}>
       {recoveryMessage && <AppText style={styles.recoveryMessage}>{recoveryMessage}</AppText>}
       <View style={styles.detailTop}><AppText style={styles.detailEyebrow}>STOP {selectedIndex + 1} OF {workouts.length} · {fullDate(selected.date)}</AppText><AppText style={styles.detailWeek}>WEEK {selected.week}</AppText></View>
       <AppText style={styles.detailTitle}>{selected.title}</AppText>
@@ -227,6 +235,37 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
       <Pressable accessibilityRole="button" accessibilityLabel={showSteps ? 'Hide workout steps' : 'Show workout steps'} accessibilityState={{ expanded: showSteps }} onPress={() => setShowSteps((value) => !value)} style={styles.detailAction}><AppText style={styles.detailActionText}>{showSteps ? 'Hide workout steps' : 'See workout steps'} {showSteps ? '⌃' : '⌄'}</AppText></Pressable>
       {showSteps && <ScrollView style={styles.steps} nestedScrollEnabled>{selected.timeline.map((section) => <View key={section.id} style={styles.stepSection}><AppText style={styles.stepHeading}>{section.title}</AppText>{section.rows.map((row) => <View key={row.id} style={styles.stepRow}><AppText style={styles.stepPrimary}>{row.primary}</AppText>{row.secondary && <AppText style={styles.stepSecondary}>{row.secondary}</AppText>}</View>)}</View>)}</ScrollView>}
     </View>}
+    {lockedStop && <Modal visible transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => setLockedWorkoutId(null)}>
+      <View style={styles.lockedModal}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close workout card" onPress={() => setLockedWorkoutId(null)} style={styles.lockedBackdrop} />
+        <View accessibilityViewIsModal style={styles.lockedPanel}>
+          <View style={styles.detailTop}>
+            <AppText style={styles.detailWeek}>WEEK {lockedStop.workout.week} · SESSION {lockedStop.session}</AppText>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close workout card" onPress={() => setLockedWorkoutId(null)} style={styles.lockedClose}>
+              <AppText style={styles.lockedCloseText}>×</AppText>
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={styles.lockedContent} showsVerticalScrollIndicator={false}>
+            <View style={styles.lockedSheet}>
+              <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { filter: [{ blur: 8 }] }]}>
+                <View style={styles.lockedGeometry}>
+                  <View style={[styles.lockedBar, { width: '42%', height: 12 }]} />
+                  <View style={[styles.lockedBar, { width: '72%', height: 22 }]} />
+                  <View style={[styles.lockedBar, { width: '88%', height: 14 }]} />
+                  <View style={[styles.lockedBar, { width: '64%', height: 14 }]} />
+                  <View style={[styles.lockedBar, { width: '100%', height: 44, marginTop: 8 }]} />
+                </View>
+              </View>
+              <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, styles.lockedOverlay]} />
+              <View style={styles.lockedForeground}>
+                {coach && <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation coach={coach} kind="waiting" /></View>}
+                <AppText style={styles.lockedLabel}>Workout details open when this is your next session</AppText>
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>}
   </SafeAreaView>;
 }
 
@@ -251,6 +290,19 @@ const styles = StyleSheet.create({
   stopSelected: { borderColor: colors.ink, borderWidth: 5, elevation: 10 }, stopPressed: { opacity: 0.75 },
   stopNumber: { color: colors.ink, fontSize: 29, fontWeight: '800' }, stopNumberDark: { color: colors.onAccent }, stopName: { backgroundColor: colors.surface, borderRadius: 7, color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 16, marginTop: 5, overflow: 'hidden', paddingHorizontal: 4, textAlign: 'center' }, nextTag: { backgroundColor: colors.surface, borderRadius: 4, color: colors.mutedInk, fontSize: 9, fontWeight: '800', marginTop: 2, overflow: 'hidden', paddingHorizontal: 4 },
   detail: { backgroundColor: colors.surface, borderColor: colors.butter, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, elevation: 16, gap: 6, maxHeight: '55%', paddingBottom: 12, paddingHorizontal: 20, paddingTop: 15 },
+  lockedModal: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
+  lockedBackdrop: { flex: 1 },
+  lockedPanel: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '78%', paddingHorizontal: 24, paddingTop: 8 },
+  lockedContent: { paddingBottom: 36 },
+  lockedClose: { alignItems: 'center', justifyContent: 'center', minHeight: 48, minWidth: 48 },
+  lockedCloseText: { color: colors.mutedInk, fontSize: 30 },
+  coach: { width: 100, height: 144 },
+  lockedSheet: { minHeight: 230, justifyContent: 'center', position: 'relative', backgroundColor: colors.canvasRaised, borderRadius: 16, overflow: 'hidden' },
+  lockedGeometry: { gap: 14, padding: 20, opacity: 0.45 },
+  lockedBar: { backgroundColor: colors.mutedInk, borderRadius: 6 },
+  lockedOverlay: { backgroundColor: 'rgba(32,39,31,0.45)' },
+  lockedForeground: { alignItems: 'center', gap: 12, paddingHorizontal: 24, paddingVertical: 16 },
+  lockedLabel: { color: colors.ink, fontSize: 14, fontWeight: '700', lineHeight: 20, textAlign: 'center' },
   detailTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: 6 }, detailEyebrow: { color: colors.butter, flex: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }, detailWeek: { color: colors.mutedInk, fontSize: 10, fontWeight: '700' }, detailTitle: { color: colors.ink, fontSize: 22, fontWeight: '800' }, detailTarget: { color: colors.ink, fontSize: 14, lineHeight: 20 }, detailPace: { color: colors.mutedInk, fontSize: 13, lineHeight: 18 },
   detailAction: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: 12, justifyContent: 'center', marginTop: 5, minHeight: 44 }, detailActionText: { color: '#202522', fontSize: 15, fontWeight: '800' },
   primaryAction: { backgroundColor: colors.butter }, disabledAction: { opacity: 0.5 },
