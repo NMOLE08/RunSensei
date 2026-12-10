@@ -1,3 +1,4 @@
+import { savedWorkoutLookup } from './savedWorkoutLookup.ts';
 import { CHAT_LIMITS, chatSystemPrompt, validateChatAnswer, validateChatEvidence, type ChatAnswer, type ChatEvidence } from './coachChat.ts';
 
 export type Reservation = { kind: 'reserved' | 'running' | 'failed' | 'conflict' | 'quota' | 'deleted' | 'complete'; answer?: unknown };
@@ -10,7 +11,7 @@ export type CoachChatDependencies = {
   fail: (ownerId: string, requestId: string) => Promise<void>;
   remove: (ownerId: string, conversationId: string) => Promise<void>;
   purge?: (ownerId: string) => Promise<void>;
-  generate: (system: string, input: { message: string; evidence: ChatEvidence; history: { message: string; answer: ChatAnswer }[] }, signal: AbortSignal) => Promise<unknown>;
+  generate: (system: string, input: { message: string; evidence: ChatEvidence; history: { message: string; answer: ChatAnswer }[] }, signal: AbortSignal, onText?: (text: string) => void) => Promise<unknown>;
 };
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,apikey,content-type', 'Access-Control-Allow-Methods': 'POST,OPTIONS', 'Cache-Control': 'no-store' };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers });
@@ -58,8 +59,16 @@ export function createCoachChatHandler(deps: CoachChatDependencies): (request: R
     try { evidence = validateChatEvidence(input.evidence); } catch { return reply(400, { code: 'invalid_evidence', message: 'Refresh your running data before sending again.' }); }
     if (!deps.configured()) return reply(503, { code: 'coach_not_configured', message: 'The cloud coach is not configured yet. Your runs remain available.' });
     const message = input.message.trim(); const conversationId = input.conversationId; const requestId = input.requestId;
+    const lookup = savedWorkoutLookup(message, evidence);
+    let prefetchedHistory: Promise<Awaited<ReturnType<CoachChatDependencies['history']>> | null> | null = null;
     let reservation: Reservation;
-    try { const fingerprint = await chatFingerprint({ conversationId, message, evidence }); reservation = await deps.reserve({ ownerId, conversationId, requestId, fingerprint, message, evidence }); }
+    try {
+      const fingerprint = await chatFingerprint({ conversationId, message, evidence });
+      const reserving = deps.reserve({ ownerId, conversationId, requestId, fingerprint, message, evidence });
+      // Both operations are owner-scoped; generation still waits for reservation approval.
+      if (!lookup) prefetchedHistory = (async () => { try { return await deps.history(ownerId, conversationId); } catch { return null; } })();
+      reservation = await reserving;
+    }
     catch { return reply(503, { code: 'storage_unavailable', message: 'Chat storage is unavailable. Retry this request later.' }); }
     if (reservation.kind === 'complete') {
       try { return reply(200, { requestId, answer: validateChatAnswer(reservation.answer, evidence), replayed: true }); }
@@ -69,14 +78,37 @@ export function createCoachChatHandler(deps: CoachChatDependencies): (request: R
       const status = reservation.kind === 'quota' ? 429 : reservation.kind === 'deleted' ? 410 : 409;
       return reply(status, { code: `request_${reservation.kind}`, message: ({ running: 'This request is still processing. Wait, then retry it.', failed: 'This request could not finish. Send a new message to try again.', conflict: 'This request changed. Send it as a new message.', quota: 'The daily chat limit is reached. Please return tomorrow.', deleted: 'This conversation was deleted. Start a new conversation.' } as Record<string, string>)[reservation.kind] });
     }
-    try {
-      const history = await deps.history(ownerId, conversationId);
-      const answer = validateChatAnswer(await deps.generate(chatSystemPrompt(evidence.context.coach), { message, evidence, history }, request.signal), evidence);
-      if (!await deps.complete(ownerId, requestId, answer)) return reply(410, { code: 'conversation_deleted', message: 'This conversation is no longer available.' });
-      return reply(200, { requestId, answer, replayed: false });
-    } catch {
-      try { await deps.fail(ownerId, requestId); } catch { /* Reservation stays running; never automatically repeat a paid call. */ }
-      return reply(502, { code: 'coach_unavailable', message: 'The coach could not provide a verified reply. Your message is saved. You can send a new message later.' });
-    }
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (request.signal.aborted) abort(); else request.signal.addEventListener('abort', abort, { once: true });
+    const execute = async (onText?: (text: string) => void) => {
+      try {
+        const history = lookup ? [] : await prefetchedHistory;
+        if (!history) throw new Error('chat_history_unavailable');
+        const input = { message, evidence, history };
+        const generated = lookup ?? (onText ? await deps.generate(chatSystemPrompt(evidence.context.coach), input, controller.signal, onText) : await deps.generate(chatSystemPrompt(evidence.context.coach), input, controller.signal));
+        const answer = validateChatAnswer(generated, evidence);
+        if (!await deps.complete(ownerId, requestId, answer)) return reply(410, { code: 'conversation_deleted', message: 'This conversation is no longer available.' });
+        return reply(200, { requestId, answer, replayed: false });
+      } catch {
+        try { await deps.fail(ownerId, requestId); } catch { /* Never automatically repeat a paid call. */ }
+        return reply(502, { code: 'coach_unavailable', message: 'The coach could not provide a verified reply. Your message is saved. You can send a new message later.' });
+      } finally { request.signal.removeEventListener('abort', abort); }
+    };
+    if (!request.headers.get('Accept')?.includes('text/event-stream')) return execute();
+    const encoder = new TextEncoder(); let closed = false;
+    const stream = new ReadableStream<Uint8Array>({
+      async start(output) {
+        const emit = (event: unknown) => { if (!closed) output.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`)); };
+        try {
+          const response = await execute(text => emit({ type: 'text', text }));
+          const value = await response.json();
+          emit(response.ok ? { type: 'answer', ...value } : { type: 'error', ...value });
+        } catch { emit({ type: 'error', code: 'coach_unavailable', message: 'The reply could not finish. Please try again later.' }); }
+        finally { if (!closed) { closed = true; output.close(); } }
+      },
+      cancel() { closed = true; controller.abort(); },
+    });
+    return new Response(stream, { headers: { ...headers, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' } });
   };
 }

@@ -7,8 +7,8 @@ import { ChatRepository, newChatId, type ChatConversation, type ChatMessage } fr
 import { canPublishChatReply, type ChatTicket } from './chatLifecycle';
 import { ChatRequestError, deleteCloudConversation, sendCoachChat } from './chatClient';
 
-type State = { ownerId: string | null; phase: 'loading' | 'ready' | 'unavailable'; conversations: ChatConversation[]; hasMoreConversations: boolean; active: ChatConversation | null; evidence: ChatEvidence | null; consent: { enabled: boolean; revision: number }; busy: boolean; error: string | null; cleanupPending: boolean };
-const initial = (ownerId: string | null): State => ({ ownerId, phase: 'loading', conversations: [], hasMoreConversations: false, active: null, evidence: null, consent: { enabled: false, revision: 0 }, busy: false, error: null, cleanupPending: false });
+type State = { ownerId: string | null; phase: 'loading' | 'ready' | 'unavailable'; conversations: ChatConversation[]; hasMoreConversations: boolean; active: ChatConversation | null; evidence: ChatEvidence | null; consent: { enabled: boolean; revision: number }; busy: boolean; error: string | null; cleanupPending: boolean; streamingText: string };
+const initial = (ownerId: string | null): State => ({ ownerId, phase: 'loading', conversations: [], hasMoreConversations: false, active: null, evidence: null, consent: { enabled: false, revision: 0 }, busy: false, streamingText: '', error: null, cleanupPending: false });
 const interrupted = (c: ChatConversation): ChatConversation => ({ ...c, messages: c.messages.map(m => m.state === 'sending' ? { ...m, state: 'failed', error: 'This request was interrupted. Retry it to check for a saved reply.' } : m) });
 
 export function useCoachChat(ownerId: string | null) {
@@ -60,9 +60,9 @@ export function useCoachChat(ownerId: string | null) {
     const active = current.current.active, repo = repository.current;
     if (p && active && repo && repo.ownerId === owner.current) {
       const messages = active.messages.map(m => m.id === p.messageId ? { ...m, state: 'cancelled' as const, error: undefined } : m);
-      update({ active: { ...active, messages }, busy: false, error: null });
+      update({ active: { ...active, messages }, busy: false, streamingText: '', error: null });
       void repo.saveMessages(active.id, messages, current.current.consent.revision).catch(() => undefined);
-    } else update({ busy: false });
+    } else update({ busy: false, streamingText: '' });
   };
   const setConsent = async (enabled: boolean) => {
     cancel(); const repo = repository.current; if (!repo || repo.ownerId !== owner.current) return;
@@ -99,7 +99,7 @@ export function useCoachChat(ownerId: string | null) {
     const focusAt = focusGeneration.current;
     const userMessage: ChatMessage = retry ? { ...retry, state: 'sending', error: undefined } : { id: newChatId(), requestId: newChatId(), role: 'user', text: message, createdAt: new Date().toISOString(), state: 'sending' };
     let messages: ChatMessage[] = retry ? active.messages.map(m => m.id === retry.id ? userMessage : m) : [...active.messages, userMessage];
-    pending.current = { ticket, controller, messageId: userMessage.id }; update({ busy: true, error: null, active: { ...active, messages, draft: !text && !retry ? '' : active.draft } });
+    pending.current = { ticket, controller, messageId: userMessage.id }; update({ busy: true, streamingText: '', error: null, active: { ...active, messages, draft: !text && !retry ? '' : active.draft } });
     if (!text && !retry) void repo.saveDraft(active.id, '').catch(() => undefined);
     try {
       const cached = cachedEvidence.current;
@@ -112,12 +112,12 @@ export function useCoachChat(ownerId: string | null) {
       messages = retry ? active.messages.map(m => m.id === retry.id ? userMessage : m) : [...active.messages, userMessage];
       if (!await repo.saveMessages(active.id, messages, ticket.consentRevision) || !matches(ticket)) return;
       update({ active: { ...current.current.active!, messages, title: messages[0]?.text.slice(0, 70) || active.title }, evidence });
-      const answer = await sendCoachChat(repo.ownerId, { conversationId: active.id, requestId: userMessage.requestId!, message, evidence }, controller.signal);
+      const answer = await sendCoachChat(repo.ownerId, { conversationId: active.id, requestId: userMessage.requestId!, message, evidence }, controller.signal, text => { if (matches(ticket)) update({ streamingText: text }); });
       if (!matches(ticket)) return;
       const complete: ChatMessage[] = [...messages.map(m => m.id === userMessage.id ? { ...m, state: 'complete' as const } : m), { id: newChatId(), requestId: userMessage.requestId, role: 'assistant', text: answer.paragraphs.join('\n\n'), createdAt: new Date().toISOString(), state: 'complete', answer, evidence, sourceRoutes }];
       if (!await repo.saveMessages(active.id, complete, ticket.consentRevision) || !matches(ticket)) return;
       const conversations = await repo.list(); if (!matches(ticket)) return;
-      update({ active: { ...current.current.active!, messages: complete }, conversations, hasMoreConversations: conversations.length === 30 });
+      update({ streamingText: '', active: { ...current.current.active!, messages: complete }, conversations, hasMoreConversations: conversations.length === 30 });
     } catch (caught) {
       if (!matches(ticket)) return;
       const error = caught instanceof Error ? caught.message : 'Chat could not finish. Check your connection.';
@@ -125,7 +125,7 @@ export function useCoachChat(ownerId: string | null) {
       const failed = messages.map(m => m.id === userMessage.id ? { ...m, state: 'failed' as const, error, freshAttemptRequired } : m);
       if (failed.length) { await repo.saveMessages(active.id, failed, ticket.consentRevision).catch(() => false); if (matches(ticket)) update({ active: { ...current.current.active!, messages: failed } }); }
       if (matches(ticket)) update({ error, ...(!failed.length ? { active: { ...current.current.active!, draft: message } } : {}) });
-    } finally { if (matches(ticket)) { pending.current = null; update({ busy: false }); } }
+    } finally { if (matches(ticket)) { pending.current = null; update({ busy: false, streamingText: '' }); } }
   };
   const loadMoreConversations = async () => {
     const repo = repository.current; if (!repo || owner.current !== repo.ownerId) return;
