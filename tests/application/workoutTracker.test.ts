@@ -143,7 +143,7 @@ const mockDatabase = {
     if (sql.includes('COUNT(*) AS count FROM tracking_points')) return { count: mockPointRows.filter(point => point.session_id === args[0] && Number(point.timestamp_ms) > Number(args[1])).length };
     if (sql.includes('FROM tracking_metric_edges') && sql.includes('ORDER BY observation_timestamp_ms DESC LIMIT 1')) return mockMetricEdges.filter(edge => edge.owner_id === args[0] && edge.session_id === args[1]).sort((a,b)=>Number(b.observation_timestamp_ms)-Number(a.observation_timestamp_ms))[0] ?? null;
     if (sql.includes('FROM tracking_points') && sql.includes('ORDER BY timestamp_ms DESC LIMIT 1')) return mockPointRows.filter(point => point.session_id === args[0]).sort((a,b)=>Number(b.timestamp_ms)-Number(a.timestamp_ms))[0] ?? null;
-    if (sql.includes('SELECT id FROM tracking_sessions WHERE id')) { const row = mockRows.get(String(args[0])); return row?.owner_id === args[1] ? { id: row.id } : null; }
+    if (sql.includes('SELECT id, state FROM tracking_sessions WHERE id')) { const row = mockRows.get(String(args[0])); return row?.owner_id === args[1] ? { id: row.id, state: row.state } : null; }
     if (sql.includes('FROM tracking_points') && sql.includes('timestamp_ms = ?')) return mockPointRows.find(point => point.session_id === args[0] && point.timestamp_ms === args[1]) ?? null;
     if (sql.includes('FROM tracking_gps_state')) { const row = mockGpsStates.get(String(args[0])); return row?.owner_id === args[1] ? row : null; }
     if (sql.includes("state IN ('recording','paused','finishing','interrupted')") && sql.includes('id = ? AND owner_id = ?')) { const row = mockRows.get(String(args[0])); return row?.owner_id === args[1] && ['recording', 'paused', 'finishing', 'interrupted'].includes(String(row.state)) ? row : null; }
@@ -861,7 +861,7 @@ it('persists an interpolated kilometre split and restores it without duplication
   jest.setSystemTime(10101000); await persistLocationBatch(locations, 10101000); await persistLocationBatch(locations, 10101000);
   const snapshot = await syncTrackerFromPersistence();
   expect(snapshot?.completedKmSplits).toHaveLength(1);
-  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 6 });
+  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 7 });
   expect(mockSplits).toHaveLength(1);
   await discardTracker(); jest.useRealTimers();
 });
@@ -1065,7 +1065,7 @@ it('persists native speed and recovers a short delivery gap in a new workout', a
     await persistLocationBatch([{ coords: { latitude: i / 6371000 * 180 / Math.PI, longitude: 0, accuracy: 10, speed: 1 }, timestamp: Date.now() } as LocationObject]);
   }
   const snapshot = await syncTrackerFromPersistence();
-  expect(snapshot?.session.metricVersion).toBe(6);
+  expect(snapshot?.session.metricVersion).toBe(7);
   expect(snapshot?.session.distanceMeters).toBeCloseTo(11, 5);
   expect(snapshot?.track.lastPoint?.speedMetersPerSecond).toBe(1);
   expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBeCloseTo(11, 5);

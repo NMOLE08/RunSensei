@@ -1,11 +1,33 @@
-// Node 22: node --experimental-strip-types scripts/replay-gps-distances.mjs
-import { acceptTrackPoint, emptyTrack, trackPointDistanceMeters as chord } from '../src/domain/tracking/metrics.ts';
-import { estimateGpsDistance } from './estimate-gps-distance.mjs';
+// Node 22: node --experimental-strip-types scripts/replay-gps-distances.mjs --max-error 5 --strict
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { acceptTrackPoint, emptyTrack } from '../src/domain/tracking/metrics.ts';
+import { estimateGpsDistance as defaultEstimator, calibratedRecordedIncrements } from '../src/domain/tracking/distanceCalibration.ts';
 
-const radians = Math.PI / 180;
-const earthRadiusMeters = 6371000;
-const toleranceMeters = 10;
+import { advanceWgs84 as project, wgs84Distance as chord } from './wgs84.mjs';
+
+const { values } = parseArgs({ options: {
+  'max-error': { type: 'string', default: '10' },
+  strict: { type: 'boolean' },
+  holdout: { type: 'boolean' },
+  curves: { type: 'boolean' },
+  'direct-gnss': { type: 'boolean' },
+  'app-estimator': { type: 'boolean' },
+  estimator: { type: 'string' },
+} });
+const toleranceMeters = Number(values['max-error']);
+if (!values['max-error'].trim() || !Number.isFinite(toleranceMeters) || toleranceMeters < 0) {
+  throw new Error('--max-error must be a non-negative distance in meters');
+}
+if (values.estimator && values['app-estimator']) throw new Error('Choose one estimator');
+const estimateGpsDistance = values['app-estimator'] ? appDistance : values.estimator
+  ? (await import(pathToFileURL(resolve(values.estimator)).href)).estimateGpsDistance
+  : defaultEstimator;
+if (typeof estimateGpsDistance !== 'function') throw new Error('Custom module must export estimateGpsDistance');
+
 const seedCount = 40;
+const firstSeed = values.holdout ? 40 : 0;
 const courses = [
   { meters: 1000, name: 'Park and narrow streets', legs: [[25, 0], [15, 90], [15, 0], [10, -90], [15, 0], [15, 90], [5, 0]], obstructed: [[0.25, 0.8]], speed: 2.5 },
   { meters: 5000, name: 'Riverside out-and-back', legs: [[13, 12], [18, 42], [19, 3], [19, 183], [18, 222], [13, 192]], obstructed: [[0.4, 0.6]], speed: 3.125 },
@@ -14,14 +36,11 @@ const courses = [
   { meters: 42000, name: 'City blocks and arterial roads', legs: [[8, 0], [6, 98], [7, 12], [10, 101], [8, 159], [6, 111], [6, 194], [8, 257], [8, 190], [8, 272], [4, 200], [7, 296], [7, 320], [7, 10]], obstructed: [[0.08, 0.31], [0.49, 0.63], [0.77, 0.95]], speed: 3 },
 ];
 
-function project(origin, meters, heading) {
-  const angle = heading * radians;
-  const delta = meters / earthRadiusMeters;
-  const latitude = origin.latitude * radians;
-  const nextLatitude = Math.asin(Math.sin(latitude) * Math.cos(delta) + Math.cos(latitude) * Math.sin(delta) * Math.cos(angle));
-  const longitudeOffset = Math.atan2(Math.sin(angle) * Math.sin(delta) * Math.cos(latitude),
-    Math.cos(delta) - Math.sin(latitude) * Math.sin(nextLatitude));
-  return { latitude: nextLatitude / radians, longitude: origin.longitude + longitudeOffset / radians };
+function holdoutCourse(course) {
+  return { ...course, legs: course.legs.map(([weight, heading], i) => [
+    weight * (1 + 0.18 * Math.sin(3 * i + 1)),
+    heading + 9 * Math.sin(2 * i + 2),
+  ]) };
 }
 
 function simulate(course, scenario, seed) {
@@ -41,8 +60,14 @@ function simulate(course, scenario, seed) {
     const drift = intermittent && obstructed ? 2 * Math.sin(seconds * 0.041 + phase) : 0;
     const observed = project(project(position, noise * Math.sin(seconds * 1.9 + phase), 90),
       noise * Math.cos(seconds * 1.56 + phase) + drift, 0);
+    const directNoise = scenario === 'clean' ? 0 : obstructed ? 3.5 : 0.6;
+    const direct = values['direct-gnss'] && (!intermittent || !obstructed || Math.floor(seconds + phase) % 59 >= 4)
+      ? project(project(position, directNoise * Math.sin(seconds * 2.13 - phase), 90),
+        directNoise * Math.cos(seconds * 1.32 - phase) + drift * 0.6, 0)
+      : null;
     points.push({
       ...observed,
+      ...(direct ? { directLatitude: direct.latitude, directLongitude: direct.longitude } : {}),
       timestampMs: Math.round(seconds * 1000),
       accuracyMeters: obstructed ? (intermittent ? 18 : 13) : 5,
       speedMetersPerSecond: speed + (scenario === 'clean' ? 0 : 0.12 * Math.sin(seconds * 1.2 + phase))
@@ -56,9 +81,10 @@ function simulate(course, scenario, seed) {
     const length = course.meters * weight / totalWeight;
     const steps = Math.ceil(length / speed);
     const step = length / steps;
+    const curveAmplitude = values.curves ? 25 * Math.sin(1.61 * (leg + 1)) : 0;
     let previous = origin;
     for (let i = 1; i <= steps; i += 1) {
-      const position = project(origin, step * i, heading);
+      const position = project(previous, step, heading + curveAmplitude * Math.sin(2 * Math.PI * i / steps));
       seconds += step / speed;
       truth += chord(previous, position);
       observe(position, speed);
@@ -70,6 +96,19 @@ function simulate(course, scenario, seed) {
   return { points, truth };
 }
 
+function appDistance(points) {
+  let state = emptyTrack();
+  const samples = [];
+  for (const point of points) {
+    const result = acceptTrackPoint(state, point, point.timestampMs, 7);
+    state = result.state;
+    if (!result.accepted) continue;
+    const kind = result.reason === 'first' ? 'anchor' : result.reason === 'gap' ? 'gap' : 'movement';
+    samples.push({ ...point, segment: 0, kind, distanceIncrementMeters: result.distanceIncrementMeters });
+  }
+  return calibratedRecordedIncrements(samples).reduce((total, increment) => total + increment, 0);
+}
+
 function currentDistance(points) {
   return points.reduce((state, point) => acceptTrackPoint(state, point, point.timestampMs, 6).state, emptyTrack()).distanceMeters;
 }
@@ -77,11 +116,12 @@ function currentDistance(points) {
 const round = value => Number(value.toFixed(2));
 const results = [];
 let failedPrototypeTrials = 0;
-for (const course of courses) {
+for (const original of courses) {
+  const course = values.holdout ? holdoutCourse(original) : original;
   for (const scenario of ['clean', 'jitter', 'dropouts', 'pace changes']) {
     const count = scenario === 'clean' ? 1 : seedCount;
     const trials = Array.from({ length: count }, (_, seed) => {
-      const { points, truth } = simulate(course, scenario, seed);
+      const { points, truth } = simulate(course, scenario, seed + firstSeed);
       return { current: currentDistance(points) - truth, prototype: estimateGpsDistance(points, chord) - truth };
     });
     const prototypePasses = trials.filter(trial => Math.abs(trial.prototype) <= toleranceMeters).length;
@@ -99,7 +139,7 @@ for (const course of courses) {
   }
 }
 console.table(results);
-if (process.argv.includes('--strict') && failedPrototypeTrials > 0) {
+if (values.strict && failedPrototypeTrials > 0) {
   console.error(`${failedPrototypeTrials} prototype replays exceeded ${toleranceMeters} m absolute error.`);
   process.exitCode = 1;
 }

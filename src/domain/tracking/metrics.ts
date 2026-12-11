@@ -74,10 +74,10 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
     const elapsedSeconds = deltaMs / 1000;
     const lowerSpeed = Math.min(previousSpeed, currentSpeed);
     const speedDistance = (previousSpeed + currentSpeed) / 2 * elapsedSeconds;
-    const steadySpeed = metricVersion === 6 && lowerSpeed >= STEADY_SPEED_FILTER.minSpeedMetersPerSecond
+    const steadySpeed = metricVersion >= 6 && lowerSpeed >= STEADY_SPEED_FILTER.minSpeedMetersPerSecond
       && Math.abs(previousSpeed - currentSpeed) <= STEADY_SPEED_FILTER.maxSpeedChangeMetersPerSecond;
     if (deltaMs <= GPS_SPEED_FILTER.maxIntervalMs) {
-      const lowSpeedScatter = metricVersion === 6 && lowerSpeed < STEADY_SPEED_FILTER.minSpeedMetersPerSecond
+      const lowSpeedScatter = metricVersion >= 6 && lowerSpeed < STEADY_SPEED_FILTER.minSpeedMetersPerSecond
         && distance > 2 * speedDistance;
       const compressedChord = steadySpeed && distance >= speedDistance * STEADY_SPEED_FILTER.minShortChordRatio
         && speedDistance - distance > STEADY_SPEED_FILTER.minShortSpeedDisagreementMetersPerSecond * elapsedSeconds;

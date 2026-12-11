@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { acceptTrackPoint, breakTrackSegment, emptyTrack, GPS_FILTER, movementAcceptanceThresholdMeters, trackPointDistanceMeters, type TrackPoint, type TrackState } from '@/domain/tracking/metrics';
 import { activeMillisecondsAt, assertValidRecordingTimeline, recordingSegmentAt, type RecordingSegment, type TrackingMetricVersion } from '@/domain/tracking/session';
+import { calibratedRecordedIncrements, type RecordedDistanceSample } from '@/domain/tracking/distanceCalibration';
 import { completedKmSplits, type MetricEdgeEvidence } from '@/domain/tracking/liveRunMetrics';
 import { openAppDatabase } from '@/data/expoSqliteDatabase';
 import { migrate } from '@/data/migrations';
@@ -99,6 +100,39 @@ async function insertDerivedSplits(database: SqlDatabase, ownerId: string, sessi
     if (split.kilometre <= (latest?.kilometre ?? 0)) continue;
     await database.run('INSERT INTO tracking_km_splits (id, owner_id, session_id, kilometre, crossing_active_ms, duration_ms, pace_sec_per_km, gps_coverage, metric_version, split_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, kilometre) DO NOTHING', [split.id, ownerId, sessionId, split.kilometre, split.crossingActiveMs, split.durationMs, split.paceSecPerKm, split.gpsCoverage, split.metricVersion, split.splitVersion]);
   }
+}
+
+/** Called in the same transaction that saves a v7 session, after GPS stops. */
+export async function finalizeRecordedGpsDistance(database: SqlDatabase, ownerId: string, sessionId: string): Promise<void> {
+  const samples = await database.getAll<RecordedDistanceSample>(`
+    SELECT p.timestamp_ms AS timestampMs, p.latitude, p.longitude,
+      p.accuracy_meters AS accuracyMeters, p.speed_meters_per_second AS speedMetersPerSecond,
+      e.segment, e.edge_kind AS kind, e.distance_increment_meters AS distanceIncrementMeters
+    FROM tracking_metric_edges e
+    JOIN tracking_points p ON p.session_id = e.session_id AND p.timestamp_ms = e.observation_timestamp_ms
+    WHERE e.owner_id = ? AND e.session_id = ?
+    ORDER BY e.observation_timestamp_ms`, [ownerId, sessionId]);
+  const increments = calibratedRecordedIncrements(samples);
+  if (increments.every((increment, index) => increment === samples[index].distanceIncrementMeters)) return;
+  let total = 0;
+  const updates = increments.map((increment, index) => {
+    total += increment;
+    return [samples[index].timestampMs, increment, total];
+  });
+  await database.run(`
+    WITH distances(timestamp_ms, increment_meters, cumulative_meters) AS MATERIALIZED (
+      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
+      FROM json_each(?)
+    )
+    UPDATE tracking_metric_edges AS e
+      SET distance_increment_meters = distances.increment_meters,
+          cumulative_distance_meters = distances.cumulative_meters
+    FROM distances
+    WHERE e.owner_id = ? AND e.session_id = ? AND e.observation_timestamp_ms = distances.timestamp_ms`,
+  [JSON.stringify(updates), ownerId, sessionId]);
+  await database.run('UPDATE tracking_sessions SET distance_meters = ? WHERE id = ? AND owner_id = ?', [total, sessionId, ownerId]);
+  await database.run('DELETE FROM tracking_km_splits WHERE owner_id = ? AND session_id = ?', [ownerId, sessionId]);
+  await insertDerivedSplits(database, ownerId, sessionId, total);
 }
 
 export function persistLocationBatch(locations: Location.LocationObject[], now = Date.now()): Promise<GpsBatchPersistenceResult> {

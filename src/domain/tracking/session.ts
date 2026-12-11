@@ -1,6 +1,6 @@
 export type TrackingState = 'idle' | 'preparing' | 'recording' | 'paused' | 'finishing' | 'saved' | 'interrupted' | 'cancelled' | 'error';
 export interface RecordingSegment { startedAtMs: number; endedAtMs: number | null; }
-export type TrackingMetricVersion = 1 | 2 | 3 | 5 | 6;
+export type TrackingMetricVersion = 1 | 2 | 3 | 5 | 6 | 7;
 export interface TrainingSession { id: string; ownerId: string; plannedSessionId: string | null; prescriptionSnapshot: string | null; mode: 'run' | 'walk'; status: TrackingState; startedAtMs: number | null; endedAtMs: number | null; segments: RecordingSegment[]; distanceMeters: number | null; metricVersion: TrackingMetricVersion; }
 
 export type RecordingTimelineIssue =
