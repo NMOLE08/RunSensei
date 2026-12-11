@@ -12,7 +12,7 @@ type EdgeRow = {
   active_elapsed_ms: number;
   accuracy_meters: number;
   edge_kind: MetricEdgeEvidence['kind'];
-  metric_version: 2 | 3 | 5;
+  metric_version: MetricEdgeEvidence['metricVersion'];
 };
 type SplitRow = {
   id: string;
@@ -21,7 +21,7 @@ type SplitRow = {
   duration_ms: number;
   pace_sec_per_km: number;
   gps_coverage: CompletedKmSplit['gpsCoverage'];
-  metric_version: 2 | 3 | 5;
+  metric_version: CompletedKmSplit['metricVersion'];
 };
 export type GpsStateRow = {
   session_id: string;

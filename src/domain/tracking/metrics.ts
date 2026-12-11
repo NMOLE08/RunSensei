@@ -13,6 +13,14 @@ export const GPS_FILTER = {
 } as const;
 /** Native speed is trusted only across short, accurate successive fixes. */
 export const GPS_SPEED_FILTER = { maxIntervalMs: 5000, maxAccuracyMeters: 20, minMovingSpeedMetersPerSecond: 0.5 } as const;
+const STEADY_SPEED_FILTER = {
+  minSpeedMetersPerSecond: 0.8,
+  maxSpeedChangeMetersPerSecond: 0.5,
+  minShortSpeedDisagreementMetersPerSecond: 0.5,
+  minShortChordRatio: 0.25,
+  maxBridgeIntervalMs: 10000,
+  bridgeDisagreementRatio: 0.2,
+} as const;
 export interface TrackPoint { latitude: number; longitude: number; accuracyMeters: number | null; timestampMs: number; speedMetersPerSecond?: number | null; }
 export interface TrackState {
   distanceMeters: number;
@@ -52,7 +60,7 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
   if (distance / (deltaMs / 1000) > GPS_FILTER.maxSpeedMetersPerSecond) return { ...rejected('jump'), state: { ...state, lastValidObservationTimestampMs: point.timestampMs, rejectedPoints: state.rejectedPoints + 1 } };
   const previousSpeed = state.lastPoint.speedMetersPerSecond;
   const currentSpeed = point.speedMetersPerSecond;
-  const validNativeSpeedPair = metricVersion === 5
+  const validNativeSpeedPair = metricVersion >= 5
     && state.lastPoint.accuracyMeters !== null && state.lastPoint.accuracyMeters <= GPS_SPEED_FILTER.maxAccuracyMeters
     && point.accuracyMeters <= GPS_SPEED_FILTER.maxAccuracyMeters
     && typeof previousSpeed === 'number' && Number.isFinite(previousSpeed) && previousSpeed >= 0 && previousSpeed <= GPS_FILTER.maxSpeedMetersPerSecond
@@ -61,18 +69,33 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
   if (validNativeSpeedPair && state.lastValidObservationTimestampMs !== null && state.lastPoint.timestampMs !== state.lastValidObservationTimestampMs && point.timestampMs - state.lastValidObservationTimestampMs <= GPS_SPEED_FILTER.maxIntervalMs) {
     return { state: { ...state, lastPoint: point, lastValidObservationTimestampMs: point.timestampMs, recent: [{ timestampMs: point.timestampMs, distanceMeters: state.distanceMeters }], acceptedPoints: state.acceptedPoints + 1 }, accepted: true, reason: 'gap', distanceIncrementMeters: 0, distanceMethod: 'native_speed' };
   }
-  const speedAssisted = validNativeSpeedPair && state.lastPoint.timestampMs === state.lastValidObservationTimestampMs && deltaMs <= GPS_SPEED_FILTER.maxIntervalMs;
-  const speedDistance = speedAssisted
-    ? previousSpeed >= GPS_SPEED_FILTER.minMovingSpeedMetersPerSecond && currentSpeed >= GPS_SPEED_FILTER.minMovingSpeedMetersPerSecond
-      ? Math.min(distance, (previousSpeed + currentSpeed) / 2 * deltaMs / 1000)
-      : 0
-    : null;
+  let speedAssistedDistance: number | null = null;
+  if (validNativeSpeedPair && state.lastPoint.timestampMs === state.lastValidObservationTimestampMs) {
+    const elapsedSeconds = deltaMs / 1000;
+    const lowerSpeed = Math.min(previousSpeed, currentSpeed);
+    const speedDistance = (previousSpeed + currentSpeed) / 2 * elapsedSeconds;
+    const steadySpeed = metricVersion === 6 && lowerSpeed >= STEADY_SPEED_FILTER.minSpeedMetersPerSecond
+      && Math.abs(previousSpeed - currentSpeed) <= STEADY_SPEED_FILTER.maxSpeedChangeMetersPerSecond;
+    if (deltaMs <= GPS_SPEED_FILTER.maxIntervalMs) {
+      const lowSpeedScatter = metricVersion === 6 && lowerSpeed < STEADY_SPEED_FILTER.minSpeedMetersPerSecond
+        && distance > 2 * speedDistance;
+      const compressedChord = steadySpeed && distance >= speedDistance * STEADY_SPEED_FILTER.minShortChordRatio
+        && speedDistance - distance > STEADY_SPEED_FILTER.minShortSpeedDisagreementMetersPerSecond * elapsedSeconds;
+      // Correct a compressed chord when repeated speed readings support movement.
+      if (lowerSpeed < GPS_SPEED_FILTER.minMovingSpeedMetersPerSecond || lowSpeedScatter) speedAssistedDistance = 0;
+      else speedAssistedDistance = compressedChord ? speedDistance : Math.min(distance, speedDistance);
+    } else if (steadySpeed && deltaMs <= STEADY_SPEED_FILTER.maxBridgeIntervalMs
+      && Math.abs(distance - speedDistance) <= speedDistance * STEADY_SPEED_FILTER.bridgeDisagreementRatio) {
+      // Across a brief dropout, count only a chord that agrees with both speed readings.
+      speedAssistedDistance = Math.min(distance, speedDistance);
+    }
+  }
   const displacementFloor = movementAcceptanceThresholdMeters(state.lastPoint.accuracyMeters, point.accuracyMeters, metricVersion)!;
-  if (speedDistance === null && distance < displacementFloor) return { ...rejected('jitter'), state: { ...state, lastValidObservationTimestampMs: point.timestampMs, rejectedPoints: state.rejectedPoints + 1 } };
-  const distanceIncrementMeters = speedDistance ?? distance;
+  if (speedAssistedDistance === null && distance < displacementFloor) return { ...rejected('jitter'), state: { ...state, lastValidObservationTimestampMs: point.timestampMs, rejectedPoints: state.rejectedPoints + 1 } };
+  const distanceIncrementMeters = speedAssistedDistance ?? distance;
   const distanceMeters = state.distanceMeters + distanceIncrementMeters;
   const recent = [...state.recent, { timestampMs: point.timestampMs, distanceMeters }].filter((sample) => point.timestampMs - sample.timestampMs <= GPS_FILTER.smoothingWindowMs);
-  return { state: { ...state, distanceMeters, lastPoint: point, lastValidObservationTimestampMs: point.timestampMs, recent, acceptedPoints: state.acceptedPoints + 1 }, accepted: true, reason: 'accepted', distanceIncrementMeters, ...(metricVersion === 5 ? { distanceMethod: speedAssisted ? 'native_speed' as const : 'coordinate' as const } : {}) };
+  return { state: { ...state, distanceMeters, lastPoint: point, lastValidObservationTimestampMs: point.timestampMs, recent, acceptedPoints: state.acceptedPoints + 1 }, accepted: true, reason: 'accepted', distanceIncrementMeters, ...(metricVersion >= 5 ? { distanceMethod: speedAssistedDistance !== null ? 'native_speed' as const : 'coordinate' as const } : {}) };
 }
 
 export function livePaceSecondsPerKm(state: TrackState, observedAtMs?: number): number | null { const first = state.recent[0]; const last = state.recent.at(-1); if (!first || !last || (observedAtMs !== undefined && observedAtMs - last.timestampMs > GPS_FILTER.smoothingWindowMs) || last.timestampMs <= first.timestampMs || last.distanceMeters - first.distanceMeters < GPS_FILTER.minDisplacementMeters) return null; return (last.timestampMs - first.timestampMs) / 1000 / (last.distanceMeters - first.distanceMeters) * 1000; }

@@ -861,7 +861,7 @@ it('persists an interpolated kilometre split and restores it without duplication
   jest.setSystemTime(10101000); await persistLocationBatch(locations, 10101000); await persistLocationBatch(locations, 10101000);
   const snapshot = await syncTrackerFromPersistence();
   expect(snapshot?.completedKmSplits).toHaveLength(1);
-  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 5 });
+  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 6 });
   expect(mockSplits).toHaveLength(1);
   await discardTracker(); jest.useRealTimers();
 });
@@ -1055,19 +1055,19 @@ it('clears a transient checkpoint warning after the next successful save', async
 });
 
 
-it('persists native speed across separate background batches for short v5 movement', async () => {
+it('persists native speed and recovers a short delivery gap in a new workout', async () => {
   jest.useFakeTimers(); jest.setSystemTime(12000000);
   const location = jest.requireMock('expo-location') as { getCurrentPositionAsync: jest.Mock };
   location.getCurrentPositionAsync.mockResolvedValueOnce({ coords: { latitude: 0, longitude: 0, accuracy: 10, speed: 1 }, timestamp: 12000000 });
   await startTracker({ mode: 'walk' });
-  for (let i = 1; i <= 20; i++) {
+  for (const i of [1, 2, 10, 11]) {
     jest.setSystemTime(12000000 + i * 1000);
     await persistLocationBatch([{ coords: { latitude: i / 6371000 * 180 / Math.PI, longitude: 0, accuracy: 10, speed: 1 }, timestamp: Date.now() } as LocationObject]);
   }
   const snapshot = await syncTrackerFromPersistence();
-  expect(snapshot?.session.metricVersion).toBe(5);
-  expect(snapshot?.session.distanceMeters).toBeCloseTo(20, 5);
+  expect(snapshot?.session.metricVersion).toBe(6);
+  expect(snapshot?.session.distanceMeters).toBeCloseTo(11, 5);
   expect(snapshot?.track.lastPoint?.speedMetersPerSecond).toBe(1);
-  expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBeCloseTo(20, 5);
+  expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBeCloseTo(11, 5);
 });
 
