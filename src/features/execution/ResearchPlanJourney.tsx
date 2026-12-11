@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AccessibilityInfo, Image, Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/design/components';
-import { colors } from '@/design/tokens';
+import { colors, glass, journey } from '@/design/tokens';
 import { useFocusEffect } from 'expo-router';
 import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
 import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
@@ -37,6 +37,7 @@ type Props = {
   selectedWeek: number;
   onWeekChange: (week: number) => void;
   leading?: ReactNode;
+  startAtLeading?: boolean;
   onLeadingVisibilityChange?: (visible: boolean) => void;
   footer?: ReactNode;
   primaryAction?: { label: string; onPress: () => void; disabled?: boolean };
@@ -49,7 +50,7 @@ type Props = {
 };
 
 /** A navigable route through authored workouts. Position and bends are decorative. */
-export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading, onLeadingVisibilityChange, footer, primaryAction, selectedWorkoutId, states, onSelectWorkout, onOpenWorkout, onLogResult, recoveryMessage }: Props) {
+export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading, startAtLeading = false, onLeadingVisibilityChange, footer, primaryAction, selectedWorkoutId, states, onSelectWorkout, onOpenWorkout, onLogResult, recoveryMessage }: Props) {
   const coach = useSelectedCoach();
   const [focused, setFocused] = useState(false);
   const workouts = useMemo(() => [...plan.workouts].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)), [plan.workouts]);
@@ -98,6 +99,12 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
   const lastWeek = useRef(selectedWeek);
   useEffect(() => { onLeadingVisibilityChange?.(!detailOpen && scrollOffset.current < leadingHeight.current); }, [detailOpen, onLeadingVisibilityChange]);
   const initialScroll = useRef(false);
+  useEffect(() => {
+    if (startAtLeading) {
+      initialScroll.current = true;
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [startAtLeading]);
   const chosen = workouts.find((item) => item.id === selectedId);
   const selected = detailOpen ? (chosen ?? initial) : (chosen?.week === selectedWeek ? chosen : initial);
   const selectedIndex = workouts.findIndex((item) => item.id === selected?.id);
@@ -115,12 +122,13 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
   useEffect(() => {
     if (lastWeek.current === selectedWeek || mapTop === null) return;
     lastWeek.current = selectedWeek;
+    if (startAtLeading) return;
     const destination = stops.find(({ workout }) => workout.week === selectedWeek);
     if (destination) {
       const y = destination === stops[0] ? 0 : mapTop + destination.y - WEEK_HEADER_OFFSET;
       scrollRef.current?.scrollTo({ y, animated: !reduceMotion });
     }
-  }, [mapTop, reduceMotion, selectedWeek, stops]);
+  }, [mapTop, reduceMotion, selectedWeek, startAtLeading, stops]);
 
   useEffect(() => {
     const stop = stops[selectedIndex];
@@ -295,8 +303,8 @@ function centerX(index: number, width: number): number { return Math.max(Math.mi
 function fullDate(date: string): string { return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: colors.canvas, flex: 1 },
-  scroll: { paddingBottom: 24, paddingHorizontal: 20 },
+  screen: { backgroundColor: colors.canvas, backgroundImage: glass.gradient, flex: 1 },
+  scroll: { paddingBottom: 24, paddingHorizontal: journey.horizontalInset },
   intro: { gap: 7, paddingTop: 24 }, eyebrow: { color: colors.butter, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
   heading: { color: colors.ink, fontSize: 28, fontWeight: '800', lineHeight: 33 }, introText: { color: colors.mutedInk, fontSize: 14 },
   weekBar: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 8, paddingVertical: 4 },

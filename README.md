@@ -4,10 +4,11 @@ Torto is an offline-first running app built with Expo and React Native. The repo
 
 ## What the app does
 
-- **Home and Tracker** start an outdoor run or walk, record GPS and splits, and save the activity on the device.
+- **Home** shows the runner’s selected Moss or Jett and starts outdoor runs and walks. Android can also host a live coach conversation on Home when a relay is configured.
+- **Tracker** records GPS and splits and saves the activity on the device.
 - **Plan** displays the training journey for 5K, 10K, half marathon, and marathon goals. The next scheduled workout is yellow. Grey sessions show a blurred preview with the selected coach. A workout check-in can bring a pace or schedule adjustment into Plan Review. Applying a revision preserves past results.
 - **History** shows saved activities and loads older activities from the signed-in account’s cloud archive.
-- **Coach Chat** uses hosted Gemini. The training planner and GPS tracker run independently of chat. Moss and Jett are also used in workout screens and optional Android reminders.
+- **Coaches** also appear in workout screens and optional Android reminders. The training planner and GPS tracker work independently of the live coach.
 
 The planner uses deterministic rules. Real plans and plan revisions use the app’s coach-release checks. Demo and research content are labeled in the app.
 
@@ -22,7 +23,7 @@ cp .env.example .env
 
 On PowerShell, use `Copy-Item .env.example .env` for the second command. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for your Supabase project. For Google sign-in, enable the Google provider in Supabase, register the project’s `/auth/v1/callback` URL in Google Cloud, and allow `aisensei://auth/callback` in Supabase Auth. Keep the Google client secret in Supabase.
 
-An empty `EXPO_PUBLIC_COACH_CHAT_URL` uses the Supabase `coach-chat` Edge Function. Set it to the deployed `/api/coach-chat` route to use Expo Hosting. Configure Gemini and optional Redis credentials in the server environment. Expo embeds `EXPO_PUBLIC_*` values in the client bundle, so use them only for public configuration. See [Coach Chat deployment](docs/coach-chat-deployment.md) for backend setup.
+Home opens text coaching through the existing HTTPS coach service. Android also offers live voice when `EXPO_PUBLIC_COACH_LIVE_URL` points to the deployed relay’s secure WebSocket URL. Expo embeds `EXPO_PUBLIC_*` values in the client bundle. Keep Google Cloud credentials in the relay environment. See the [live coach relay setup](server/coach-live/README.md) and [text coach deployment](docs/coach-chat-deployment.md).
 
 ### Android
 

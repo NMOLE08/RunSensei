@@ -3,7 +3,7 @@ import { router, useSegments } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Card, Screen } from '@/design/components';
-import { colors, spacing } from '@/design/tokens';
+import { colors, glass, spacing } from '@/design/tokens';
 import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import type { CoachId } from '@/domain/coachSelection';
 import { readCachedOnboardingState } from '@/services/account/accountStateCache';
@@ -63,7 +63,7 @@ function Loading({ title, copy }: { title: string; copy: string }) {
 }
 
 const styles = StyleSheet.create({
-  loadingScreen: { backgroundColor: colors.canvas, flex: 1 },
+  loadingScreen: { backgroundColor: colors.canvas, backgroundImage: glass.gradient, flex: 1 },
   loadingCard: { marginHorizontal: spacing.md, marginTop: spacing.md, zIndex: 1 },
   centerStage: { alignItems: 'center', bottom: 0, justifyContent: 'center', left: 0, position: 'absolute', right: 0, top: 0 },
   coachAnimation: { height: 360, maxWidth: 360, width: '80%' },

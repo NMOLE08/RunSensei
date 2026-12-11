@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { LiveWorkoutControls, LiveWorkoutDashboard } from '@/features/execution/
 import { LiveWorkoutScreen } from '@/features/execution/LiveWorkoutScreen';
 
 export default function RunScreen() {
+  const router = useRouter();
   const params = useLocalSearchParams<{ mode?: string; direct?: string; researchBlockId?: string; assignmentId?: string }>();
   const { units } = useTrackerUnits();
   const [recovering, setRecovering] = useState(true);

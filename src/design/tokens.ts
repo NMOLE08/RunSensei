@@ -1,6 +1,6 @@
 /** RunSensei's single source of truth for visual styling. */
 export const palette = {
-  tracker: '#4b593b',
+  tracker: '#263426',
   trackerSurface: '#202722',
   trackerRaised: '#2A322B',
   yellow: '#F9D442',
@@ -50,15 +50,15 @@ export const colors = {
   accentWash: '#34211B',
 } as const;
 
-/** Scoped to the active Plan training journey; other surfaces keep the app palette. */
 export const journey = {
-  canvas: '#F2EBDD',
-  surface: '#FFFDF8',
-  ink: '#202522',
-  mutedInk: '#5E665F',
-  divider: '#CFC5B4',
-  moss: '#65735B',
-  coral: '#F16447',
+  horizontalInset: 20,
+  canvas: 'rgba(45,61,45,0.84)',
+  surface: 'rgba(28,43,32,0.83)',
+  ink: '#FFFDF8',
+  mutedInk: '#CFD8C8',
+  divider: '#667460',
+  moss: '#DFECA7',
+  coral: '#FFAB8E',
 } as const;
 
 export const spacing = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 24, xl: 32, xxl: 48, section: 40 } as const;
@@ -78,3 +78,12 @@ export const elevation = {
   floating: { shadowColor: '#111612', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.5, shadowRadius: 24, elevation: 7 },
 } as const;
 export const motion = { quick: 140, standard: 220, relaxed: 360 } as const;
+
+export const glass = {
+  gradient: 'linear-gradient(160deg, #586352 0%, #3e4a3a 43%, #192b21 100%)',
+  sheen: 'linear-gradient(160deg, rgba(255,255,230,0.17), rgba(255,255,255,0.02) 75%)',
+  surface: 'rgba(28,43,32,0.80)',
+  edge: 'rgba(227,240,215,0.23)',
+  highlight: 'rgba(246,252,229,0.42)',
+  accent: '#dfeca7',
+} as const;

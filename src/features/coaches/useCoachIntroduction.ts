@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, type AudioSource } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayerStatus, type AudioSource } from 'expo-audio';
+import { useAppAudioPlayer } from '@/services/audio/useAppAudioPlayer';
 import { CoachIntroductionCoordinator, type CoachId, type CoachIntroductionSnapshot } from '@/domain/coachSelection';
 import { coachDefinitions } from './mascotAssets';
 
 const STATUS_INTERVAL_MS = 50;
 export function useCoachIntroduction(onCompleted: (coachId: CoachId) => void) {
-  const player = useAudioPlayer(null, { downloadFirst: true, updateInterval: STATUS_INTERVAL_MS }); const nativeStatus = useAudioPlayerStatus(player);
+  const player = useAppAudioPlayer(null, { downloadFirst: true, updateInterval: STATUS_INTERVAL_MS }); const nativeStatus = useAudioPlayerStatus(player);
   const [snapshot, setSnapshot] = useState<CoachIntroductionSnapshot>({ coachId: null, status: 'idle' }); const [error, setError] = useState<string | null>(null);
   const completedRef = useRef(onCompleted);
   const [coordinator] = useState(() => new CoachIntroductionCoordinator<AudioSource>(player, setSnapshot));

@@ -1,98 +1,210 @@
-import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter, useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, AppState, Modal, PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { getItemAsync, setItemAsync } from 'expo-secure-store';
 import { AppText, Button, Card, Screen } from '@/design/components';
-import { colors, spacing } from '@/design/tokens';
-import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
+import { colors, glass, spacing } from '@/design/tokens';
 import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
+import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { loadChatEvidence } from '@/features/chat/chatEvidence';
+import ChatScreen from '@/features/chat/ChatScreen';
+import { resolveCoachLiveUrl } from '@/config/coachLive';
 import { recoverTracker, startTracker } from '@/application/workoutTracker';
+import { supabase } from '@/services/auth/supabase';
+import { CoachHomeView, type CoachHomeHandle } from './CoachHomeView';
 
 type StartMode = 'run' | 'walk';
+type Transport = { id: number; ws?: WebSocket };
+type Message = { type?: string; id?: number; data?: string; mode?: unknown };
+
+const liveUrl = resolveCoachLiveUrl(process.env.EXPO_PUBLIC_COACH_LIVE_URL, __DEV__ && Platform.OS === 'android');
+
+async function allowLiveCoach(owner: string) {
+  const key = 'torto.liveCoachConsent.' + owner;
+  if (await getItemAsync(key) === 'yes') return true;
+  const approved = await new Promise<boolean>(resolve => Alert.alert('Talk to your coach', 'Your messages, microphone audio when enabled, and recent run summaries are sent to Google Cloud during the live session.', [
+    { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+    { text: 'Continue', onPress: () => resolve(true) },
+  ], { cancelable: true, onDismiss: () => resolve(false) }));
+  if (approved) await setItemAsync(key, 'yes');
+  return approved;
+}
 
 export function RunHome() {
+  const router = useRouter();
   const coach = useSelectedCoach();
-  const [focused, setFocused] = useState(false);
-  const [heroVisible, setHeroVisible] = useState(true);
-  const heroBottom = useRef(0);
-  const startingRef = useRef(false);
-  const [starting, setStarting] = useState(false);
-  const [attempt, setAttempt] = useState<StartMode | null>(null);
-  const [startError, setStartError] = useState<string | null>(null);
-  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
-  const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const owner = useAuth().user?.id;
+  const focused = useIsFocused();
+  const view = useRef<CoachHomeHandle>(null);
+  const transport = useRef<Transport | null>(null);
+  const active = useRef(false);
+  const microphonePending = useRef(false);
+  const starting = useRef(false);
+  const [startingWorkout, setStartingWorkout] = useState(false);
+  const [chatOwner, setChatOwner] = useState<string | null>(null);
+  const textChatOpen = !!owner && owner === chatOwner;
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
 
-  // Starts the GPS workout here on Home, then opens the live workout. An already
-  // active recording is reopened instead of starting a second one.
-  const start = async (mode: StartMode) => {
-    if (startingRef.current) return;
-    startingRef.current = true;
-    setAttempt(mode);
-    setStarting(true);
-    setStartError(null);
+  function deliver(message: object) {
+    void view.current?.deliver(JSON.stringify(message)).catch(() => undefined);
+  }
+  function disconnect() {
+    const ticket = transport.current;
+    transport.current = null;
+    ticket?.ws?.close();
+  }
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active' || !microphonePending.current) setForeground(state === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    active.current = focused && foreground && !textChatOpen;
+    return () => {
+      active.current = false;
+      disconnect();
+    };
+  }, [focused, foreground, owner, coach, textChatOpen]);
+
+  async function start(mode: StartMode) {
+    if (!active.current || starting.current) return;
+    starting.current = true;
+    setStartingWorkout(true);
+    disconnect();
     try {
       if (!await recoverTracker()) await startTracker({ mode, timerOnly: false });
       if (!await recoverTracker()) throw new Error('The workout could not be opened. Please try again.');
-      router.push('/run?direct=1' as Href);
+      if (active.current) router.push({ pathname: '/run', params: { direct: '1' } });
     } catch (error) {
-      setStartError(error instanceof Error ? error.message : 'The workout could not start. Please try again.');
+      if (!active.current) return;
+      const message = error instanceof Error ? error.message : 'The workout could not start. Please try again.';
+      if (view.current) deliver({ type: 'workout-error', message });
+      else Alert.alert('Workout could not start', message);
     } finally {
-      startingRef.current = false;
-      setStarting(false);
+      starting.current = false;
+      setStartingWorkout(false);
     }
-  };
+  }
 
-  // Pending GPS and error copy stay on Home, attached to the button that was pressed.
-  const status = (mode: StartMode) => attempt !== mode ? null
-    : starting
-      ? <AppText accessibilityLiveRegion="polite" style={styles.note}>Finding a reliable GPS signal. Your timer has not started yet.</AppText>
-      : startError
-        ? <AppText accessibilityRole="alert" style={styles.error}>{startError}</AppText>
-        : null;
+  async function open(id: number) {
+    if (!active.current || !coach || !owner || !liveUrl || transport.current) return;
+    const ticket: Transport = { id };
+    transport.current = ticket;
+    const current = () => active.current && transport.current === ticket;
+    function fail(message: string) {
+      if (!current()) return;
+      deliver({ type:'packet', id, data:JSON.stringify({ type:'error', message }) });
+      disconnect();
+    }
+    try {
+      if (!await allowLiveCoach(owner)) {
+        fail('Live coach was cancelled.');
+        return;
+      }
+      if (!current()) return;
+      deliver({ type:'packet', id, data:JSON.stringify({ type:'capture-allowed' }) });
+      const [{ data, error }, evidence] = await Promise.all([
+        supabase.auth.getSession(),
+        loadChatEvidence(owner,{recordedOnly:true}).then(bundle => bundle.evidence).catch(() => null),
+      ]);
+      const session = data.session;
+      if (error || !session || session.user.id !== owner) throw new Error('Sign in again to talk to your coach.');
+      if (!current()) return;
+      const ws = new WebSocket(liveUrl);
+      ticket.ws = ws;
+      ws.onopen = () => {
+        if (!current()) { ws.close(); return; }
+        ws.send(JSON.stringify({ type:'start', token:session.access_token, coach, evidence }));
+        deliver({ type:'opened', id });
+      };
+      ws.onmessage = event => {
+        if (!current() || typeof event.data !== 'string') return;
+        if (event.data.startsWith('pcm:')) deliver({ type:'packet', id, audio:true, data:event.data.slice(4) });
+        else deliver({ type:'packet', id, data:event.data });
+      };
+      ws.onerror = () => fail('Live coach couldn’t connect. Try again.');
+      ws.onclose = event => {
+        if (!current()) return;
+        transport.current = null;
+        deliver({ type:'closed', id, code:event.code });
+      };
+    } catch (cause) {
+      fail(cause instanceof Error ? cause.message : 'Live coach couldn’t connect. Try again.');
+    }
+  }
 
-  return <Screen scroll={false}>
-    <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} scrollEventThrottle={32} onScroll={event => setHeroVisible(event.nativeEvent.contentOffset.y < heroBottom.current)}>
-      <View style={styles.intro}>
-        <AppText style={styles.eyebrow}>{date.toUpperCase()}</AppText>
-        <AppText style={styles.title}>Ready when{`\n`}you are.</AppText>
-        <AppText style={styles.subtitle}>These buttons start your run or walk right here.</AppText>
-      </View>
-      <View onLayout={event => { heroBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height; }}>
-        <Card style={styles.hero}>
-          <View style={styles.heroRow}>
-            <View style={styles.heroCopy}>
-              <AppText style={styles.eyebrow}>OUTDOOR TRAINING</AppText>
-              <AppText style={styles.heroTitle}>A little further,{`\n`}today.</AppText>
-              <AppText style={styles.copy}>GPS waits for a reliable signal before your timer begins.</AppText>
-            </View>
-            {coach && <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation coach={coach} kind="waiting" active={focused && heroVisible} /></View>}
-          </View>
-          <Button label="Start a run" accessibilityHint="Starts a GPS run and opens the live workout." disabled={starting} onPress={() => { void start('run'); }} />
-          {status('run')}
-        </Card>
-      </View>
-      <View style={styles.walk}>
-        <AppText variant="section">Go at your pace.</AppText>
-        <AppText style={styles.copy}>The tracker is ready for an outdoor run or walk.</AppText>
-        <Button label="Start a walk" tone="secondary" accessibilityHint="Starts a GPS walk and opens the live workout." disabled={starting} onPress={() => { void start('walk'); }} />
-        {status('walk')}
-      </View>
-    </ScrollView>
-  </Screen>;
+  function onMessage(raw: string) {
+    if (!active.current) return;
+    let packet: Message;
+    try { packet = JSON.parse(raw); } catch { return; }
+    if (packet.type === 'workout' && (packet.mode === 'run' || packet.mode === 'walk')) {
+      void start(packet.mode);
+    } else if (packet.type === 'text-chat' && owner) {
+      disconnect();
+      setChatOwner(owner);
+    } else if (packet.type === 'microphone' && liveUrl && transport.current) {
+      if (microphonePending.current) return;
+      microphonePending.current = true;
+      void PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)
+        .catch(() => PermissionsAndroid.RESULTS.DENIED)
+        .then(result => view.current?.microphoneResult(result === PermissionsAndroid.RESULTS.GRANTED))
+        .catch(() => undefined)
+        .finally(() => {
+          microphonePending.current = false;
+          setForeground(AppState.currentState === 'active');
+        });
+    } else if (packet.type === 'settings') {
+      router.push('/settings');
+    } else if (packet.type === 'profile') {
+      router.push('/profile');
+    } else if (packet.type === 'open' && typeof packet.id === 'number') {
+      void open(packet.id);
+    } else {
+      const ticket = transport.current;
+      if (!ticket || ticket.id !== packet.id) return;
+      if (packet.type === 'close') disconnect();
+      else if (ticket.ws?.readyState === WebSocket.OPEN && typeof packet.data === 'string') {
+        if (packet.type === 'audio') ticket.ws.send('pcm:' + packet.data);
+        else if (packet.type === 'send') ticket.ws.send(packet.data);
+      }
+    }
+  }
+
+  const closeTextChat = () => setChatOwner(null);
+  const chat = textChatOpen && <Modal visible animationType="none" onRequestClose={closeTextChat}>
+    <SafeAreaView style={styles.fill}>
+      <View style={styles.chatHeader}><Button label="Back to Home" tone="quiet" onPress={closeTextChat} /></View>
+      <ChatScreen />
+    </SafeAreaView>
+  </Modal>;
+
+  if (CoachHomeView && coach && owner) {
+    return <SafeAreaView edges={['top','left','right']} style={styles.fill}>{focused && foreground && !textChatOpen && <CoachHomeView
+      key={owner + coach} ref={view} configuration={JSON.stringify({ coach, voiceEnabled: !!liveUrl })} style={styles.fill}
+      onCoachMessage={event => onMessage(event.nativeEvent.message)}
+    />}{chat}</SafeAreaView>;
+  }
+  return <Screen><Card>
+    <AppText variant="title">{coach ? `Your coach, ${coach === 'jett' ? 'Jett' : 'Moss'}` : 'Meet your coach'}</AppText>
+    {coach && <View pointerEvents="none" style={styles.mascot}><CoachRiveAnimation coach={coach} kind="waiting" active={focused && foreground} /></View>}
+    {!owner && <Button label="Sign in" onPress={() => router.push('/auth')} />}
+    {owner && !coach && <AppText>Your coach appears here when your onboarding choice is available.</AppText>}
+    {owner && coach && <Button label="Message your coach" onPress={() => setChatOwner(owner)} />}
+    <Button label="Start a run" disabled={startingWorkout} onPress={() => { void start('run'); }} />
+    <Button label="Start a walk" disabled={startingWorkout} tone="secondary" onPress={() => { void start('walk'); }} />
+    {startingWorkout && <AppText accessibilityLiveRegion="polite">Opening your workout…</AppText>}
+    <Button label="Profile" tone="quiet" onPress={() => router.push('/profile')} />
+    <Button label="Settings" tone="quiet" onPress={() => router.push('/settings')} />
+  </Card>{chat}</Screen>;
 }
 
 const styles = StyleSheet.create({
-  page: { alignSelf: 'center', width: '100%', maxWidth: 760, padding: 20, paddingBottom: 36, gap: spacing.lg },
-  intro: { gap: 10, paddingTop: 12, paddingBottom: 6 },
-  eyebrow: { color: colors.mutedInk, fontSize: 10, lineHeight: 16, letterSpacing: 1.1, fontWeight: '700' },
-  title: { color: colors.ink, fontSize: 36, fontWeight: '800', letterSpacing: -1.3, lineHeight: 41 },
-  subtitle: { color: colors.mutedInk, fontSize: 14, lineHeight: 21 },
-  hero: { backgroundColor: colors.surface, borderRadius: 26, gap: spacing.md, padding: 20 },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroCopy: { flex: 1, gap: 12 },
-  heroTitle: { color: colors.ink, fontSize: 26, lineHeight: 31, fontWeight: '700', letterSpacing: -0.6 },
-  copy: { color: colors.mutedInk, fontSize: 14, lineHeight: 21 },
-  coach: { width: 108, height: 160, alignSelf: 'flex-end' },
-  note: { color: colors.mutedInk, fontSize: 11, lineHeight: 17, textAlign: 'center' },
-  error: { color: colors.error, fontSize: 13, lineHeight: 19 },
-  walk: { gap: 10, paddingTop: 4 },
+  fill: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient },
+  chatHeader: { paddingHorizontal: spacing.md },
+  mascot: { alignSelf: 'center', width: '100%', maxWidth: 320, height: 240 },
 });

@@ -1,0 +1,3843 @@
+{
+  "schemaVersion": "1.0",
+  "packetKind": "current-app-dynamic-distance-successor-review",
+  "packetId": "current-app-dynamic-distance-5k-4.0.0-draft",
+  "subject": "5K dynamic training calendar and progression for coach review",
+  "generatedBy": {
+    "script": "scripts/build-dynamic-distance-review-packets.cjs",
+    "deterministic": true,
+    "noTimestamp": true
+  },
+  "scope": {
+    "classification": "current_app_output",
+    "releaseAuthorized": false,
+    "coachApprovalRequired": true
+  },
+  "sourcePolicy": {
+    "id": "runsensei.event_distance_successor.5k",
+    "version": "4.0.0-draft",
+    "lifecycle": "under_review",
+    "releaseAuthorized": false
+  },
+  "goal": {
+    "family": "5k",
+    "label": "5K",
+    "finalGoalEvent": {
+      "distanceMeters": 5000,
+      "scheduledInFinalWeek": true
+    }
+  },
+  "progression": {
+    "baseline": "observed longest session, otherwise prescribed 20-minute run/walk",
+    "buildMultiplier": 1.08,
+    "recoveryEveryWeeks": 4,
+    "recoveryMultiplier": 0.8,
+    "taperMultiplier": 0.75,
+    "fallbackEasyPaceSecondsPerKm": 480,
+    "fallbackUse": "duration projection only; never numeric training pace",
+    "naturalWeeksAtFallbackPace": 16,
+    "fullGoalDistanceTrainingRun": true
+  },
+  "limitations": [
+    "New exact workouts require coach approval; earlier approvals do not apply.",
+    "Eight-percent growth is a requested coaching rule, not a universal safety guarantee.",
+    "Duration coverage alone does not establish race readiness.",
+    "Automatic pace revision from recorded activities and active-plan release are not included in this draft."
+  ],
+  "calendarExamples": {
+    "classification": "synthetic_current_app_generator_output",
+    "examples": [
+      {
+        "id": "first-time-one-day",
+        "variant": "finish_1_day",
+        "durationWeeks": 16,
+        "status": "generated",
+        "fixture": {
+          "fixtureNote": "No observed running history. Week one prescribes 20 minutes of run/walk; 8:00 min/km is a projection fallback, not a training pace.",
+          "summary": {
+            "trainingObjective": "finish",
+            "preferredTrainingFrequency": 2
+          },
+          "inputs": {
+            "weeklyMinutes": null,
+            "weeklyDistance": null,
+            "longestSessionMinutes": null,
+            "fixedEventDate": null
+          }
+        },
+        "plan": {
+          "title": "16-week 5K plan",
+          "band": "first_time_runner",
+          "sessionsPerWeek": 1,
+          "weeksCount": 16,
+          "version": "4.0.0-draft",
+          "validation": {
+            "valid": true,
+            "issues": []
+          },
+          "finalEvent": {
+            "date": "2027-03-21",
+            "distanceMeters": 5000,
+            "role": "event"
+          }
+        },
+        "allWeeks": [
+          {
+            "week": 1,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1200
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1200
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-06",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 2,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1320
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1320
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-13",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 3,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1380
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1380
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-20",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 4,
+            "recoveryWeek": true,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "recovery",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1140
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1140
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 4,
+                "date": "2026-12-27",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 5,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1500
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1500
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 5,
+                "date": "2027-01-03",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 6,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1620
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1620
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 6,
+                "date": "2027-01-10",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 7,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1740
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1740
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 7,
+                "date": "2027-01-17",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 8,
+            "recoveryWeek": true,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "recovery",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1440
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1440
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 8,
+                "date": "2027-01-24",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 9,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1920
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1920
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 9,
+                "date": "2027-01-31",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 10,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2040
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2040
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 10,
+                "date": "2027-02-07",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 11,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2220
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2220
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 11,
+                "date": "2027-02-14",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 12,
+            "recoveryWeek": true,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "recovery",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 12,
+                "date": "2027-02-21",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 13,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2400
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2400
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 13,
+                "date": "2027-02-28",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 14,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2580
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2580
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 14,
+                "date": "2027-03-07",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 15,
+            "recoveryWeek": false,
+            "taper": true,
+            "workouts": [
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "taper",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1920
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1920
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 15,
+                "date": "2027-03-14",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 16,
+            "recoveryWeek": false,
+            "taper": true,
+            "workouts": [
+              {
+                "slot": "event",
+                "role": "event",
+                "phase": "event",
+                "purpose": "5k goal event",
+                "target": {
+                  "kind": "distance_meters",
+                  "value": 5000
+                },
+                "steps": [
+                  {
+                    "kind": "event",
+                    "instruction": "5k goal event",
+                    "purpose": "event",
+                    "effort": "self-selected effort",
+                    "target": {
+                      "kind": "distance_meters",
+                      "value": 5000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 16,
+                "date": "2027-03-21",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "returning-unconfirmed",
+        "variant": "finish_2_day",
+        "durationWeeks": 16,
+        "status": "generated",
+        "fixture": {
+          "fixtureNote": "A historical 30-minute session is not treated as current; Week 1 prescribes 20 minutes of run/walk.",
+          "summary": {
+            "trainingObjective": "finish",
+            "preferredTrainingFrequency": 2
+          },
+          "inputs": {
+            "weeklyMinutes": null,
+            "weeklyDistance": null,
+            "longestSessionMinutes": "30",
+            "fixedEventDate": null
+          }
+        },
+        "plan": {
+          "title": "16-week 5K plan",
+          "band": "returning_after_break",
+          "sessionsPerWeek": 2,
+          "weeksCount": 16,
+          "version": "4.0.0-draft",
+          "validation": {
+            "valid": true,
+            "issues": []
+          },
+          "finalEvent": {
+            "date": "2027-03-21",
+            "distanceMeters": 5000,
+            "role": "event"
+          }
+        },
+        "allWeeks": [
+          {
+            "week": 1,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1200
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1200
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-03",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1200
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1200
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-06",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 2,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1260
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1260
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-10",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1320
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1320
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-13",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 3,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1320
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1320
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-17",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1380
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1380
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-20",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 4,
+            "recoveryWeek": true,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "recovery",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1080
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1080
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 4,
+                "date": "2026-12-24",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "recovery",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1140
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1140
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 4,
+                "date": "2026-12-27",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 5,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1380
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1380
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 5,
+                "date": "2026-12-31",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1500
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1500
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 5,
+                "date": "2027-01-03",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 6,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1440
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1440
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 6,
+                "date": "2027-01-07",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1620
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1620
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 6,
+                "date": "2027-01-10",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 7,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1500
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1500
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 7,
+                "date": "2027-01-14",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1740
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1740
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 7,
+                "date": "2027-01-17",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 8,
+            "recoveryWeek": true,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "recovery",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1200
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1200
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 8,
+                "date": "2027-01-21",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "recovery",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1440
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1440
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 8,
+                "date": "2027-01-24",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 9,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1560
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1560
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 9,
+                "date": "2027-01-28",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1920
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1920
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 9,
+                "date": "2027-01-31",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 10,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1620
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1620
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 10,
+                "date": "2027-02-04",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2040
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2040
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 10,
+                "date": "2027-02-07",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 11,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1680
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1680
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 11,
+                "date": "2027-02-11",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2220
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2220
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 11,
+                "date": "2027-02-14",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 12,
+            "recoveryWeek": true,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "recovery",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1380
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1380
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 12,
+                "date": "2027-02-18",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "recovery",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 12,
+                "date": "2027-02-21",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 13,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1740
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1740
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 13,
+                "date": "2027-02-25",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2400
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2400
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 13,
+                "date": "2027-02-28",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 14,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 14,
+                "date": "2027-03-04",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2580
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2580
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 14,
+                "date": "2027-03-07",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 15,
+            "recoveryWeek": false,
+            "taper": true,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "taper",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1380
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1380
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 15,
+                "date": "2027-03-11",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "taper",
+                "purpose": "Long easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1920
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long easy run/walk",
+                    "purpose": "Long easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1920
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 15,
+                "date": "2027-03-14",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 16,
+            "recoveryWeek": false,
+            "taper": true,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "event",
+                "purpose": "Easy run/walk",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1080
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy run/walk",
+                    "purpose": "Easy run/walk",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1080
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 16,
+                "date": "2027-03-18",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "event",
+                "role": "event",
+                "phase": "event",
+                "purpose": "5k goal event",
+                "target": {
+                  "kind": "distance_meters",
+                  "value": 5000
+                },
+                "steps": [
+                  {
+                    "kind": "event",
+                    "instruction": "5k goal event",
+                    "purpose": "event",
+                    "effort": "self-selected effort",
+                    "target": {
+                      "kind": "distance_meters",
+                      "value": 5000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 16,
+                "date": "2027-03-21",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "returning-confirmed",
+        "variant": "finish_2_day",
+        "durationWeeks": 8,
+        "status": "generated",
+        "fixture": {
+          "fixtureNote": "Runner confirmed the 30-minute session still describes current capacity.",
+          "summary": {
+            "trainingObjective": "finish",
+            "preferredTrainingFrequency": 2
+          },
+          "inputs": {
+            "weeklyMinutes": null,
+            "weeklyDistance": null,
+            "longestSessionMinutes": "30",
+            "fixedEventDate": null
+          }
+        },
+        "plan": {
+          "title": "8-week 5K plan",
+          "band": "returning_after_break",
+          "sessionsPerWeek": 2,
+          "weeksCount": 8,
+          "version": "4.0.0-draft",
+          "validation": {
+            "valid": true,
+            "issues": []
+          },
+          "finalEvent": {
+            "date": "2027-01-24",
+            "distanceMeters": 5000,
+            "role": "event"
+          }
+        },
+        "allWeeks": [
+          {
+            "week": 1,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1200
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1200
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-03",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-06",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 2,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1320
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1320
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-10",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1920
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1920
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-13",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 3,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1440
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1440
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-17",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2100
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2100
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-20",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 4,
+            "recoveryWeek": true,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "recovery",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1260
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1260
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 4,
+                "date": "2026-12-24",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "recovery",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1680
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1680
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 4,
+                "date": "2026-12-27",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 5,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1680
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1680
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 5,
+                "date": "2026-12-31",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2280
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2280
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 5,
+                "date": "2027-01-03",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 6,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 6,
+                "date": "2027-01-07",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2460
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2460
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 6,
+                "date": "2027-01-10",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 7,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1380
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1380
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 7,
+                "date": "2027-01-14",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1860
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1860
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 7,
+                "date": "2027-01-17",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 8,
+            "recoveryWeek": false,
+            "taper": true,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "event",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1080
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1080
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 8,
+                "date": "2027-01-21",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "event",
+                "role": "event",
+                "phase": "event",
+                "purpose": "5k goal event",
+                "target": {
+                  "kind": "distance_meters",
+                  "value": 5000
+                },
+                "steps": [
+                  {
+                    "kind": "event",
+                    "instruction": "5k goal event",
+                    "purpose": "event",
+                    "effort": "self-selected effort",
+                    "target": {
+                      "kind": "distance_meters",
+                      "value": 5000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 8,
+                "date": "2027-01-24",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "measured-performance",
+        "variant": "improve_3_day",
+        "durationWeeks": 3,
+        "status": "generated",
+        "fixture": {
+          "fixtureNote": "Weekly time and distance calibrate an estimated pace; no fixed weekly improvement is assumed.",
+          "summary": {
+            "trainingObjective": "improve_performance",
+            "preferredTrainingFrequency": 3
+          },
+          "inputs": {
+            "weeklyMinutes": "120",
+            "weeklyDistance": "15",
+            "longestSessionMinutes": "40",
+            "fixedEventDate": null
+          }
+        },
+        "plan": {
+          "title": "3-week 5K plan",
+          "band": "currently_training",
+          "sessionsPerWeek": 3,
+          "weeksCount": 3,
+          "version": "4.0.0-draft",
+          "validation": {
+            "valid": true,
+            "issues": []
+          },
+          "finalEvent": {
+            "date": "2026-12-20",
+            "distanceMeters": 5000,
+            "role": "event"
+          }
+        },
+        "allWeeks": [
+          {
+            "week": 1,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2100
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2100
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "easy",
+                      "description": null,
+                      "minSecondsPerKm": 466,
+                      "maxSecondsPerKm": 494
+                    }
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-01",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "training",
+                "purpose": "Quality session (norwegian_4x4)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2700
+                },
+                "steps": [
+                  {
+                    "kind": "warmup",
+                    "instruction": "Warm-up",
+                    "purpose": "warmup",
+                    "effort": "Easy warm-up",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 600
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 1",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "interval",
+                      "description": null,
+                      "minSecondsPerKm": 347,
+                      "maxSecondsPerKm": 369
+                    }
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 1",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "easy",
+                      "description": null,
+                      "minSecondsPerKm": 466,
+                      "maxSecondsPerKm": 494
+                    }
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 2",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "interval",
+                      "description": null,
+                      "minSecondsPerKm": 347,
+                      "maxSecondsPerKm": 369
+                    }
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 2",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "easy",
+                      "description": null,
+                      "minSecondsPerKm": 466,
+                      "maxSecondsPerKm": 494
+                    }
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 3",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "interval",
+                      "description": null,
+                      "minSecondsPerKm": 347,
+                      "maxSecondsPerKm": 369
+                    }
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 3",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "easy",
+                      "description": null,
+                      "minSecondsPerKm": 466,
+                      "maxSecondsPerKm": 494
+                    }
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 4",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "interval",
+                      "description": null,
+                      "minSecondsPerKm": 347,
+                      "maxSecondsPerKm": 369
+                    }
+                  },
+                  {
+                    "kind": "cooldown",
+                    "instruction": "Cool-down",
+                    "purpose": "cooldown",
+                    "effort": "Easy cool-down",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 600
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-03",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2400
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2400
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "easy",
+                      "description": null,
+                      "minSecondsPerKm": 466,
+                      "maxSecondsPerKm": 494
+                    }
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-06",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 2,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2040
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2040
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "easy",
+                      "description": null,
+                      "minSecondsPerKm": 466,
+                      "maxSecondsPerKm": 494
+                    }
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-08",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "training",
+                "purpose": "Quality session (controlled_quality)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2280
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Quality session (controlled_quality)",
+                    "purpose": "Quality session (controlled_quality)",
+                    "effort": "controlled quality effort",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2280
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "threshold",
+                      "description": null,
+                      "minSecondsPerKm": 376,
+                      "maxSecondsPerKm": 399
+                    }
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-10",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "easy",
+                      "description": null,
+                      "minSecondsPerKm": 466,
+                      "maxSecondsPerKm": 494
+                    }
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-13",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 3,
+            "recoveryWeek": false,
+            "taper": true,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "event",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1620
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1620
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "easy",
+                      "description": null,
+                      "minSecondsPerKm": 466,
+                      "maxSecondsPerKm": 494
+                    }
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-15",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "event",
+                "purpose": "Quality session (controlled_steady)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Quality session (controlled_steady)",
+                    "purpose": "Quality session (controlled_steady)",
+                    "effort": "controlled steady effort",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1,
+                    "paceRange": {
+                      "label": "steady",
+                      "description": null,
+                      "minSecondsPerKm": 401,
+                      "maxSecondsPerKm": 426
+                    }
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-17",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "event",
+                "role": "event",
+                "phase": "event",
+                "purpose": "5k goal event",
+                "target": {
+                  "kind": "distance_meters",
+                  "value": 5000
+                },
+                "steps": [
+                  {
+                    "kind": "event",
+                    "instruction": "5k goal event",
+                    "purpose": "event",
+                    "effort": "self-selected effort",
+                    "target": {
+                      "kind": "distance_meters",
+                      "value": 5000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-20",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "later-fixed-event",
+        "variant": "finish_3_day",
+        "durationWeeks": 7,
+        "status": "generated",
+        "fixture": {
+          "fixtureNote": "A later fixed event delays the build; it does not repeat full-distance training runs during the extra weeks.",
+          "summary": {
+            "trainingObjective": "finish",
+            "preferredTrainingFrequency": 3
+          },
+          "inputs": {
+            "weeklyMinutes": null,
+            "weeklyDistance": null,
+            "longestSessionMinutes": "50",
+            "fixedEventDate": null
+          }
+        },
+        "plan": {
+          "title": "7-week 5K plan",
+          "band": "currently_training",
+          "sessionsPerWeek": 3,
+          "weeksCount": 7,
+          "version": "4.0.0-draft",
+          "validation": {
+            "valid": true,
+            "issues": []
+          },
+          "finalEvent": {
+            "date": "2027-01-17",
+            "distanceMeters": 5000,
+            "role": "event"
+          }
+        },
+        "allWeeks": [
+          {
+            "week": 1,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1200
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1200
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-01",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 3000
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 3000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 1,
+                "date": "2026-12-03",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "training",
+                "purpose": "Quality session (norwegian_4x4)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2700
+                },
+                "steps": [
+                  {
+                    "kind": "warmup",
+                    "instruction": "Warm-up",
+                    "purpose": "warmup",
+                    "effort": "Easy warm-up",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 600
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 1",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 1",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 2",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 2",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 3",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 3",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 4",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "cooldown",
+                    "instruction": "Cool-down",
+                    "purpose": "cooldown",
+                    "effort": "Easy cool-down",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 600
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "recommended",
+                "week": 1,
+                "date": "2026-12-06",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 2,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1380
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1380
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-08",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 3000
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 3000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 2,
+                "date": "2026-12-10",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "training",
+                "purpose": "Quality session (controlled_quality)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2100
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Quality session (controlled_quality)",
+                    "purpose": "Quality session (controlled_quality)",
+                    "effort": "controlled quality effort",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2100
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "recommended",
+                "week": 2,
+                "date": "2026-12-13",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 3,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1500
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1500
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-15",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 3000
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 3000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 3,
+                "date": "2026-12-17",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "training",
+                "purpose": "Quality session (norwegian_4x4)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2700
+                },
+                "steps": [
+                  {
+                    "kind": "warmup",
+                    "instruction": "Warm-up",
+                    "purpose": "warmup",
+                    "effort": "Easy warm-up",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 600
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 1",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 1",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 2",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 2",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 3",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 3",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 4",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "cooldown",
+                    "instruction": "Cool-down",
+                    "purpose": "cooldown",
+                    "effort": "Easy cool-down",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 600
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "recommended",
+                "week": 3,
+                "date": "2026-12-20",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 4,
+            "recoveryWeek": true,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "recovery",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1320
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1320
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 4,
+                "date": "2026-12-22",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "recovery",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2400
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2400
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 4,
+                "date": "2026-12-24",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "recovery",
+                "purpose": "Quality session (controlled_steady)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2160
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Quality session (controlled_steady)",
+                    "purpose": "Quality session (controlled_steady)",
+                    "effort": "controlled steady effort",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2160
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "recommended",
+                "week": 4,
+                "date": "2026-12-27",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 5,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 5,
+                "date": "2026-12-29",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 3000
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 3000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 5,
+                "date": "2026-12-31",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "training",
+                "purpose": "Quality session (norwegian_4x4)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2700
+                },
+                "steps": [
+                  {
+                    "kind": "warmup",
+                    "instruction": "Warm-up",
+                    "purpose": "warmup",
+                    "effort": "Easy warm-up",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 600
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 1",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 1",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 2",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 2",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 3",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "recovery",
+                    "instruction": "Active recovery 3",
+                    "purpose": "recovery",
+                    "effort": "Easy active recovery",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 180
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "work",
+                    "instruction": "Work interval 4",
+                    "purpose": "work",
+                    "effort": "Hard 4-minute interval",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 240
+                    },
+                    "repeats": 1
+                  },
+                  {
+                    "kind": "cooldown",
+                    "instruction": "Cool-down",
+                    "purpose": "cooldown",
+                    "effort": "Easy cool-down",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 600
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "recommended",
+                "week": 5,
+                "date": "2027-01-03",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 6,
+            "recoveryWeek": false,
+            "taper": false,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "training",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1380
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1380
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 6,
+                "date": "2027-01-05",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "long",
+                "role": "long",
+                "phase": "training",
+                "purpose": "Long conversational run",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2280
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Long conversational run",
+                    "purpose": "Long conversational run",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2280
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 6,
+                "date": "2027-01-07",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "training",
+                "purpose": "Quality session (controlled_quality)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 2280
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Quality session (controlled_quality)",
+                    "purpose": "Quality session (controlled_quality)",
+                    "effort": "controlled quality effort",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 2280
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "recommended",
+                "week": 6,
+                "date": "2027-01-10",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          },
+          {
+            "week": 7,
+            "recoveryWeek": false,
+            "taper": true,
+            "workouts": [
+              {
+                "slot": "easy",
+                "role": "easy",
+                "phase": "event",
+                "purpose": "Easy running",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1080
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Easy running",
+                    "purpose": "Easy running",
+                    "effort": "easy",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1080
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "required",
+                "week": 7,
+                "date": "2027-01-12",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "quality",
+                "role": "quality",
+                "phase": "event",
+                "purpose": "Quality session (controlled_steady)",
+                "target": {
+                  "kind": "duration_seconds",
+                  "value": 1800
+                },
+                "steps": [
+                  {
+                    "kind": "work",
+                    "instruction": "Quality session (controlled_steady)",
+                    "purpose": "Quality session (controlled_steady)",
+                    "effort": "controlled steady effort",
+                    "target": {
+                      "kind": "duration_seconds",
+                      "value": 1800
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": false,
+                "requirement": "recommended",
+                "week": 7,
+                "date": "2027-01-14",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              },
+              {
+                "slot": "event",
+                "role": "event",
+                "phase": "event",
+                "purpose": "5k goal event",
+                "target": {
+                  "kind": "distance_meters",
+                  "value": 5000
+                },
+                "steps": [
+                  {
+                    "kind": "event",
+                    "instruction": "5k goal event",
+                    "purpose": "event",
+                    "effort": "self-selected effort",
+                    "target": {
+                      "kind": "distance_meters",
+                      "value": 5000
+                    },
+                    "repeats": 1
+                  }
+                ],
+                "protected": true,
+                "requirement": "required",
+                "week": 7,
+                "date": "2027-01-17",
+                "policyReferences": [
+                  "runsensei.event_distance_successor.5k@4.0.0-draft"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

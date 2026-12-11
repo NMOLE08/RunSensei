@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/design/components';
 import { useTrackerHistory } from '@/features/tracker/useTrackerHistory';
@@ -17,6 +17,7 @@ function localDate(value: Date) { return `${value.getFullYear()}-${String(value.
 function weekStartDate(value: Date) { const start = new Date(value.getFullYear(), value.getMonth(), value.getDate()); const day = (start.getDay() + 6) % 7; start.setDate(start.getDate() - day); return start; }
 
 export function TrackerHome() {
+  const router = useRouter();
   const history = useTrackerHistory();
   const planAvailability = usePlanAvailability();
   const { reload: reloadPlanAvailability } = planAvailability;
@@ -90,6 +91,7 @@ export function TrackerHome() {
 }
 
 function PlanNextStep({ availability }: { availability: NonNullable<ReturnType<typeof usePlanAvailability>['data']> }) {
+  const router = useRouter();
   const candidate = availability.preparedCandidate;
   // A saved calendar that is safe to open is its own next step: the runner can
   // look at today's workout in Plan. This is presentation only and never publishes,
