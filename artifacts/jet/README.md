@@ -52,4 +52,4 @@ node scripts/validate-jett-lipsync.mjs
 
 ## Animated exports (2026-12-07)
 
-User-supplied animated WebP files are preserved in `animation/` beside the matching Rive exports. See [the animation catalog](../mascot-animation-catalog.json) for measured durations, frame counts and SHA-256 hashes, and [the placement review](../../docs/mascot-animation-placements.md) for page/position recommendations. Android uses animated WebP for coach motion. Other supported platforms use Rive.
+User-supplied animated WebP files are preserved in `animation/` beside the matching Rive exports. See [the animation catalog](../mascot-animation-catalog.json) for measured durations, frame counts and SHA-256 hashes, and [the placement review](../../docs/mascot-animation-placements.md) for page/position recommendations. These WebPs are source/review assets; native playback continues to use Rive.

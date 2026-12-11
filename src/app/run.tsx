@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { discardTracker, finishTracker, pauseTracker, recoverTracker, resumeTracker, startTracker, subscribeTracker, type TrackerSnapshot } from '@/application/workoutTracker';
@@ -13,9 +13,11 @@ import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
 import { type TrackerUiOperation } from '@/domain/tracking/controls';
 import { LiveWorkoutControls, LiveWorkoutDashboard } from '@/features/execution/LiveWorkoutDashboard';
 import { LiveWorkoutScreen } from '@/features/execution/LiveWorkoutScreen';
+import { consumeCoachRun } from '@/application/coachRunIntent';
 
 export default function RunScreen() {
-  const params = useLocalSearchParams<{ mode?: string; direct?: string; researchBlockId?: string; assignmentId?: string }>();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string; direct?: string; autostart?: string; researchBlockId?: string; assignmentId?: string }>();
   const { units } = useTrackerUnits();
   const [recovering, setRecovering] = useState(true);
   const [recoveryFailed, setRecoveryFailed] = useState(false);
@@ -26,6 +28,8 @@ export default function RunScreen() {
   const [workingAction, setWorkingAction] = useState<TrackerUiOperation>(null);
   const working = workingAction !== null;
   const operation = useRef(false);
+  const autostarted = useRef(false);
+  const authorizedAutostart = useRef(consumeCoachRun(params.mode === 'walk' ? 'walk' : params.mode === 'run' ? 'run' : undefined));
   const recover = async () => { setRecovering(true); setRecoveryFailed(false); setError(null); try { const value = await recoverTracker(); setTracker(value); } catch { setRecoveryFailed(true); setError('The saved recording could not be recovered. Retry before starting a new activity.'); } finally { setRecovering(false); } };
   useEffect(() => {
     let active = true;
@@ -35,8 +39,13 @@ export default function RunScreen() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => { active = false; unsubscribe(); clearInterval(timer); };
   }, []);
-  const run = async (action: () => Promise<void>, phase: Exclude<TrackerUiOperation, null>) => { if (operation.current) return; operation.current = true; setWorkingAction(phase); setError(null); try { await action(); } catch (caught) { setError(caught instanceof Error ? caught.message : 'The recording could not be updated.'); } finally { operation.current = false; setWorkingAction(null); } };
-  const start = () => run(() => startTracker({ mode, timerOnly: false, ...(experimental5kPreviewEnabled && params.researchBlockId && params.assignmentId ? { researchCheckIn: { blockId: params.researchBlockId, assignmentId: params.assignmentId } } : {}) }), 'starting');
+  const run = useCallback(async (action: () => Promise<void>, phase: Exclude<TrackerUiOperation, null>) => { if (operation.current) return; operation.current = true; setWorkingAction(phase); setError(null); try { await action(); } catch (caught) { setError(caught instanceof Error ? caught.message : 'The recording could not be updated.'); } finally { operation.current = false; setWorkingAction(null); } }, []);
+  const start = useCallback(() => run(() => startTracker({ mode, timerOnly: false, ...(experimental5kPreviewEnabled && params.researchBlockId && params.assignmentId ? { researchCheckIn: { blockId: params.researchBlockId, assignmentId: params.assignmentId } } : {}) }), 'starting'), [mode, params.researchBlockId, params.assignmentId, run]);
+  useEffect(() => {
+    if (params.autostart !== '1' || !authorizedAutostart.current || recovering || recoveryFailed || tracker || autostarted.current) return;
+    autostarted.current = true;
+    void start();
+  }, [params.autostart, recovering, recoveryFailed, tracker, start]);
   const finish = () => run(async () => {
     const saved = await finishTracker();
     const checkIn = saved.researchCheckIn ?? (params.researchBlockId && params.assignmentId ? { blockId: params.researchBlockId, assignmentId: params.assignmentId } : null);
@@ -49,7 +58,7 @@ export default function RunScreen() {
   if (tracker && metrics) {
     return <LiveWorkoutScreen key={tracker.session.id} controls={<View style={styles.recordingActions}>
       <LiveWorkoutControls metrics={metrics} operation={workingAction} onPause={() => { void run(pauseTracker, 'pausing'); }} onResume={() => { void run(resumeTracker, 'resuming'); }} onFinish={() => { void finish(); }} />
-      <Pressable disabled={working} accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: working }} onPress={discard} style={({ pressed }) => [styles.discard, pressed && styles.discardPressed, working && styles.discardDisabled]}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>
+      {tracker.session.status !== 'recording' && <Pressable disabled={working} accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: working }} onPress={discard} style={({ pressed }) => [styles.discard, pressed && styles.discardPressed, working && styles.discardDisabled]}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>}
     </View>}>
       <LiveWorkoutDashboard metrics={metrics} units={units} timerOnly={tracker.timerOnly} operation={workingAction} onFinish={() => { void finish(); }} showControls={false} />
       {tracker.message && <AppText accessibilityLiveRegion="polite" style={styles.liveMessage}>{tracker.message}</AppText>}
@@ -75,8 +84,8 @@ const styles = StyleSheet.create({
   openingActionText: { color: trackerColors.text, fontSize: 16, fontWeight: '700' },
   liveMessage: { color: trackerColors.muted, paddingVertical: 12 },
   recordingActions: { gap: 10 },
-  discard: { alignItems: 'center', backgroundColor: trackerColors.surface, borderColor: trackerColors.danger, borderRadius: 16, borderWidth: 1, justifyContent: 'center', minHeight: 52, paddingHorizontal: 16 },
-  discardText: { color: trackerColors.text, fontSize: 15, fontWeight: '700' },
+  discard: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: 16 },
+  discardText: { color: trackerColors.muted, fontSize: 15, fontWeight: '700' },
   discardPressed: { opacity: .8 },
   discardDisabled: { opacity: .5 },
 });

@@ -12,7 +12,7 @@ type EdgeRow = {
   active_elapsed_ms: number;
   accuracy_meters: number;
   edge_kind: MetricEdgeEvidence['kind'];
-  metric_version: 2 | 3;
+  metric_version: MetricEdgeEvidence['metricVersion'];
 };
 type SplitRow = {
   id: string;
@@ -21,7 +21,7 @@ type SplitRow = {
   duration_ms: number;
   pace_sec_per_km: number;
   gps_coverage: CompletedKmSplit['gpsCoverage'];
-  metric_version: 2 | 3;
+  metric_version: CompletedKmSplit['metricVersion'];
 };
 export type GpsStateRow = {
   session_id: string;
@@ -137,14 +137,22 @@ export async function saveGpsState(database: SqlDatabase, row: GpsStateRow): Pro
   await database.run('INSERT INTO tracking_gps_state (session_id, owner_id, last_received_timestamp_ms, last_accepted_timestamp_ms, last_valid_observation_timestamp_ms, accuracy_meters, quality_state, reason_codes_json, task_error_code, task_error_count, accept_until_ms, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id) DO UPDATE SET last_received_timestamp_ms = excluded.last_received_timestamp_ms, last_accepted_timestamp_ms = excluded.last_accepted_timestamp_ms, last_valid_observation_timestamp_ms = excluded.last_valid_observation_timestamp_ms, accuracy_meters = excluded.accuracy_meters, quality_state = excluded.quality_state, reason_codes_json = excluded.reason_codes_json, task_error_code = excluded.task_error_code, task_error_count = excluded.task_error_count, accept_until_ms = excluded.accept_until_ms, updated_at_ms = excluded.updated_at_ms WHERE tracking_gps_state.owner_id = excluded.owner_id', [row.session_id, row.owner_id, row.last_received_timestamp_ms, row.last_accepted_timestamp_ms, row.last_valid_observation_timestamp_ms ?? row.last_accepted_timestamp_ms, row.accuracy_meters, row.quality_state, row.reason_codes_json, row.task_error_code, row.task_error_count, row.accept_until_ms, row.updated_at_ms]);
 }
 
-/** Bounded live evidence: current partial kilometre plus the rolling-pace window. */
-export async function loadLiveMetricEdges(database: SqlDatabase, ownerId: string, sessionId: string): Promise<MetricEdgeEvidence[]> {
-  const latestSplit = await database.getFirst<{ crossing_active_ms: number }>('SELECT crossing_active_ms FROM tracking_km_splits WHERE owner_id = ? AND session_id = ? ORDER BY kilometre DESC LIMIT 1', [ownerId, sessionId]);
+/** Snapshots need rolling pace and a gap marker; split derivation needs the full partial kilometre. */
+export async function loadLiveMetricEdges(database: SqlDatabase, ownerId: string, sessionId: string, purpose: 'snapshot' | 'splits' = 'snapshot'): Promise<MetricEdgeEvidence[]> {
+  const latestSplit = await database.getFirst<{ kilometre: number; crossing_active_ms: number }>('SELECT kilometre, crossing_active_ms FROM tracking_km_splits WHERE owner_id = ? AND session_id = ? ORDER BY kilometre DESC LIMIT 1', [ownerId, sessionId]);
   const last = await database.getFirst<{ observation_timestamp_ms: number; segment: number }>('SELECT observation_timestamp_ms, segment FROM tracking_metric_edges WHERE owner_id = ? AND session_id = ? ORDER BY observation_timestamp_ms DESC LIMIT 1', [ownerId, sessionId]);
-  // Keep both the current partial-kilometre evidence and the short current
-  // segment window used for rolling pace. The latter intentionally survives a
-  // kilometre crossing; replaying the complete route is unnecessary.
   const rollingWindowStart = (last?.observation_timestamp_ms ?? 0) - GPS_FILTER.smoothingWindowMs;
-  const rows = await database.getAll<EdgeRow>('SELECT session_id, observation_timestamp_ms, processing_timestamp_ms, segment, distance_increment_meters, cumulative_distance_meters, active_elapsed_ms, accuracy_meters, edge_kind, metric_version FROM tracking_metric_edges WHERE owner_id = ? AND session_id = ? AND (active_elapsed_ms >= ? OR (segment = ? AND observation_timestamp_ms >= ?)) ORDER BY observation_timestamp_ms', [ownerId, sessionId, latestSplit?.crossing_active_ms ?? 0, last?.segment ?? -1, rollingWindowStart]);
+  const fields = 'session_id, observation_timestamp_ms, processing_timestamp_ms, segment, distance_increment_meters, cumulative_distance_meters, active_elapsed_ms, accuracy_meters, edge_kind, metric_version';
+  const rows = purpose === 'splits'
+    ? await database.getAll<EdgeRow>(`SELECT ${fields} FROM tracking_metric_edges WHERE owner_id = ? AND session_id = ? AND (active_elapsed_ms >= ? OR (segment = ? AND observation_timestamp_ms >= ?)) ORDER BY observation_timestamp_ms`, [ownerId, sessionId, latestSplit?.crossing_active_ms ?? 0, last?.segment ?? -1, rollingWindowStart])
+    : await database.getAll<EdgeRow>(`SELECT ${fields} FROM tracking_metric_edges WHERE owner_id = ? AND session_id = ? AND segment = ? AND observation_timestamp_ms >= ? ORDER BY observation_timestamp_ms`, [ownerId, sessionId, last?.segment ?? -1, rollingWindowStart]);
+  if (purpose === 'snapshot') {
+    // Old gaps still affect the current partial kilometre after leaving the pace window.
+    const gap = await database.getFirst<EdgeRow>(`SELECT ${fields} FROM tracking_metric_edges WHERE owner_id = ? AND session_id = ? AND edge_kind = 'gap' AND cumulative_distance_meters >= ? ORDER BY observation_timestamp_ms DESC LIMIT 1`, [ownerId, sessionId, (latestSplit?.kilometre ?? 0) * 1000]);
+    if (gap && !rows.some(row => row.observation_timestamp_ms === gap.observation_timestamp_ms)) {
+      rows.push(gap);
+      rows.sort((a, b) => a.observation_timestamp_ms - b.observation_timestamp_ms);
+    }
+  }
   return rows.map(row => ({ sessionId: row.session_id, observationTimestampMs: row.observation_timestamp_ms, processingTimestampMs: row.processing_timestamp_ms, segment: row.segment, distanceIncrementMeters: row.distance_increment_meters, cumulativeDistanceMeters: row.cumulative_distance_meters, activeElapsedMs: row.active_elapsed_ms, accuracyMeters: row.accuracy_meters, kind: row.edge_kind, metricVersion: row.metric_version }));
 }

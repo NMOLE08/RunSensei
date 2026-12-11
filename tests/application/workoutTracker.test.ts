@@ -107,16 +107,19 @@ const mockDatabase = {
     }
     if (sql.startsWith('UPDATE tracking_sessions SET distance_meters =')) {
       const [distance, checkpoint, id, owner] = args; const row = mockRows.get(String(id));
-      if (row && row.owner_id === owner && ['recording', 'paused', 'finishing'].includes(String(row.state))) Object.assign(row, { distance_meters: distance, checkpoint_at_ms: checkpoint });
+      const states = sql.match(/state IN \(([^)]+)\)/)?.[1].split(',').map(value => value.trim().replaceAll("'", ''));
+      if (!row || row.owner_id !== owner || (states && !states.includes(String(row.state)))) return { changes: 0 };
+      Object.assign(row, { distance_meters: distance, checkpoint_at_ms: checkpoint });
+      return { changes: 1 };
     }
     if (sql.startsWith('UPDATE tracking_sessions SET checkpoint_at_ms')) {
       const [checkpoint, id, owner] = args; const row = mockRows.get(String(id));
       if (row && row.owner_id === owner && row.state === 'recording') row.checkpoint_at_ms = Math.max(Number(row.checkpoint_at_ms), Number(checkpoint));
     }
     if (sql.startsWith('INSERT INTO tracking_points')) {
-      const [id, session_id, timestamp_ms, latitude, longitude, accuracy_meters, segment] = args;
+      const [id, session_id, timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second] = args;
       if (mockPointRows.some((point) => point.session_id === session_id && point.timestamp_ms === timestamp_ms)) return { changes: 0 };
-      mockPointRows.push({ id, session_id, timestamp_ms, latitude, longitude, accuracy_meters, segment });
+      mockPointRows.push({ id, session_id, timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second });
     }
     if (sql.startsWith('INSERT INTO tracking_metric_edges')) {
       const [id, owner_id, session_id, observation_timestamp_ms, processing_timestamp_ms, segment, distance_increment_meters, cumulative_distance_meters, active_elapsed_ms, accuracy_meters, edge_kind, metric_version] = args;
@@ -140,7 +143,7 @@ const mockDatabase = {
     if (sql.includes('COUNT(*) AS count FROM tracking_points')) return { count: mockPointRows.filter(point => point.session_id === args[0] && Number(point.timestamp_ms) > Number(args[1])).length };
     if (sql.includes('FROM tracking_metric_edges') && sql.includes('ORDER BY observation_timestamp_ms DESC LIMIT 1')) return mockMetricEdges.filter(edge => edge.owner_id === args[0] && edge.session_id === args[1]).sort((a,b)=>Number(b.observation_timestamp_ms)-Number(a.observation_timestamp_ms))[0] ?? null;
     if (sql.includes('FROM tracking_points') && sql.includes('ORDER BY timestamp_ms DESC LIMIT 1')) return mockPointRows.filter(point => point.session_id === args[0]).sort((a,b)=>Number(b.timestamp_ms)-Number(a.timestamp_ms))[0] ?? null;
-    if (sql.includes('SELECT id FROM tracking_sessions WHERE id')) { const row = mockRows.get(String(args[0])); return row?.owner_id === args[1] ? { id: row.id } : null; }
+    if (sql.includes('SELECT id, state FROM tracking_sessions WHERE id')) { const row = mockRows.get(String(args[0])); return row?.owner_id === args[1] ? { id: row.id, state: row.state } : null; }
     if (sql.includes('FROM tracking_points') && sql.includes('timestamp_ms = ?')) return mockPointRows.find(point => point.session_id === args[0] && point.timestamp_ms === args[1]) ?? null;
     if (sql.includes('FROM tracking_gps_state')) { const row = mockGpsStates.get(String(args[0])); return row?.owner_id === args[1] ? row : null; }
     if (sql.includes("state IN ('recording','paused','finishing','interrupted')") && sql.includes('id = ? AND owner_id = ?')) { const row = mockRows.get(String(args[0])); return row?.owner_id === args[1] && ['recording', 'paused', 'finishing', 'interrupted'].includes(String(row.state)) ? row : null; }
@@ -179,7 +182,7 @@ it('does not start the active clock before GPS acquisition completes', async () 
   await starting;
   expect(last?.session.status).toBe('recording');
   const locationApi = jest.requireMock('expo-location') as { startLocationUpdatesAsync: jest.Mock };
-  expect(locationApi.startLocationUpdatesAsync).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ foregroundService: expect.objectContaining({ notificationTitle: 'Torto workout in progress', killServiceOnDestroy: false }) }));
+  expect(locationApi.startLocationUpdatesAsync).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ timeInterval: 1000, distanceInterval: 0, foregroundService: expect.objectContaining({ notificationTitle: 'Torto workout in progress', killServiceOnDestroy: false }) }));
   expect((jest.requireMock('expo-task-manager') as { defineTask: jest.Mock }).defineTask).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
   await discardTracker(); unsubscribe();
 });
@@ -858,7 +861,7 @@ it('persists an interpolated kilometre split and restores it without duplication
   jest.setSystemTime(10101000); await persistLocationBatch(locations, 10101000); await persistLocationBatch(locations, 10101000);
   const snapshot = await syncTrackerFromPersistence();
   expect(snapshot?.completedKmSplits).toHaveLength(1);
-  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 3 });
+  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 7 });
   expect(mockSplits).toHaveLength(1);
   await discardTracker(); jest.useRealTimers();
 });
@@ -977,3 +980,94 @@ it('allows retrying a failed finish without discarding the recording', async () 
   expect(saved.session.status).toBe('saved');
   expect((await pendingWorkout('session-4'))?.id).toBe(saved.session.id);
 });
+
+it('commits late pre-cutoff interrupted GPS movement to both the ledger and session distance', async () => {
+  const id = 'interrupted-tail';
+  mockRows.set(id, { id, owner_id: 'account-test', state: 'interrupted', distance_meters: 0, checkpoint_at_ms: 20000, segments_json: JSON.stringify([{ startedAtMs: 1000, endedAtMs: 20000 }]), metric_version: 3, prescription_json: null });
+  mockActiveBinding = { binding_key: 'active_gps', owner_id: 'account-test', session_id: id, generation: 1, lifecycle_state: 'interrupted', cutoff_ms: 20000, quarantine_state: 'ready', resume_state: 'confirmed', pipeline_started_at_ms: 1000, updated_at_ms: 20000 };
+  mockPointRows.push({ id: `${id}:1000`, session_id: id, timestamp_ms: 1000, latitude: 0, longitude: 0, accuracy_meters: 3, segment: 0 });
+  mockGpsStates.set(id, { session_id: id, owner_id: 'account-test', last_received_timestamp_ms: 1000, last_accepted_timestamp_ms: 1000, last_valid_observation_timestamp_ms: 1000, accuracy_meters: 3, quality_state: 'reliable', reason_codes_json: '[]', task_error_code: null, task_error_count: 0, accept_until_ms: 20000, updated_at_ms: 20000 });
+  const fix = (latitude: number, timestamp: number) => ({ coords: { latitude, longitude: 0, accuracy: 3 }, timestamp } as LocationObject);
+
+  await persistLocationBatch([fix(0.0001, 11000)], 21000);
+  const firstDistance = Number(mockRows.get(id)?.distance_meters);
+  expect(firstDistance).toBeGreaterThan(11);
+  expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBe(firstDistance);
+  await persistLocationBatch([fix(0.0002, 19000)], 22000);
+  const finalDistance = Number(mockRows.get(id)?.distance_meters);
+  expect(finalDistance).toBeGreaterThan(firstDistance * 1.99);
+  expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBe(finalDistance);
+
+  await persistLocationBatch([fix(0.0003, 20001)], 23000);
+  expect(mockRows.get(id)).toMatchObject({ state: 'interrupted', distance_meters: finalDistance });
+  expect(mockMetricEdges).toHaveLength(2);
+  expect(mockPointRows).toHaveLength(3);
+
+  mockActiveBinding = { ...mockActiveBinding, owner_id: 'other-account' };
+  await expect(persistLocationBatch([fix(0.0003, 20000)], 24000)).resolves.toMatchObject({ acceptedEvidence: false, rejectionReason: 'stale_active_binding' });
+  expect(mockRows.get(id)?.distance_meters).toBe(finalDistance);
+  expect(mockMetricEdges).toHaveLength(2);
+
+  mockActiveBinding = { ...mockActiveBinding, owner_id: 'account-test', lifecycle_state: 'paused' };
+  await expect(persistLocationBatch([fix(0.0003, 20000)], 25000)).resolves.toMatchObject({ acceptedEvidence: false, rejectionReason: 'binding_session_state_mismatch' });
+  expect(mockMetricEdges).toHaveLength(2);
+
+  mockActiveBinding = { ...mockActiveBinding, lifecycle_state: 'interrupted' };
+  const run = mockDatabase.run.getMockImplementation()!;
+  mockDatabase.run.mockImplementation(async (sql, args) => sql.startsWith('UPDATE tracking_sessions SET distance_meters =') ? { changes: 0 } : run(sql, args));
+  try {
+    await expect(persistLocationBatch([fix(0.0003, 20000)], 26000)).rejects.toThrow('stale_gps_session_checkpoint');
+    expect(mockRows.get(id)?.distance_meters).toBe(finalDistance);
+    expect(mockMetricEdges).toHaveLength(2);
+    expect(mockPointRows).toHaveLength(3);
+    expect(mockGpsStates.get(id)?.last_accepted_timestamp_ms).toBe(19000);
+  } finally {
+    mockDatabase.run.mockImplementation(run);
+  }
+});
+
+it('rejects a cached acquisition fix before creating a new recording', async () => {
+  jest.useFakeTimers(); jest.setSystemTime(9000000);
+  const location = jest.requireMock('expo-location') as { getCurrentPositionAsync: jest.Mock };
+  location.getCurrentPositionAsync.mockResolvedValueOnce({ coords: { latitude: 0, longitude: 0, accuracy: 3 }, timestamp: 8900000 });
+  await expect(startTracker({ mode: 'run' })).rejects.toThrow('fresh GPS');
+  expect(mockRows.size).toBe(0);
+});
+
+it('clears a transient checkpoint warning after the next successful save', async () => {
+  jest.useFakeTimers(); jest.setSystemTime(9100000);
+  await startTracker({ mode: 'walk' });
+  let latest: Parameters<Parameters<typeof subscribeTracker>[0]>[0] = null;
+  const unsubscribe = subscribeTracker(value => { latest = value; });
+  const original = mockDatabase.run.getMockImplementation()!;
+  let fail = true;
+  mockDatabase.run.mockImplementation(async (sql, args) => {
+    if (fail && sql.startsWith('UPDATE tracking_sessions SET checkpoint_at_ms')) throw new Error('database is locked');
+    return original(sql, args);
+  });
+  try {
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(latest?.message).toContain('Could not save progress');
+    fail = false;
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(latest?.message).toBeNull();
+  } finally { mockDatabase.run.mockImplementation(original); unsubscribe(); }
+});
+
+
+it('persists native speed and recovers a short delivery gap in a new workout', async () => {
+  jest.useFakeTimers(); jest.setSystemTime(12000000);
+  const location = jest.requireMock('expo-location') as { getCurrentPositionAsync: jest.Mock };
+  location.getCurrentPositionAsync.mockResolvedValueOnce({ coords: { latitude: 0, longitude: 0, accuracy: 10, speed: 1 }, timestamp: 12000000 });
+  await startTracker({ mode: 'walk' });
+  for (const i of [1, 2, 10, 11]) {
+    jest.setSystemTime(12000000 + i * 1000);
+    await persistLocationBatch([{ coords: { latitude: i / 6371000 * 180 / Math.PI, longitude: 0, accuracy: 10, speed: 1 }, timestamp: Date.now() } as LocationObject]);
+  }
+  const snapshot = await syncTrackerFromPersistence();
+  expect(snapshot?.session.metricVersion).toBe(7);
+  expect(snapshot?.session.distanceMeters).toBeCloseTo(11, 5);
+  expect(snapshot?.track.lastPoint?.speedMetersPerSecond).toBe(1);
+  expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBeCloseTo(11, 5);
+});
+

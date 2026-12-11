@@ -14,7 +14,7 @@ describe('bounded live metric evidence', () => {
       getAll,
     } as unknown as SqlDatabase;
 
-    const edges = await loadLiveMetricEdges(database, 'account-1', 'session-1');
+    const edges = await loadLiveMetricEdges(database, 'account-1', 'session-1', 'splits');
 
     expect(edges.map(edge => edge.cumulativeDistanceMeters)).toEqual([995, 1005]);
     expect(getAll).toHaveBeenCalledWith(expect.stringContaining('(active_elapsed_ms >= ? OR (segment = ? AND observation_timestamp_ms >= ?))'), ['account-1', 'session-1', 300000, 2, 70000]);

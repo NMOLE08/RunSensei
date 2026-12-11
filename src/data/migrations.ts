@@ -162,6 +162,10 @@ migrations.push({ version: 31, statements: [
   `CREATE TABLE IF NOT EXISTS chat_snapshots (owner_id TEXT NOT NULL, conversation_id TEXT NOT NULL, id TEXT NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(owner_id,conversation_id,id))`,
 ] });
 
+migrations.push({ version: 32, statements: [
+  `ALTER TABLE tracking_points ADD COLUMN speed_meters_per_second REAL`,
+] });
+
 async function upgradeChatTranscripts(database: SqlDatabase): Promise<void> {
   const columns = await database.getAll<{ name: string }>('PRAGMA table_info(chat_conversations)');
   // Some development builds already normalized version 30 without this column.

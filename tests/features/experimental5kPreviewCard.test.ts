@@ -1,3 +1,4 @@
+jest.mock('@/features/coaches/CoachRiveAnimation', () => ({ CoachRiveAnimation: () => null }));
 import { calendarMonthYear, initialPreviewWeek, movePreviewWeek, previewPathwayLabel, previewWorkoutName, shortWorkoutLabel } from '@/features/execution/Experimental5kPreviewCard';
 import { simulateFirst5kDraft } from '@/domain/planning/first5kPolicyPack';
 jest.mock('@/features/coaches/CoachRiveAnimation', () => ({ CoachRiveAnimation: () => null }));
