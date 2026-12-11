@@ -1,0 +1,182 @@
+diff --git a/android/src/main/java/expo/modules/location/LocationModule.kt b/android/src/main/java/expo/modules/location/LocationModule.kt
+index 8088ec6c731a4f07efbbe9724d19211e8c4b2ff6..c0c95abe042d34bd3f301ccaf4bd819d03f0f5f7 100644
+--- a/android/src/main/java/expo/modules/location/LocationModule.kt
++++ b/android/src/main/java/expo/modules/location/LocationModule.kt
+@@ -18,6 +18,9 @@ import android.location.Geocoder
+ import android.location.Location
+ import android.location.LocationManager
+ import android.os.Build
++import android.os.CancellationSignal
++import android.os.Handler
++import androidx.core.content.ContextCompat
+ import android.os.Looper
+ import android.util.Log
+ import androidx.core.app.ActivityCompat
+@@ -490,6 +493,10 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
+       promise.reject(LocationUnauthorizedException())
+       return
+     }
++    if (options.directGnss) {
++      requestCurrentGnssFix(promise)
++      return
++    }
+     if (LocationHelpers.hasNetworkProviderEnabled(mContext) || !showUserSettingsDialog) {
+       LocationHelpers.requestSingleLocation(mLocationProvider, currentLocationRequest, promise)
+     } else {
+@@ -508,6 +515,37 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
+     }
+   }
+
++  private fun requestCurrentGnssFix(promise: Promise) {
++    if (ContextCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
++      promise.reject(LocationUnauthorizedException())
++      return
++    }
++    val manager = mContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
++    if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
++      promise.reject(LocationSettingsUnsatisfiedException())
++      return
++    }
++    val signal = CancellationSignal()
++    val handler = Handler(Looper.getMainLooper())
++    val timeout = Runnable {
++      signal.cancel()
++      promise.reject(CurrentLocationIsUnavailableException())
++    }
++    handler.postDelayed(timeout, 20000)
++    try {
++      LocationManagerCompat.getCurrentLocation(manager, LocationManager.GPS_PROVIDER, signal, ContextCompat.getMainExecutor(mContext)) { fix ->
++        if (!signal.isCanceled) {
++          handler.removeCallbacks(timeout)
++          if (fix == null) promise.reject(CurrentLocationIsUnavailableException())
++          else promise.resolve(LocationResponse(fix))
++        }
++      }
++    } catch (error: RuntimeException) {
++      handler.removeCallbacks(timeout)
++      promise.reject(LocationRequestRejectedException(error))
++    }
++  }
++
+   fun requestLocationUpdates(locationRequest: LocationRequest, requestId: Int?, callbacks: LocationRequestCallbacks) {
+     val locationProvider: FusedLocationProviderClient = mLocationProvider
+
+diff --git a/android/src/main/java/expo/modules/location/records/LocationArguments.kt b/android/src/main/java/expo/modules/location/records/LocationArguments.kt
+index 870a3175da5cccd76a51a60117a58a3972a711b8..16dd645f451797181726fd9331780b58068ca5b6 100644
+--- a/android/src/main/java/expo/modules/location/records/LocationArguments.kt
++++ b/android/src/main/java/expo/modules/location/records/LocationArguments.kt
+@@ -40,7 +40,8 @@ internal open class LocationOptions(
+   @Field var accuracy: Int = ACCURACY_BALANCED,
+   @Field var distanceInterval: Int? = null,
+   @Field var mayShowUserSettingsDialog: Boolean = true,
+-  @Field var timeInterval: Long? = null
++  @Field var timeInterval: Long? = null,
++  @Field var directGnss: Boolean = false
+ ) : Record, Serializable {
+   constructor(map: Map<String, Any?>) : this(
+     // Numbers in the task options map arrive as Double (RN bridge / TaskManager
+@@ -51,7 +52,8 @@ internal open class LocationOptions(
+     accuracy = (map["accuracy"] as? Number)?.toInt() ?: ACCURACY_BALANCED,
+     distanceInterval = (map["distanceInterval"] as? Number)?.toInt(),
+     mayShowUserSettingsDialog = map["mayShowUserSettingsDialog"] as? Boolean? ?: true,
+-    timeInterval = (map["timeInterval"] as? Number)?.toLong()
++    timeInterval = (map["timeInterval"] as? Number)?.toLong(),
++    directGnss = map["directGnss"] == true
+   )
+ }
+
+@@ -74,6 +76,7 @@ internal class LocationTaskOptions(
+     "distanceInterval" to distanceInterval,
+     "mayShowUserSettingsDialog" to mayShowUserSettingsDialog,
+     "timeInterval" to timeInterval,
++    "directGnss" to directGnss,
+     "deferredUpdatesDistance" to deferredUpdatesDistance,
+     "deferredUpdatesInterval" to deferredUpdatesInterval,
+     "deferredUpdatesTimeout" to deferredUpdatesTimeout
+diff --git a/android/src/main/java/expo/modules/location/records/LocationResults.kt b/android/src/main/java/expo/modules/location/records/LocationResults.kt
+index a838c799b1e1d37fe8d6e29179f7287ad668f705..70898f5d0388eb7f6d2e5c2f48c69e1178e1e10c 100644
+--- a/android/src/main/java/expo/modules/location/records/LocationResults.kt
++++ b/android/src/main/java/expo/modules/location/records/LocationResults.kt
+@@ -154,7 +154,7 @@ internal class LocationObjectCoords(
+       null
+     },
+     heading = location.bearing.toDouble(),
+-    speed = location.speed.toDouble()
++    speed = location.speed.toDouble().takeIf { location.provider != android.location.LocationManager.GPS_PROVIDER || location.hasSpeed() }
+   )
+
+   internal fun toBundle() = Bundle().apply {
+diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+index 5af00e2a42bef7ed033a31a311db991f9da386a4..2454da982832bbe7db4276c82ca0b171ba3e3400 100644
+--- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
++++ b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+@@ -10,6 +10,7 @@ import android.content.Intent
+ import android.content.ServiceConnection
+ import android.content.pm.PackageManager
+ import android.location.Location
++import android.location.LocationManager
+ import android.os.Build
+ import android.os.Bundle
+ import android.os.IBinder
+@@ -42,6 +43,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+   private var mService: LocationTaskService? = null
+   private var mServiceConnection: ServiceConnection? = null
+   private var mLocationRequest: LocationRequest? = null
++  private var directLocationManager: LocationManager? = null
+   private var mLastReportedLocation: Location? = null
+   private var mDeferredDistance = 0.0
+   private val mDeferredLocations: MutableList<Location> = ArrayList()
+@@ -83,7 +85,15 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+   }
+
+   override fun didReceiveBroadcast(intent: Intent) {
+-    mTask ?: return
++    val task = mTask ?: return
++    if (task.options["directGnss"] == true) {
++      // LocationManager delivers either a batch or an individual fix.
++      @Suppress("DEPRECATION")
++      val locations = intent.getParcelableArrayExtra(LocationManager.KEY_LOCATIONS)?.filterIsInstance<Location>()
++        ?: listOfNotNull(intent.getParcelableExtra<Location>(LocationManager.KEY_LOCATION_CHANGED))
++      handleLocationUpdate(locations.filter { it.provider == LocationManager.GPS_PROVIDER })
++      return
++    }
+     val result = LocationResult.extractResult(intent)
+     if (result != null) {
+       handleLocationUpdate(result.locations)
+@@ -157,7 +167,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+       Log.w(TAG, "Could not find a location task for the location update")
+       return
+     }
+-    mLocationRequest = LocationHelpers.prepareLocationRequest(LocationOptions(task.options))
++    val options = LocationOptions(task.options)
++    mLocationRequest = LocationHelpers.prepareLocationRequest(options)
+     mPendingIntent = preparePendingIntent()
+
+     val locationRequest = mLocationRequest ?: run {
+@@ -169,6 +180,14 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+       return
+     }
+
++    if (options.directGnss) {
++      val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
++      require(manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) { "Satellite location is disabled." }
++      manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, options.timeInterval ?: 1000L, 0f, intent)
++      directLocationManager = manager
++      return
++    }
++
+     try {
+       mLocationClient.requestLocationUpdates(locationRequest, intent)
+     } catch (e: SecurityException) {
+@@ -178,7 +197,10 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+
+   private fun stopLocationUpdates() {
+     mPendingIntent?.let {
+-      mLocationClient.removeLocationUpdates(it)
++      val manager = directLocationManager
++      if (manager == null) mLocationClient.removeLocationUpdates(it)
++      else manager.removeUpdates(it)
++      directLocationManager = null
+       it.cancel()
+     }
+   }

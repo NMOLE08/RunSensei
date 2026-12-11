@@ -14,14 +14,18 @@ const { values } = parseArgs({ options: {
   curves: { type: 'boolean' },
   'direct-gnss': { type: 'boolean' },
   'app-estimator': { type: 'boolean' },
+  'direct-estimator': { type: 'boolean' },
+  'short-route': { type: 'boolean' },
   estimator: { type: 'string' },
 } });
 const toleranceMeters = Number(values['max-error']);
 if (!values['max-error'].trim() || !Number.isFinite(toleranceMeters) || toleranceMeters < 0) {
   throw new Error('--max-error must be a non-negative distance in meters');
 }
-if (values.estimator && values['app-estimator']) throw new Error('Choose one estimator');
-const estimateGpsDistance = values['app-estimator'] ? appDistance : values.estimator
+if ([values.estimator, values['app-estimator'], values['direct-estimator']].filter(Boolean).length > 1) {
+  throw new Error('Choose one estimator');
+}
+const estimateGpsDistance = values['direct-estimator'] ? directDistance : values['app-estimator'] ? appDistance : values.estimator
   ? (await import(pathToFileURL(resolve(values.estimator)).href)).estimateGpsDistance
   : defaultEstimator;
 if (typeof estimateGpsDistance !== 'function') throw new Error('Custom module must export estimateGpsDistance');
@@ -109,6 +113,15 @@ function appDistance(points) {
   return calibratedRecordedIncrements(samples).reduce((total, increment) => total + increment, 0);
 }
 
+function directDistance(points) {
+  return points.reduce((state, point) => {
+    const fix = Number.isFinite(point.directLatitude)
+      ? { ...point, latitude: point.directLatitude, longitude: point.directLongitude }
+      : point;
+    return acceptTrackPoint(state, fix, fix.timestampMs, 8).state;
+  }, emptyTrack()).distanceMeters;
+}
+
 function currentDistance(points) {
   return points.reduce((state, point) => acceptTrackPoint(state, point, point.timestampMs, 6).state, emptyTrack()).distanceMeters;
 }
@@ -116,7 +129,9 @@ function currentDistance(points) {
 const round = value => Number(value.toFixed(2));
 const results = [];
 let failedPrototypeTrials = 0;
-for (const original of courses) {
+const shortCourse = { meters: 500, name: 'Park loop into narrow streets', legs: [[36, 15], [22, 85], [26, 145], [16, 40]],
+  obstructed: [[0.27, 0.83]], speed: 2.8 };
+for (const original of values['short-route'] ? [shortCourse] : courses) {
   const course = values.holdout ? holdoutCourse(original) : original;
   for (const scenario of ['clean', 'jitter', 'dropouts', 'pace changes']) {
     const count = scenario === 'clean' ? 1 : seedCount;

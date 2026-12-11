@@ -68,7 +68,7 @@ function checkpoint(snapshot: TrackerSnapshot): Promise<void> {
       } else {
         await scoped.run('UPDATE tracking_sessions SET state = ?, ended_at_ms = ?, checkpoint_at_ms = MAX(checkpoint_at_ms, ?), segments_json = ?, distance_meters = CASE WHEN distance_meters IS NULL THEN ? ELSE MAX(distance_meters, ?) END, status_reason = ? WHERE id = ? AND owner_id = ?', [s.status, s.endedAtMs, recordedAt, JSON.stringify(s.segments), s.distanceMeters, s.distanceMeters, snapshot.timerOnly ? 'timer_only' : 'gps', s.id, s.ownerId]);
       }
-      if (!snapshot.timerOnly && s.metricVersion >= 7 && s.status === 'saved' && existing?.state === 'finishing') {
+      if (!snapshot.timerOnly && s.metricVersion === 7 && s.status === 'saved' && existing?.state === 'finishing') {
         await finalizeRecordedGpsDistance(scoped, s.ownerId, s.id);
       }
       if (snapshot.researchCheckIn && s.status === 'cancelled') await scoped.run('DELETE FROM research_pending_checkins WHERE owner_id = ? AND activity_id = ?', [s.ownerId, s.id]);
@@ -145,11 +145,15 @@ async function ensureLocationPipelinePermissions() {
   return androidLocationPrecision(foregroundPermission);
 }
 
-async function startLocationPipeline() {
+const directGnss = Platform.OS === 'android';
+const currentFixOptions = (useDirectGnss: boolean): Location.LocationOptions & { directGnss?: boolean } =>
+  ({ accuracy: Location.Accuracy.High, ...(useDirectGnss ? { directGnss: true } : {}) });
+
+async function startLocationPipeline(useDirectGnss: boolean) {
   const precision = await ensureLocationPipelinePermissions();
   if (!await Location.hasStartedLocationUpdatesAsync(BACKGROUND_GPS_TASK)) {
     await Location.startLocationUpdatesAsync(BACKGROUND_GPS_TASK, {
-      accuracy: Location.Accuracy.High,
+      ...currentFixOptions(useDirectGnss),
       timeInterval: 1000,
       distanceInterval: 0,
       pausesUpdatesAutomatically: false,
@@ -309,12 +313,12 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
         const backgroundPermission = background.granted ? background : await Location.requestBackgroundPermissionsAsync();
         if (!backgroundPermission.granted) throw new Error('Allow background location to keep recording when your screen is locked.');
       }
-      fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      fix = await Location.getCurrentPositionAsync(currentFixOptions(directGnss));
       if (Date.now() - fix.timestamp > 5000) throw new Error('A fresh GPS fix is not available yet. Move to an open area and try again.');
       const acquired = acceptTrackPoint(emptyTrack(), trackPoint(fix), Date.now(), 2);
       if (!acquired.accepted) throw new Error('A reliable GPS fix is not available yet. Move to an open area and try again.');
     }
-    const ownerId = await getTrackerOwnerId(); const now = fix?.timestamp ?? Date.now(); const session = transitionSession({ id: `track-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, ownerId, plannedSessionId: input.sessionId ?? null, prescriptionSnapshot: input.prescription ?? null, mode: input.mode, status: 'preparing', startedAtMs: null, endedAtMs: null, segments: [], distanceMeters: null, metricVersion: 7 }, 'start', now);
+    const ownerId = await getTrackerOwnerId(); const now = fix?.timestamp ?? Date.now(); const session = transitionSession({ id: `track-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, ownerId, plannedSessionId: input.sessionId ?? null, prescriptionSnapshot: input.prescription ?? null, mode: input.mode, status: 'preparing', startedAtMs: null, endedAtMs: null, segments: [], distanceMeters: null, metricVersion: directGnss ? 8 : 7 }, 'start', now);
     refreshHealth = { status: 'current', lastAttemptMs: now, lastSuccessMs: now, snapshotCheckpointAtMs: now, snapshotAgeMs: 0, errorStage: null, errorCode: null };
     const approximateLocation = !timerOnly && locationPrecision === 'approximate';
     current = { session, revisionId: input.revisionId ?? null, track: emptyTrack(), metricEdges: [], completedKmSplits: [], gpsQuality: timerOnly ? { state: 'unavailable', reasonCodes: ['timer_only'], lastReceivedTimestampMs: null, lastAcceptedTimestampMs: null, accuracyMeters: null } : { state: 'acquiring', reasonCodes: ['awaiting_first_recorded_fix'], lastReceivedTimestampMs: null, lastAcceptedTimestampMs: null, accuracyMeters: null }, refreshHealth, timerOnly, message: timerOnly ? 'Timer only: distance is not recorded.' : approximateLocation ? 'Approximate location is enabled. Turn on Precise location in Android settings for more reliable distance and pace.' : null, ...(input.researchCheckIn ? { researchCheckIn: input.researchCheckIn } : {}) };
@@ -334,7 +338,7 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
     if (fix) await persistLocationBatch([fix]);
     if (current) { current = { ...current }; delete current.researchCheckIn; }
     if (!timerOnly) {
-      try { await startLocationPipeline(); }
+      try { await startLocationPipeline(directGnss); }
       catch (error) {
         current = { ...current, session: transitionSession(current.session, 'pause', Date.now()), track: breakTrackSegment(current.track), message: 'Location recording could not start. The workout is paused; check location permission and resume.' };
         await checkpoint(current); await setGpsBindingLifecycle(current.session.id, current.session.ownerId, 'paused', current.session.segments.at(-1)?.endedAtMs ?? Date.now());
@@ -373,7 +377,8 @@ export async function resumeTracker(): Promise<void> {
     // Permission checks happen before durable Resume intent so a denied
     // permission cannot consume a generation or require compensation.
     await ensureLocationPipelinePermissions();
-    const anchorLocation = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    const useDirectGnss = persisted.session.metricVersion === 8;
+    const anchorLocation = await Location.getCurrentPositionAsync(currentFixOptions(useDirectGnss));
     if (Date.now() - anchorLocation.timestamp > 5000) throw new Error('A fresh GPS fix is not available yet. Try Resume again.');
     const resumedAtMs = anchorLocation.timestamp;
     const committed = await commitGpsResume(persisted.session.id, persisted.session.ownerId, resumedAtMs, trustedAnchor(anchorLocation));
@@ -383,7 +388,7 @@ export async function resumeTracker(): Promise<void> {
       if (!anchorResult.acceptedEvidence && anchorResult.rejectionReason === 'duplicate') {
         await activateGpsPipelineAnchor(persisted.session.id, persisted.session.ownerId, committed.generation, trustedAnchor(anchorLocation));
       } else if (!anchorResult.acceptedEvidence) throw new Error(`resume_anchor_rejected:${anchorResult.rejectionReason ?? 'unknown'}`);
-      const resumedPrecision = await startLocationPipeline();
+      const resumedPrecision = await startLocationPipeline(useDirectGnss);
       recordGpsDiagnostic(persisted.session.ownerId, persisted.session.id, { atMs: Date.now(), kind: 'permission', permissionPrecision: resumedPrecision, sessionStartedAtMs: persisted.session.startedAtMs ?? undefined });
       await confirmGpsResume(persisted.session.id, persisted.session.ownerId, committed.generation, trustedAnchor(anchorLocation));
     }
@@ -425,7 +430,7 @@ export async function finishTracker(): Promise<TrackerSnapshot> {
       ? { ...current, session: transitionSession(current.session, 'save', Date.now()) }
       : current;
     await checkpoint(saved);
-    const finished = !saved.timerOnly && saved.session.metricVersion >= 7
+    const finished = !saved.timerOnly && saved.session.metricVersion === 7
       ? await loadTrackerSnapshot(saved.session.ownerId, saved.session.id) ?? saved
       : saved;
     if (!finished.timerOnly) await releaseGpsSessionBinding(finished.session.id, finished.session.ownerId);
