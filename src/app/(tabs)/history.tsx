@@ -1,4 +1,4 @@
-import { Link, router, useFocusEffect, type Href } from 'expo-router';
+import { Link, useFocusEffect, useRouter, type Href } from 'expo-router';
 import { Fragment, useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ function dateTime(timestamp: number) { return new Intl.DateTimeFormat(undefined,
 export default function HistoryScreen() { return trackerOnly ? <TrackerHistoryScreen /> : <LegacyHistoryScreen />; }
 
 function TrackerHistoryScreen() {
+  const router = useRouter();
   const history = useTrackerHistory();
   const coach = useSelectedCoach();
   const [focused, setFocused] = useState(false);

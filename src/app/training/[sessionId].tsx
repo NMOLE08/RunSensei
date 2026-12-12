@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { AppText, Button, Card, Screen } from '@/design/components';
@@ -14,6 +14,7 @@ import { LiveWorkoutControls, LiveWorkoutDashboard } from '@/features/execution/
 import { LiveWorkoutScreen } from '@/features/execution/LiveWorkoutScreen';
 
 export default function TrainingScreen() {
+  const router = useRouter();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>(); const { data, status } = useActivePlan();
   const [mode, setMode] = useState<'run' | 'walk'>('run'); const [tracker, setTracker] = useState<TrackerSnapshot | null>(null); const [now, setNow] = useState(() => Date.now()); const [error, setError] = useState<string | null>(null); const [workingAction, setWorkingAction] = useState<TrackerUiOperation>(null); const working = workingAction !== null;
   const operationInFlight = useRef(false);

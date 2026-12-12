@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { AppText, Button, Card, PageHeader, ProgressBar, Screen } from '@/design/components';
 import { colors, spacing } from '@/design/tokens';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -26,6 +26,7 @@ export function GuidedFoundationWorkoutScreen() {
 }
 
 function GuidedFoundationWorkoutAccount({ user }: { user: ReturnType<typeof useAuth>['user'] }) {
+  const router = useRouter();
   const params = useLocalSearchParams<{ blockId?: string | string[]; assignmentId?: string | string[] }>();
   const blockId = Array.isArray(params.blockId) ? params.blockId[0] : params.blockId;
   const assignmentId = Array.isArray(params.assignmentId) ? params.assignmentId[0] : params.assignmentId;

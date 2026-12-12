@@ -1,4 +1,4 @@
-import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { trackerColors as t } from '@/features/tracker/trackerTheme';
 import { useTrackerUnits } from '@/features/tracker/useTrackerUnits';
 
 export default function SavedActivityScreen() {
+  const router = useRouter();
   const params = useLocalSearchParams<{ activityId: string }>();
   const id = Array.isArray(params.activityId) ? params.activityId[0] : params.activityId;
   const { units } = useTrackerUnits();

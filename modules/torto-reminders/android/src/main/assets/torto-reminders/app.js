@@ -2,7 +2,7 @@
 (async () => {
   const payload = await fetch('payload.json').then(r => r.json());
   const $ = id => document.getElementById(id);
-  if (!payload.coach) return;
+  if (payload.coach !== 'moss' && payload.coach !== 'jett') return;
   document.documentElement.classList.toggle('overlay', payload.displayMode === 'overlay');
   const at = new Date(payload.scheduledAtMs);
   const options = { timeZone: payload.timezone };
@@ -30,8 +30,26 @@
   };
   document.addEventListener('visibilitychange', play);
   reduced.addEventListener('change', play);
+  let audio;
+  let dismissed = false;
+  const stopAudio = () => {
+    dismissed = true;
+    audio?.pause();
+  };
+  window.addEventListener('pagehide', stopAudio, { once: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAudio(); });
   for (const action of ['open', 'snooze', 'dismiss']) $(action).addEventListener('click', () => {
+    stopAudio();
     if (window.TortoReminder) window.TortoReminder.action(action);
   });
   play();
+  try {
+    const lines = await fetch('lines.json').then(response => response.json());
+    const coachLines = lines[payload.coach];
+    const index = Math.floor(Math.random() * coachLines.length);
+    if (dismissed || document.hidden) return;
+    $('prompt').textContent = coachLines[index];
+    audio = new Audio(payload.coach + '-' + index + '.mp3');
+    await audio.play();
+  } catch { /* The reminder and workout actions remain available. */ }
 })().catch(() => { document.getElementById('prompt').textContent = 'Close this reminder and return to Torto.'; });

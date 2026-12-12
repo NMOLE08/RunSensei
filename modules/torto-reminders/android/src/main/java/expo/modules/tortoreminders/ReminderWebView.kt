@@ -23,7 +23,7 @@ internal object ReminderWebView {
       settings.setSupportMultipleWindows(false)
       settings.javaScriptCanOpenWindowsAutomatically = false
       settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-      settings.mediaPlaybackRequiresUserGesture = true
+      settings.mediaPlaybackRequiresUserGesture = false
       isLongClickable = false
       setOnLongClickListener { true }
       addJavascriptInterface(ReminderWebActions(action), "TortoReminder")
@@ -39,11 +39,13 @@ internal object ReminderWebView {
             } ?: "{}"
             return WebResourceResponse("application/json", "UTF-8", ByteArrayInputStream(payload.toByteArray(Charsets.UTF_8)))
           }
-          val mime = when(file) {
+          val mime = when (file) {
             "index.html" -> "text/html"
             "app.js" -> "application/javascript"
             "style.css" -> "text/css"
             "inter.ttf" -> "font/ttf"
+            "lines.json" -> "application/json"
+            "moss-0.mp3", "moss-1.mp3", "moss-2.mp3", "moss-3.mp3", "jett-0.mp3", "jett-1.mp3", "jett-2.mp3", "jett-3.mp3" -> "audio/mpeg"
             "moss-animation.webp", "moss-first.webp", "moss-last.webp", "moss_wrist-animation.webp", "moss_wrist-first.webp", "moss_wrist-last.webp", "jett-animation.webp", "jett-first.webp", "jett-last.webp" -> "image/webp"
             else -> return blocked()
           }

@@ -37,9 +37,35 @@ function mountPuppet() {
   }
 }
 canvas.addEventListener('webglcontextrestored',mountPuppet);
-window.addEventListener('resize',() => {
+const coachView = canvas.parentElement;
+const stage = coachView.parentElement;
+let restingStage;
+
+function layoutCoach() {
+  const stageHeight = stage.clientHeight;
+  const viewHeight = window.visualViewport?.height ?? stageHeight;
+  const availableHeight = Math.min(stageHeight, viewHeight);
+  const keyboardOpen = restingStage && restingStage.width === stage.clientWidth
+    && restingStage.height - availableHeight > 100;
+  document.body.classList.toggle('keyboard-open', Boolean(keyboardOpen));
+  if (keyboardOpen) {
+    stage.style.setProperty('--coach-top', restingStage.top + 'px');
+    stage.style.setProperty('--coach-height', restingStage.coachHeight + 'px');
+    stage.style.setProperty('--visible-height', availableHeight + 'px');
+  } else {
+    restingStage = {
+      width: stage.clientWidth,
+      height: availableHeight,
+      top: coachView.offsetTop,
+      coachHeight: coachView.offsetHeight,
+    };
+  }
   if (!fallback.hidden) fitCoachFallback(fallback,coach);
-});
+}
+
+layoutCoach();
+window.addEventListener('resize', layoutCoach);
+window.visualViewport?.addEventListener('resize', layoutCoach);
 
 let caption;
 let workoutPending = false;
@@ -271,7 +297,7 @@ async function startMic(current) {
     source.connect(analyser);
     analyser.connect(worklet);
     worklet.connect(current.audio.destination);
-    current.capture = {stream, source, worklet, analyser, lastSignal:performance.now()};
+    current.capture = {stream, source, worklet, analyser, lastFrameAt:performance.now()};
     const streamAtStart = stream;
     stream.getAudioTracks()[0]?.addEventListener('ended', () => {
       if (current !== session || current.capture?.stream !== streamAtStart) return;
@@ -281,7 +307,8 @@ async function startMic(current) {
     });
     stream = undefined;
     worklet.port.onmessage = ({data}) => {
-      if (session !== current || !current.capture) return;
+      if (session !== current || current.capture?.worklet !== worklet) return;
+      current.capture.lastFrameAt = performance.now();
       if (!current.ready) {
         if (current.earlyAudio.length === earlyAudioLimit) current.earlyAudio.shift();
         current.earlyAudio.push(data);
@@ -397,10 +424,9 @@ function meter(now) {
   const listening = Boolean(session?.capture);
   const analyser = speaking ? session.output : session?.capture?.analyser;
   const {level:volume,roundness} = speechMotion(analyser,speaking);
-  if (session?.capture && !speaking) {
-    if (volume > .08) session.capture.lastSignal = now;
-    $('voice-hint').hidden = !session.ready || now-session.capture.lastSignal < 6500;
-  } else if (speaking) $('voice-hint').hidden = true;
+  const capture = session?.capture;
+  // Silent PCM frames still prove capture is working. Warn only when delivery stops.
+  $('voice-hint').hidden = !session?.ready || !capture || speaking || now - capture.lastFrameAt < 6500;
   bars.forEach((bar, i) => { bar.style.height = (2 + volume * (7 - Math.abs(i - 2)*2)) + 'px'; });
   puppet?.draw(now, {level:volume, roundness, speaking, listening});
   requestAnimationFrame(meter);

@@ -60,6 +60,6 @@ test.each([
   }
   expect(frames).toBeGreaterThan(1);
   expect(durationMs).toBe(coachMotionSpec(coach, kind).webpDurationMs);
-  expect(readFileSync(base + '.gif').subarray(0, 6).toString()).toBe('GIF89a');
+  expect(readFileSync(base + '-ios.gif').subarray(0, 6).toString()).toBe('GIF89a');
   expect(readFileSync(join(root, 'assets/coaches', coach + (kind === 'opening' ? '-hi-still.webp' : '-recovery-snore-still.webp'))).includes(Buffer.from('ANIM'))).toBe(false);
 });

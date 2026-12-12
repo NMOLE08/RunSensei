@@ -15,14 +15,14 @@ export const coachMotionAssets: Record<CoachId, Record<CoachAnimationKind, Motio
     timerAlternate: { file: require('../../../artifacts/moss/animation/Moss - Timer Signal - Wrist Turn.riv'), animated: require('../../../artifacts/moss/animation/Moss - Timer Signal - Wrist Turn.webp'), first: require('../../../assets/coaches/moss-timerAlternate-first.webp'), last: require('../../../assets/coaches/moss-timerAlternate-last.webp') },
     opening: {
       animated: require('../../../artifacts/moss/animation/hi-wave/Moss-Hi.webp'),
-      iosAnimated: require('../../../artifacts/moss/animation/hi-wave/Moss-Hi.gif'),
+      iosAnimated: require('../../../artifacts/moss/animation/hi-wave/Moss-Hi-ios.gif'),
       first: require('../../../assets/coaches/moss-hi-still.webp'),
       last: require('../../../assets/coaches/moss-hi-still.webp'),
     },
     recovery: {
       sound: require('../../../artifacts/moss/audio/recovery-snore.wav'),
       animated: require('../../../artifacts/moss/animation/Moss - Recovery Snore.webp'),
-      iosAnimated: require('../../../artifacts/moss/animation/Moss - Recovery Snore.gif'),
+      iosAnimated: require('../../../artifacts/moss/animation/Moss - Recovery Snore-ios.gif'),
       first: require('../../../assets/coaches/moss-recovery-snore-still.webp'),
       last: require('../../../assets/coaches/moss-recovery-snore-still.webp'),
     },
@@ -32,14 +32,14 @@ export const coachMotionAssets: Record<CoachId, Record<CoachAnimationKind, Motio
     recovery: {
       sound: require('../../../artifacts/jet/audio/recovery-snore.wav'),
       animated: require('../../../artifacts/jet/animation/Jett - Recovery Snore.webp'),
-      iosAnimated: require('../../../artifacts/jet/animation/Jett - Recovery Snore.gif'),
+      iosAnimated: require('../../../artifacts/jet/animation/Jett - Recovery Snore-ios.gif'),
       first: require('../../../assets/coaches/jett-recovery-snore-still.webp'),
       last: require('../../../assets/coaches/jett-recovery-snore-still.webp'),
     },
     waiting: { file: require('../../../artifacts/jet/animation/Jett - Waiting Loop - 10s.riv'), animated: require('../../../artifacts/jet/animation/Jett - Waiting Loop - 10s.webp'), first: require('../../../assets/coaches/jett-waiting-first.webp'), last: require('../../../assets/coaches/jett-waiting-last.webp') },
     opening: {
       animated: require('../../../artifacts/jet/animation/hi-wave/Jett-Hi.webp'),
-      iosAnimated: require('../../../artifacts/jet/animation/hi-wave/Jett-Hi.gif'),
+      iosAnimated: require('../../../artifacts/jet/animation/hi-wave/Jett-Hi-ios.gif'),
       first: require('../../../assets/coaches/jett-hi-still.webp'),
       last: require('../../../assets/coaches/jett-hi-still.webp'),
     },

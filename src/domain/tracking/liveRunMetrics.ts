@@ -12,7 +12,7 @@ export interface CompletedKmSplit {
   durationMs: number;
   paceSecPerKm: number;
   gpsCoverage: GpsCoverage;
-  metricVersion: 2 | 3;
+  metricVersion: Exclude<TrackingMetricVersion, 1>;
   splitVersion: 1;
 }
 
@@ -61,7 +61,7 @@ export interface MetricEdgeEvidence {
   activeElapsedMs: number;
   accuracyMeters: number;
   kind: 'anchor' | 'movement' | 'gap';
-  metricVersion: 2 | 3;
+  metricVersion: Exclude<TrackingMetricVersion, 1>;
 }
 
 export interface PersistedGpsQuality {

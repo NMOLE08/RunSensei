@@ -2,7 +2,7 @@
 :root { color-scheme:dark; font-family:Inter,system-ui,sans-serif; background:#252f23; color:#fcf8e9; --ink:#f9f7ec; --accent:#dfeca7; --edge:#ffffff2d; }
 * { box-sizing:border-box; }
 [hidden] { display:none!important; }
-body { margin:0; }
+html,body { margin:0; overflow:hidden; }
 button,input { font:inherit; }
 button { cursor:pointer; color:inherit; border:0; }
 button:disabled { cursor:wait; opacity:.6; }
@@ -90,3 +90,8 @@ body[data-mic=on] .voice-button { background:#e0eba7; box-shadow:0 0 0 3px #dce9
 }
 
 .voice-hint { color:#f5f4e8; font-size:11px; text-align:center; margin:0 0 7px; }
+
+body.keyboard-open .coach-view { top:var(--coach-top); bottom:auto; height:var(--coach-height); }
+body.keyboard-open .stage-head { top:max(13px,env(safe-area-inset-top)); }
+body.keyboard-open .dock { bottom:calc(max(0px,100% - var(--visible-height)) + 8px); }
+body.keyboard-open .workout-actions { display:none; }
