@@ -64,7 +64,7 @@ function TrackerHistoryScreen() {
             })}
         </>}
     {coach && <View style={styles.coachFooter} onLayout={event => { viewport.current.footerTop = event.nativeEvent.layout.y; viewport.current.footerHeight = event.nativeEvent.layout.height; checkFooter(); }}>
-      <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation coach={coach} kind="waiting" active={focused && footerVisible} /></View>
+      <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation coach={coach} kind="takingNotes" active={focused && footerVisible} /></View>
       <Pressable accessibilityRole="button" onPress={() => router.push('/tracker' as Href)} style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}><View pointerEvents="none" style={styles.bubbleTail} /><AppText style={styles.bubbleText}>Log in another activity →</AppText></Pressable>
     </View>}
   </ScrollView></SafeAreaView>;

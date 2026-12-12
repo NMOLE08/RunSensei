@@ -272,7 +272,7 @@ export function ResearchPlanJourney({ plan, selectedWeek, onWeekChange, leading,
         </View>
         <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, styles.lockedOverlay]} />
         <View style={styles.lockedForeground}>
-          {coach && <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation key={selected.id} coach={coach} kind="waiting" active={detailOpen && focused} /></View>}
+          {coach && <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation key={selected.id} coach={coach} kind="headShake" active={detailOpen && focused} /></View>}
           <AppText style={styles.lockedLabel}>Workout details open when this is your next session</AppText>
         </View>
       </View> : <>
