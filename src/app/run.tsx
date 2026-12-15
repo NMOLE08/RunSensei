@@ -1,4 +1,6 @@
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { TortoRouteMap } from '@/features/tracker/TortoRouteMap';
+import { useLiveRoute } from '@/features/tracker/useLiveRoute';
+import { useIsFocused, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -46,12 +48,15 @@ export default function RunScreen() {
       : `/activity/${encodeURIComponent(saved.session.id)}` as Href);
   }, 'finishing');
   const discard = () => Alert.alert('Discard this recording?', 'The run will not appear in local History.', [{ text: 'Keep recording', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { void run(async () => { await discardTracker(); router.replace('/'); }, 'discarding'); } }]);
+  const focused = useIsFocused();
+  const route = useLiveRoute(tracker && !tracker.timerOnly ? tracker.session : null, focused);
   const metrics = tracker ? liveRunMetrics(tracker, now) : null;
   if (tracker && metrics) {
     return <LiveWorkoutScreen key={tracker.session.id} controls={<View style={styles.recordingActions}>
       <LiveWorkoutControls metrics={metrics} operation={workingAction} onPause={() => { void run(pauseTracker, 'pausing'); }} onResume={() => { void run(resumeTracker, 'resuming'); }} onFinish={() => { void finish(); }} />
       <Pressable disabled={working} accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: working }} onPress={discard} style={({ pressed }) => [styles.discard, pressed && styles.discardPressed, working && styles.discardDisabled]}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>
     </View>}>
+      {!tracker.timerOnly && <View style={styles.routeMap}><TortoRouteMap segments={route} showUserLocation={tracker.session.status === 'recording'} /></View>}
       <LiveWorkoutDashboard metrics={metrics} units={units} timerOnly={tracker.timerOnly} operation={workingAction} onFinish={() => { void finish(); }} showControls={false} />
       {tracker.message && <AppText accessibilityLiveRegion="polite" style={styles.liveMessage}>{tracker.message}</AppText>}
       {error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
@@ -69,6 +74,7 @@ export default function RunScreen() {
 }
 
 const styles = StyleSheet.create({
+  routeMap: { height: 250, borderRadius: 22, overflow: 'hidden' },
   error: { color: trackerColors.danger, paddingVertical: 12 },
   opening: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20, paddingHorizontal: 24 },
   openingText: { color: trackerColors.text, fontSize: 18, textAlign: 'center' },

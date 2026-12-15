@@ -871,7 +871,7 @@ it('persists an interpolated kilometre split and restores it without duplication
   jest.setSystemTime(10101000); await persistLocationBatch(locations, 10101000); await persistLocationBatch(locations, 10101000);
   const snapshot = await syncTrackerFromPersistence();
   expect(snapshot?.completedKmSplits).toHaveLength(1);
-  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 8 });
+  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 9 });
   expect(mockSplits).toHaveLength(1);
   await discardTracker(); jest.useRealTimers();
 });
@@ -1075,7 +1075,7 @@ it('persists native speed and recovers a short delivery gap in a new workout', a
     await persistLocationBatch([{ coords: { latitude: i / 6371000 * 180 / Math.PI, longitude: 0, accuracy: 10, speed: 1 }, timestamp: Date.now() } as LocationObject]);
   }
   const snapshot = await syncTrackerFromPersistence();
-  expect(snapshot?.session.metricVersion).toBe(8);
+  expect(snapshot?.session.metricVersion).toBe(9);
   expect(snapshot?.session.distanceMeters).toBeCloseTo(11, 5);
   expect(snapshot?.track.lastPoint?.speedMetersPerSecond).toBe(1);
   expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBeCloseTo(11, 5);

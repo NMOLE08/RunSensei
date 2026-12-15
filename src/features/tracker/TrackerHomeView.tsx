@@ -1,3 +1,4 @@
+import { TortoRouteMap } from './TortoRouteMap';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -44,6 +45,9 @@ export function TrackerHomeView({ summary, summaryStatus, units = 'metric', mode
       <View style={styles.content}>
         <View style={styles.topline}><View style={styles.brand}><View style={styles.brandMark} /><AppText style={styles.brandText}>TORTO</AppText></View><AppText style={styles.topMeta}>OUTDOOR TRACKER</AppText></View>
         <View style={styles.heading}><AppText style={styles.title}>Ready when{`\n`}you are.</AppText><AppText style={styles.subtitle}>A little further. At your own pace.</AppText></View>
+        <View style={styles.routeMap}>
+          <TortoRouteMap showUserLocation />
+        </View>
         <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="Activity type">
           {(['run', 'walk'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={value === 'run' ? 'Run' : 'Walk'} accessibilityState={{ selected: mode === value, disabled: starting }} disabled={starting} onPress={() => onModeChange(value)} style={[styles.mode, mode === value && styles.modeSelected]}><AppText style={[styles.modeText, mode === value && styles.modeSelectedText]}>{value === 'run' ? 'Run' : 'Walk'}</AppText></Pressable>)}
         </View>
@@ -78,6 +82,7 @@ function Metric({ value, label, detail, accent = false }: { value: string; label
 }
 
 const styles = StyleSheet.create({
+  routeMap: { height: 220, borderRadius: 22, overflow: 'hidden' },
   safe: { backgroundColor: t.background, backgroundImage: glass.gradient, flex: 1 }, scroll: { flexGrow: 1 }, content: { alignSelf: 'center', width: '100%', maxWidth: 650, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
   topline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }, brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, brandMark: { width: 9, height: 9, borderRadius: 3, backgroundColor: t.accent }, brandText: { color: t.text, fontSize: 13, fontWeight: '800', letterSpacing: 3 }, topMeta: { color: t.muted, fontSize: 9, fontWeight: '600', letterSpacing: 1.4, flexShrink: 1 },
   heading: { gap: 6, paddingTop: spacing.xs }, title: { color: t.text, fontSize: 38, lineHeight: 41, letterSpacing: -1.8, fontWeight: '800' }, subtitle: { color: t.muted, fontSize: 14, lineHeight: 21 },

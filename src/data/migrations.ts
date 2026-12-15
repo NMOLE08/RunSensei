@@ -191,3 +191,8 @@ export async function migrate(database: SqlDatabase, appliedAt: string): Promise
   migrationQueue = task.catch(() => undefined);
   return task;
 }
+migrations.push({ version: 33, statements: [
+  `ALTER TABLE tracking_points ADD COLUMN elapsed_realtime_ms REAL`,
+  `ALTER TABLE tracking_points ADD COLUMN speed_accuracy_meters_per_second REAL`,
+  `ALTER TABLE tracking_points ADD COLUMN gnss_calibration_json TEXT`,
+] });
