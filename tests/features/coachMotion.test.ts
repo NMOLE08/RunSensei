@@ -6,7 +6,7 @@ describe('coach motion policy', () => {
   it('uses one-shot gestures and looping contextual animations', () => {
     for (const coach of ['moss', 'jett'] as const) {
       for (const kind of ['opening', 'timer', 'timerAlternate', 'milestone'] as const) expect(coachMotionSpec(coach, kind).playOnce).toBe(true);
-      for (const kind of ['waiting', 'recovery', 'headShake', 'takingNotes'] as const) expect(coachMotionSpec(coach, kind).playOnce).toBe(false);
+      for (const kind of ['waiting', 'recovery', 'headShake', 'takingNotes', 'goalPeek', 'onboardingNotes'] as const) expect(coachMotionSpec(coach, kind).playOnce).toBe(false);
     }
   });
   it('resolves only valid coach selections belonging to the current owner', () => {
@@ -42,6 +42,8 @@ test.each(nativeAssets)('maps a real artboard and state machine for $riveFile', 
 });
 
 test.each([
+  ['moss', 'Moss', 'goalPeek'], ['jett', 'Jett', 'goalPeek'],
+  ['moss', 'Moss', 'onboardingNotes'], ['jett', 'Jett', 'onboardingNotes'],
   ['moss', 'Moss', 'recovery'], ['jett', 'Jett', 'recovery'],
   ['moss', 'Moss', 'opening'], ['jett', 'Jett', 'opening'],
   ['moss', 'Moss', 'headShake'], ['jett', 'Jett', 'headShake'],
@@ -49,6 +51,8 @@ test.each([
 ] as const)('bundles the %s %s %s animation', (coach, name, kind) => {
   const animationDir = join(root, 'artifacts', coach === 'jett' ? 'jet' : coach, 'animation');
   const base = join(animationDir, {
+    goalPeek: `goal-peek/${name}-Goal-Peek`,
+    onboardingNotes: `onboarding-notes/${name}-Onboarding-Notes`,
     opening: `hi-wave/${name}-Hi`,
     recovery: `${name} - Recovery Snore`,
     headShake: `head-nod/${name}-Head-Nod`,
@@ -68,6 +72,6 @@ test.each([
   expect(frames).toBeGreaterThan(1);
   expect(durationMs).toBe(coachMotionSpec(coach, kind).webpDurationMs);
   expect(readFileSync(base + '-ios.gif').subarray(0, 6).toString()).toBe('GIF89a');
-  const still = { opening: 'hi', recovery: 'recovery-snore', headShake: 'head-shake', takingNotes: 'taking-notes' }[kind];
+  const still = { goalPeek: 'goal-peek', onboardingNotes: 'onboarding-notes', opening: 'hi', recovery: 'recovery-snore', headShake: 'head-shake', takingNotes: 'taking-notes' }[kind];
   expect(readFileSync(join(root, 'assets/coaches', `${coach}-${still}-still.webp`)).includes(Buffer.from('ANIM'))).toBe(false);
 });

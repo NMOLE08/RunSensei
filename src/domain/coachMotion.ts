@@ -1,11 +1,13 @@
 import type { CoachId } from './coachSelection';
 
-export type CoachAnimationKind = 'opening' | 'waiting' | 'takingNotes' | 'headShake' | 'timer' | 'timerAlternate' | 'milestone' | 'recovery';
+export type CoachAnimationKind = 'goalPeek' | 'onboardingNotes' | 'opening' | 'waiting' | 'takingNotes' | 'headShake' | 'timer' | 'timerAlternate' | 'milestone' | 'recovery';
 export type CoachMotionSpec = Readonly<{ artboard: string; stateMachine: string; durationMs: number; webpDurationMs: number; playOnce: boolean; approvalAfterMs?: number }>;
 
 // Artboards, state machines and playback durations for the coach clips.
 const specs: Record<CoachId, Record<CoachAnimationKind, CoachMotionSpec>> = {
   moss: {
+    goalPeek: { artboard: 'Moss-Goal-Peek', stateMachine: 'Goal Peek', durationMs: 6000, webpDurationMs: 6000, playOnce: false },
+    onboardingNotes: { artboard: 'Moss-Onboarding-Notes', stateMachine: 'Onboarding Notes', durationMs: 6000, webpDurationMs: 6000, playOnce: false },
     takingNotes: { artboard: 'Moss-Taking-Notes', stateMachine: 'Taking Notes', durationMs: 5200, webpDurationMs: 5200, playOnce: false },
     headShake: { artboard: 'Moss-Head-Nod', stateMachine: 'Head Shake', durationMs: 3600, webpDurationMs: 3600, playOnce: false },
     opening: { artboard: 'Moss-Hi', stateMachine: 'Greeting', durationMs: 3800, webpDurationMs: 3800, playOnce: true },
@@ -16,6 +18,8 @@ const specs: Record<CoachId, Record<CoachAnimationKind, CoachMotionSpec>> = {
     recovery: { artboard: 'Moss-Sleep', stateMachine: 'Sleep', durationMs: 5000, webpDurationMs: 5000, playOnce: false },
   },
   jett: {
+    goalPeek: { artboard: 'Jett-Goal-Peek', stateMachine: 'Goal Peek', durationMs: 5200, webpDurationMs: 5200, playOnce: false },
+    onboardingNotes: { artboard: 'Jett-Onboarding-Notes', stateMachine: 'Onboarding Notes', durationMs: 5200, webpDurationMs: 5200, playOnce: false },
     takingNotes: { artboard: 'Jett-Taking-Notes', stateMachine: 'Taking Notes', durationMs: 4720, webpDurationMs: 4720, playOnce: false },
     headShake: { artboard: 'Jett-Head-Nod', stateMachine: 'Head Shake', durationMs: 3200, webpDurationMs: 3200, playOnce: false },
     opening: { artboard: 'Jett-Hi', stateMachine: 'Greeting', durationMs: 3200, webpDurationMs: 3200, playOnce: true },

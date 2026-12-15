@@ -10,6 +10,18 @@ type MotionAssets = { sound?: number; animated: ImageSourcePropType; first: Imag
 
 export const coachMotionAssets: Record<CoachId, Record<CoachAnimationKind, MotionAssets>> = {
   moss: {
+    goalPeek: {
+      animated: require('../../../artifacts/moss/animation/goal-peek/Moss-Goal-Peek.webp'),
+      iosAnimated: require('../../../artifacts/moss/animation/goal-peek/Moss-Goal-Peek-ios.gif'),
+      first: require('../../../assets/coaches/moss-goal-peek-still.webp'),
+      last: require('../../../assets/coaches/moss-goal-peek-still.webp'),
+    },
+    onboardingNotes: {
+      animated: require('../../../artifacts/moss/animation/onboarding-notes/Moss-Onboarding-Notes.webp'),
+      iosAnimated: require('../../../artifacts/moss/animation/onboarding-notes/Moss-Onboarding-Notes-ios.gif'),
+      first: require('../../../assets/coaches/moss-onboarding-notes-still.webp'),
+      last: require('../../../assets/coaches/moss-onboarding-notes-still.webp'),
+    },
     takingNotes: {
       animated: require('../../../artifacts/moss/animation/taking-notes/Moss-Taking-Notes.webp'),
       iosAnimated: require('../../../artifacts/moss/animation/taking-notes/Moss-Taking-Notes-ios.gif'),
@@ -41,6 +53,18 @@ export const coachMotionAssets: Record<CoachId, Record<CoachAnimationKind, Motio
     waiting: { file: require('../../../artifacts/moss/animation/Moss - Waiting 45 Right.riv'), animated: require('../../../artifacts/moss/animation/Moss - Waiting 45 Right.webp'), first: require('../../../assets/coaches/moss-waiting-first.webp'), last: require('../../../assets/coaches/moss-waiting-last.webp') },
   },
   jett: {
+    goalPeek: {
+      animated: require('../../../artifacts/jet/animation/goal-peek/Jett-Goal-Peek.webp'),
+      iosAnimated: require('../../../artifacts/jet/animation/goal-peek/Jett-Goal-Peek-ios.gif'),
+      first: require('../../../assets/coaches/jett-goal-peek-still.webp'),
+      last: require('../../../assets/coaches/jett-goal-peek-still.webp'),
+    },
+    onboardingNotes: {
+      animated: require('../../../artifacts/jet/animation/onboarding-notes/Jett-Onboarding-Notes.webp'),
+      iosAnimated: require('../../../artifacts/jet/animation/onboarding-notes/Jett-Onboarding-Notes-ios.gif'),
+      first: require('../../../assets/coaches/jett-onboarding-notes-still.webp'),
+      last: require('../../../assets/coaches/jett-onboarding-notes-still.webp'),
+    },
     takingNotes: {
       animated: require('../../../artifacts/jet/animation/taking-notes/Jett-Taking-Notes.webp'),
       iosAnimated: require('../../../artifacts/jet/animation/taking-notes/Jett-Taking-Notes-ios.gif'),
