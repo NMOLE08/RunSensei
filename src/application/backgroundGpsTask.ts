@@ -3,6 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import { acceptTrackPoint, breakTrackSegment, emptyTrack, GPS_FILTER, movementAcceptanceThresholdMeters, trackPointDistanceMeters, type TrackPoint, type TrackState } from '@/domain/tracking/metrics';
 import { activeMillisecondsAt, assertValidRecordingTimeline, recordingSegmentAt, type RecordingSegment, type TrackingMetricVersion } from '@/domain/tracking/session';
 import { calibratedRecordedIncrements, type RecordedDistanceSample } from '@/domain/tracking/distanceCalibration';
+import { advanceGnssCalibration, emptyGnssCalibration, finalizeGnssIncrements, gnssCalibrationDue, GNSS_CALIBRATION_LOOKBACK_MS, type GnssLiveCalibration } from '@/domain/tracking/gnssDistance';
 import { completedKmSplits, type MetricEdgeEvidence } from '@/domain/tracking/liveRunMetrics';
 import { openAppDatabase } from '@/data/expoSqliteDatabase';
 import { migrate } from '@/data/migrations';
@@ -12,8 +13,55 @@ import { reconcileBackgroundGuidedCues, type BackgroundGuidedSession } from './b
 import { recordGpsDiagnostic, type GpsDiagnosticEvent } from './gpsDiagnostics';
 
 export const BACKGROUND_GPS_TASK = 'torto-active-workout-location-v1';
+const routeListeners = new Set<(ownerId: string, sessionId: string) => void>();
+
+export function subscribeToPersistedGpsRoute(listener: (ownerId: string, sessionId: string) => void): () => void {
+  routeListeners.add(listener);
+  return () => { routeListeners.delete(listener); };
+}
+
 type ActiveRow = { id: string; owner_id: string; state: string; distance_meters: number | null; checkpoint_at_ms: number; segments_json: string; metric_version: TrackingMetricVersion };
-type SavedPoint = { timestamp_ms: number; latitude: number; longitude: number; accuracy_meters: number; segment: number; speed_meters_per_second?: number | null };
+export type SavedTrackPoint = {
+  timestamp_ms: number;
+  latitude: number;
+  longitude: number;
+  accuracy_meters: number;
+  segment: number;
+  speed_meters_per_second?: number | null;
+  elapsed_realtime_ms?: number | null;
+  speed_accuracy_meters_per_second?: number | null;
+  gnss_calibration_json?: string | null;
+};
+
+type AndroidLocation = Location.LocationObject & {
+  gpsElapsedRealtimeMs?: number | null;
+  coords: Location.LocationObjectCoords & { gpsSpeedAccuracy?: number | null };
+};
+
+export function trackPointFromLocation(location: AndroidLocation): TrackPoint {
+  return {
+    latitude: location.coords.latitude,
+    longitude: location.coords.longitude,
+    accuracyMeters: location.coords.accuracy,
+    speedMetersPerSecond: location.coords.speed,
+    speedAccuracyMetersPerSecond: location.coords.gpsSpeedAccuracy,
+    elapsedRealtimeMs: location.gpsElapsedRealtimeMs,
+    timestampMs: location.timestamp,
+  };
+}
+
+function restoreTrackPoint(point: SavedTrackPoint): TrackPoint {
+  return {
+    latitude: point.latitude,
+    longitude: point.longitude,
+    accuracyMeters: point.accuracy_meters,
+    speedMetersPerSecond: point.speed_meters_per_second,
+    speedAccuracyMetersPerSecond: point.speed_accuracy_meters_per_second,
+    elapsedRealtimeMs: point.elapsed_realtime_ms,
+    timestampMs: point.timestamp_ms,
+  };
+}
+
 let writes: Promise<void> = Promise.resolve();
 /** Same-runtime visibility protects a batch already yielding inside SQLite. Tokens
  * ensure a failed older transition cannot erase a newer Pause/Finish cutoff. */
@@ -55,7 +103,7 @@ export interface GpsBatchPersistenceResult {
   rejectionReason: string | null;
 }
 
-export function restoreRouteState(points: SavedPoint[], persistedDistance: number, metricVersion: TrackingMetricVersion = 1): TrackState {
+export function restoreRouteState(points: SavedTrackPoint[], persistedDistance: number, metricVersion: TrackingMetricVersion = 1): TrackState {
   if (!points.length) return { ...emptyTrack(), distanceMeters: persistedDistance };
   const ordered = [...points].sort((a, b) => a.timestamp_ms - b.timestamp_ms);
   let state: TrackState = { ...emptyTrack(), distanceMeters: 0 };
@@ -63,11 +111,11 @@ export function restoreRouteState(points: SavedPoint[], persistedDistance: numbe
   for (const point of ordered) {
     if (segment !== null && point.segment !== segment) state = breakTrackSegment(state);
     segment = point.segment;
-    state = acceptTrackPoint(state, { latitude: point.latitude, longitude: point.longitude, accuracyMeters: point.accuracy_meters, speedMetersPerSecond: point.speed_meters_per_second, timestampMs: point.timestamp_ms }, point.timestamp_ms, metricVersion).state;
+    state = acceptTrackPoint(state, restoreTrackPoint(point), point.timestamp_ms, metricVersion).state;
   }
   const lastPoint = ordered.at(-1)!;
   const recent = state.recent.map(sample => ({ ...sample, distanceMeters: sample.distanceMeters + persistedDistance - state.distanceMeters }));
-  return { ...state, distanceMeters: persistedDistance, lastPoint: { latitude: lastPoint.latitude, longitude: lastPoint.longitude, accuracyMeters: lastPoint.accuracy_meters, speedMetersPerSecond: lastPoint.speed_meters_per_second, timestampMs: lastPoint.timestamp_ms }, recent };
+  return { ...state, distanceMeters: persistedDistance, lastPoint: restoreTrackPoint(lastPoint), recent };
 }
 
 function qualityState(input: { now: number; lastAccepted: number | null; accuracy: number | null; rejectedReason: string | null; acceptedGap: boolean; taskError: string | null }): Pick<GpsStateRow, 'quality_state' | 'reason_codes_json'> {
@@ -102,17 +150,18 @@ async function insertDerivedSplits(database: SqlDatabase, ownerId: string, sessi
   }
 }
 
-/** Called in the same transaction that saves a v7 session, after GPS stops. */
-export async function finalizeRecordedGpsDistance(database: SqlDatabase, ownerId: string, sessionId: string): Promise<void> {
+/** Called in the same transaction that saves the session, after GPS stops. */
+export async function finalizeRecordedGpsDistance(database: SqlDatabase, ownerId: string, sessionId: string, metricVersion: 7 | 9 = 7): Promise<void> {
   const samples = await database.getAll<RecordedDistanceSample>(`
     SELECT p.timestamp_ms AS timestampMs, p.latitude, p.longitude,
       p.accuracy_meters AS accuracyMeters, p.speed_meters_per_second AS speedMetersPerSecond,
+      p.elapsed_realtime_ms AS elapsedRealtimeMs, p.speed_accuracy_meters_per_second AS speedAccuracyMetersPerSecond,
       e.segment, e.edge_kind AS kind, e.distance_increment_meters AS distanceIncrementMeters
     FROM tracking_metric_edges e
     JOIN tracking_points p ON p.session_id = e.session_id AND p.timestamp_ms = e.observation_timestamp_ms
     WHERE e.owner_id = ? AND e.session_id = ?
     ORDER BY e.observation_timestamp_ms`, [ownerId, sessionId]);
-  const increments = calibratedRecordedIncrements(samples);
+  const increments = metricVersion === 9 ? finalizeGnssIncrements(samples) : calibratedRecordedIncrements(samples);
   if (increments.every((increment, index) => increment === samples[index].distanceIncrementMeters)) return;
   let total = 0;
   const updates = increments.map((increment, index) => {
@@ -156,10 +205,14 @@ export function persistLocationBatch(locations: Location.LocationObject[], now =
       row.metric_version ??= 1;
       const previousCheckpoint = row.checkpoint_at_ms;
       const segments = JSON.parse(row.segments_json) as RecordingSegment[];
-      const persistedPoints = await scoped.getAll<SavedPoint>(row.metric_version >= 2
-        ? 'SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second FROM tracking_points WHERE session_id = ? ORDER BY timestamp_ms DESC LIMIT 1'
-        : 'SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second FROM tracking_points WHERE session_id = ? ORDER BY timestamp_ms', [row.id]);
+      const persistedPoints = await scoped.getAll<SavedTrackPoint>(row.metric_version >= 2
+        ? 'SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second, elapsed_realtime_ms, speed_accuracy_meters_per_second, gnss_calibration_json FROM tracking_points WHERE session_id = ? ORDER BY timestamp_ms DESC LIMIT 1'
+        : 'SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second, elapsed_realtime_ms, speed_accuracy_meters_per_second FROM tracking_points WHERE session_id = ? ORDER BY timestamp_ms', [row.id]);
       let track = restoreRouteState(persistedPoints, row.distance_meters ?? 0, row.metric_version);
+      const savedCalibration = persistedPoints.at(-1)?.gnss_calibration_json;
+      let gnssCalibration: GnssLiveCalibration | null = row.metric_version !== 9 ? null
+        : savedCalibration ? JSON.parse(savedCalibration) as GnssLiveCalibration
+          : emptyGnssCalibration(track.distanceMeters);
       let lastCommittedTimestamp = persistedPoints.at(-1)?.timestamp_ms ?? null;
       let currentSegment = persistedPoints.at(-1)?.segment ?? null;
       const initialGps: GpsStateRow = await loadGpsState(scoped, row.owner_id, row.id) ?? { session_id: row.id, owner_id: row.owner_id, last_received_timestamp_ms: null, last_accepted_timestamp_ms: null, accuracy_meters: null, quality_state: 'acquiring', reason_codes_json: '["awaiting_first_fix"]', task_error_code: null, task_error_count: 0, accept_until_ms: null, updated_at_ms: now };
@@ -172,7 +225,7 @@ export function persistLocationBatch(locations: Location.LocationObject[], now =
       let acceptedAny = false;
 
       for (const location of [...locations].sort((a, b) => a.timestamp - b.timestamp)) {
-        const point: TrackPoint = { latitude: location.coords.latitude, longitude: location.coords.longitude, accuracyMeters: location.coords.accuracy, speedMetersPerSecond: location.coords.speed, timestampMs: location.timestamp };
+        const point = trackPointFromLocation(location);
         const previousReceived = lastReceived;
         lastReceived = Math.max(lastReceived ?? Number.NEGATIVE_INFINITY, point.timestampMs);
         const locationDiagnostics = { atMs: now, kind: 'location' as const, sessionStartedAtMs: segments[0]?.startedAtMs, observationTimestampMs: point.timestampMs, processingTimestampMs: now, deliveryIntervalMs: previousReceived === null ? null : Math.max(0, point.timestampMs - previousReceived), processingDelayMs: Math.max(0, now - point.timestampMs), accuracyMeters: point.accuracyMeters, speedMetersPerSecond: Number.isFinite(location.coords.speed ?? NaN) ? location.coords.speed : null, headingDegrees: Number.isFinite(location.coords.heading ?? NaN) ? location.coords.heading : null, hasSpeed: location.coords.speed !== null && location.coords.speed !== undefined, hasHeading: location.coords.heading !== null && location.coords.heading !== undefined, mocked: 'mocked' in location ? Boolean((location as Location.LocationObject & { mocked?: boolean }).mocked) : null };
@@ -190,7 +243,7 @@ export function persistLocationBatch(locations: Location.LocationObject[], now =
         const segment = recordingSegmentAt(segments, point.timestampMs);
         const effectiveCutoff = runtimeCutoffs.get(row.id)?.cutoffMs ?? binding.cutoff_ms ?? initialGps.accept_until_ms;
         if (segment === null || (effectiveCutoff !== null && point.timestampMs > effectiveCutoff)) { lastRejectedReason = 'outside_recording_segment'; rejectDiagnostic(lastRejectedReason); continue; }
-        const duplicate = await scoped.getFirst<SavedPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second FROM tracking_points WHERE session_id = ? AND timestamp_ms = ?', [row.id, point.timestampMs]);
+        const duplicate = await scoped.getFirst<SavedTrackPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second, elapsed_realtime_ms, speed_accuracy_meters_per_second FROM tracking_points WHERE session_id = ? AND timestamp_ms = ?', [row.id, point.timestampMs]);
         if (duplicate) { lastRejectedReason = duplicate.latitude === point.latitude && duplicate.longitude === point.longitude ? 'duplicate' : 'duplicate_timestamp_conflict'; rejectDiagnostic(lastRejectedReason); continue; }
         if (lastCommittedTimestamp !== null && point.timestampMs <= lastCommittedTimestamp) { lastRejectedReason = 'out_of_order'; rejectDiagnostic(lastRejectedReason); continue; }
         if (currentSegment !== null && currentSegment !== segment) track = breakTrackSegment(track);
@@ -198,11 +251,32 @@ export function persistLocationBatch(locations: Location.LocationObject[], now =
         const previousAnchor = track.lastPoint;
         const rawDisplacementMeters = previousAnchor ? trackPointDistanceMeters(previousAnchor, point) : null;
         const acceptanceThresholdMeters = movementAcceptanceThresholdMeters(previousAnchor?.accuracyMeters ?? null, point.accuracyMeters, row.metric_version);
+        const distanceBefore = track.distanceMeters;
         const result = acceptTrackPoint(track, point, now, row.metric_version);
         track = result.state;
+        if (result.accepted && gnssCalibration) {
+          let calibrationFixes: TrackPoint[] | null = null;
+          if (result.distanceMethod === 'native_speed' && result.distanceIncrementMeters > 0 && gnssCalibrationDue(gnssCalibration, point.timestampMs)) {
+            const recentFixes = await scoped.getAll<SavedTrackPoint>(`
+              SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second,
+                elapsed_realtime_ms, speed_accuracy_meters_per_second
+              FROM tracking_points
+              WHERE session_id = ? AND segment = ? AND timestamp_ms >= ? AND timestamp_ms < ?
+              ORDER BY timestamp_ms DESC LIMIT 350`, [row.id, segment, point.timestampMs - GNSS_CALIBRATION_LOOKBACK_MS, point.timestampMs]);
+            calibrationFixes = recentFixes.reverse().map(restoreTrackPoint);
+            calibrationFixes.push(point);
+          }
+          const update = advanceGnssCalibration(gnssCalibration, result.reason === 'accepted' ? previousAnchor : null, point, result.distanceIncrementMeters, distanceBefore, calibrationFixes);
+          const delta = update.increment - result.distanceIncrementMeters;
+          gnssCalibration = update.calibration;
+          result.distanceIncrementMeters = update.increment;
+          track.distanceMeters = distanceBefore + update.increment;
+          const latest = track.recent.at(-1);
+          if (latest) latest.distanceMeters += delta;
+        }
         const appliedThreshold = result.distanceMethod === 'native_speed' ? 0 : acceptanceThresholdMeters;
         if (!result.accepted) { lastRejectedReason = result.reason; diagnostics.push({ ...locationDiagnostics, accepted: false, rejectionReason: result.reason, rawDisplacementMeters, acceptanceThresholdMeters: appliedThreshold, distanceMethod: result.distanceMethod, committedDistanceIncrementMeters: 0, cumulativeDistanceMeters: track.distanceMeters }); continue; }
-        const inserted = await scoped.run('INSERT INTO tracking_points (id, session_id, timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, timestamp_ms) DO NOTHING', [`${row.id}:${point.timestampMs}`, row.id, point.timestampMs, point.latitude, point.longitude, point.accuracyMeters ?? -1, segment, Number.isFinite(point.speedMetersPerSecond) ? point.speedMetersPerSecond! : null]);
+        const inserted = await scoped.run('INSERT INTO tracking_points (id, session_id, timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second, elapsed_realtime_ms, speed_accuracy_meters_per_second, gnss_calibration_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, timestamp_ms) DO NOTHING', [`${row.id}:${point.timestampMs}`, row.id, point.timestampMs, point.latitude, point.longitude, point.accuracyMeters ?? -1, segment, Number.isFinite(point.speedMetersPerSecond) ? point.speedMetersPerSecond! : null, Number.isFinite(point.elapsedRealtimeMs) ? point.elapsedRealtimeMs! : null, Number.isFinite(point.speedAccuracyMetersPerSecond) ? point.speedAccuracyMetersPerSecond! : null, gnssCalibration ? JSON.stringify(gnssCalibration) : null]);
         if (inserted.changes === 0) { lastRejectedReason = 'duplicate'; rejectDiagnostic(lastRejectedReason); continue; }
         lastCommittedTimestamp = point.timestampMs;
         lastAccepted = point.timestampMs;
@@ -230,6 +304,9 @@ export function persistLocationBatch(locations: Location.LocationObject[], now =
       if (row.state === 'recording') guidedSession = { id: row.id, owner_id: row.owner_id, state: row.state, prescription_json: row.prescription_json, segments_json: row.segments_json, checkpoint_at_ms: previousCheckpoint };
     });
   }).then(async () => {
+    if (outcome.acceptedEvidence && diagnosticOwnerId && diagnosticSessionId) {
+      for (const listener of routeListeners) listener(diagnosticOwnerId, diagnosticSessionId);
+    }
     if (diagnosticOwnerId && diagnosticSessionId) for (const event of diagnostics) recordGpsDiagnostic(diagnosticOwnerId, diagnosticSessionId, event);
     if (guidedSession) {
       const database = await openAppDatabase();
@@ -247,7 +324,7 @@ async function reconcileEvidenceAtCutoff(database: SqlDatabase, row: ActiveRow, 
     await database.run('DELETE FROM tracking_metric_edges WHERE owner_id = ? AND session_id = ? AND observation_timestamp_ms > ?', [ownerId, row.id, cutoffMs]);
     await database.run('DELETE FROM tracking_km_splits WHERE owner_id = ? AND session_id = ?', [ownerId, row.id]);
     const edge = await database.getFirst<{ cumulative_distance_meters: number }>('SELECT cumulative_distance_meters FROM tracking_metric_edges WHERE owner_id = ? AND session_id = ? ORDER BY observation_timestamp_ms DESC LIMIT 1', [ownerId, row.id]);
-    const point = await database.getFirst<SavedPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second FROM tracking_points WHERE session_id = ? ORDER BY timestamp_ms DESC LIMIT 1', [row.id]);
+    const point = await database.getFirst<SavedTrackPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second, elapsed_realtime_ms, speed_accuracy_meters_per_second, gnss_calibration_json FROM tracking_points WHERE session_id = ? ORDER BY timestamp_ms DESC LIMIT 1', [row.id]);
     const distance = edge?.cumulative_distance_meters ?? 0;
     await database.run('UPDATE tracking_sessions SET distance_meters = ?, checkpoint_at_ms = ? WHERE id = ? AND owner_id = ?', [distance, cutoffMs, row.id, ownerId]);
     const gps = await loadGpsState(database, ownerId, row.id);
@@ -317,7 +394,7 @@ export function confirmGpsResume(sessionId: string, ownerId: string, generation:
         || binding.trusted_anchor_latitude !== anchor.latitude
         || binding.trusted_anchor_longitude !== anchor.longitude
         || binding.trusted_anchor_accuracy_meters !== anchor.accuracyMeters) throw new Error('resume_confirmation_anchor_mismatch');
-      const persistedAnchor = await scoped.getFirst<SavedPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second FROM tracking_points WHERE session_id = ? AND timestamp_ms = ?', [sessionId, anchor.timestampMs]);
+      const persistedAnchor = await scoped.getFirst<SavedTrackPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second, elapsed_realtime_ms, speed_accuracy_meters_per_second FROM tracking_points WHERE session_id = ? AND timestamp_ms = ?', [sessionId, anchor.timestampMs]);
       if (!persistedAnchor || persistedAnchor.latitude !== anchor.latitude || persistedAnchor.longitude !== anchor.longitude || persistedAnchor.accuracy_meters !== (anchor.accuracyMeters ?? -1)) throw new Error('resume_confirmation_anchor_missing');
       await updateActiveGpsBinding(scoped, binding, bindingUpdate(binding, {
         resume_state: 'confirmed', resume_distance_meters: null, quarantine_state: 'ready', updated_at_ms: now,
@@ -375,7 +452,7 @@ export function compensateGpsResumeFailure(sessionId: string, ownerId: string, g
       const edge = row.metric_version >= 2
         ? await scoped.getFirst<{ cumulative_distance_meters: number }>('SELECT cumulative_distance_meters FROM tracking_metric_edges WHERE owner_id = ? AND session_id = ? ORDER BY observation_timestamp_ms DESC LIMIT 1', [ownerId, sessionId])
         : null;
-      const point = await scoped.getFirst<SavedPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second FROM tracking_points WHERE session_id = ? ORDER BY timestamp_ms DESC LIMIT 1', [sessionId]);
+      const point = await scoped.getFirst<SavedTrackPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second, elapsed_realtime_ms, speed_accuracy_meters_per_second, gnss_calibration_json FROM tracking_points WHERE session_id = ? ORDER BY timestamp_ms DESC LIMIT 1', [sessionId]);
       // V1 route-point capture was not complete enough to reconstruct an
       // authoritative distance. Restore the durable pre-resume checkpoint.
       const reconciledDistance = row.metric_version < 2

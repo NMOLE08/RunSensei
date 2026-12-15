@@ -79,6 +79,8 @@ function verifyParts(expected: ActivityArchivePart[], actual: { part_index: numb
 
 /** Upload and read back a saved recording before any caller may evict it locally. */
 export async function archiveSavedActivity(db: SqlDatabase, ownerId: string, activityId: string): Promise<{ summary: ActivityArchiveSummary; parts: ActivityArchivePart[] }> {
+  const deleted = await db.getFirst<{ activity_id: string }>('SELECT activity_id FROM tracking_activity_deletions WHERE owner_id = ? AND activity_id = ?', [ownerId, activityId]);
+  if (deleted) throw new Error('Deleted activity cannot be archived again');
   const local = await captureSavedActivity(db, ownerId, activityId);
   const existing = await archiveMetadata(ownerId, activityId);
   if (!existing) {
@@ -123,8 +125,28 @@ export async function readArchivedActivity(ownerId: string, activityId: string):
 
 /** Remove the published marker first so the owner's part-delete policy opens. */
 export async function deleteArchivedActivity(ownerId: string, activityId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_own_activity_archive', { p_expected_owner: ownerId, p_activity_id: activityId });
+  if (error) throw error;
+}
+
+/** Used only after the deletion tombstone is durably published to the account backup. */
+export async function deleteArchivedActivityLegacy(ownerId: string, activityId: string): Promise<void> {
+  const initial = await supabase.auth.getUser();
+  if (initial.error || initial.data.user?.id !== ownerId) throw new Error('Authenticated account changed before archive deletion');
+  const existing = await archiveMetadata(ownerId, activityId);
   const { error: metadataError } = await supabase.from('account_activity_archives').delete().eq('user_id', ownerId).eq('activity_id', activityId);
   if (metadataError) throw metadataError;
   const { error: partsError } = await supabase.from('account_activity_archive_parts').delete().eq('user_id', ownerId).eq('activity_id', activityId);
   if (partsError) throw partsError;
+  const current = await supabase.auth.getUser();
+  if (current.error || current.data.user?.id !== ownerId) throw new Error('Authenticated account changed during archive deletion');
+  const remaining = await archiveMetadata(ownerId, activityId);
+  if (remaining) throw new Error('Archive metadata remains after deletion');
+  if (existing && !remaining) return;
+  const parts = await readParts(ownerId, activityId);
+  if (parts.length) throw new Error('Archive parts remain after deletion');
+}
+
+export function isArchiveDeleteRpcUnavailable(error: unknown): boolean {
+  return !!error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === 'PGRST202';
 }

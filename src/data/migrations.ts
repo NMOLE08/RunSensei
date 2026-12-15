@@ -166,6 +166,23 @@ migrations.push({ version: 32, statements: [
   `ALTER TABLE tracking_points ADD COLUMN speed_meters_per_second REAL`,
 ] });
 
+migrations.push({ version: 33, statements: [
+  `ALTER TABLE tracking_points ADD COLUMN elapsed_realtime_ms REAL`,
+  `ALTER TABLE tracking_points ADD COLUMN speed_accuracy_meters_per_second REAL`,
+  `ALTER TABLE tracking_points ADD COLUMN gnss_calibration_json TEXT`,
+] });
+
+migrations.push({ version: 34, statements: [
+  // A durable owner scoped tombstone prevents a deleted recording from coming
+  // back through a stale account backup or a delayed archive retry.
+  `CREATE TABLE IF NOT EXISTS tracking_activity_deletions (owner_id TEXT NOT NULL, activity_id TEXT NOT NULL, deleted_at TEXT NOT NULL, PRIMARY KEY(owner_id, activity_id))`,
+  `CREATE INDEX IF NOT EXISTS idx_tracking_activity_deletions_owner ON tracking_activity_deletions(owner_id, deleted_at)`,
+] });
+migrations.push({ version: 35, statements: [
+  `ALTER TABLE tracking_activity_deletions ADD COLUMN backup_synced_at TEXT`,
+  `ALTER TABLE tracking_activity_deletions ADD COLUMN archive_deleted_at TEXT`,
+] });
+
 async function upgradeChatTranscripts(database: SqlDatabase): Promise<void> {
   const columns = await database.getAll<{ name: string }>('PRAGMA table_info(chat_conversations)');
   // Some development builds already normalized version 30 without this column.

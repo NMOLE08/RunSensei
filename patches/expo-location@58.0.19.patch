@@ -1,18 +1,69 @@
 diff --git a/android/src/main/java/expo/modules/location/LocationModule.kt b/android/src/main/java/expo/modules/location/LocationModule.kt
-index 8088ec6c731a4f07efbbe9724d19211e8c4b2ff6..c0c95abe042d34bd3f301ccaf4bd819d03f0f5f7 100644
 --- a/android/src/main/java/expo/modules/location/LocationModule.kt
 +++ b/android/src/main/java/expo/modules/location/LocationModule.kt
-@@ -18,6 +18,9 @@ import android.location.Geocoder
+@@ -16,9 +16,14 @@
+ import android.location.Address
+ import android.location.Geocoder
  import android.location.Location
++import android.location.LocationListener
  import android.location.LocationManager
  import android.os.Build
 +import android.os.CancellationSignal
 +import android.os.Handler
 +import androidx.core.content.ContextCompat
  import android.os.Looper
++import android.os.SystemClock
  import android.util.Log
  import androidx.core.app.ActivityCompat
-@@ -490,6 +493,10 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
+ import androidx.core.location.LocationManagerCompat
+@@ -69,6 +74,7 @@
+ import kotlinx.coroutines.suspendCancellableCoroutine
+ import kotlinx.coroutines.withContext
+ import java.util.Locale
++import java.util.concurrent.ConcurrentHashMap
+ import kotlin.coroutines.resume
+ import kotlin.coroutines.resumeWithException
+ import kotlin.coroutines.suspendCoroutine
+@@ -77,6 +83,7 @@
+ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
+   private var mGeofield: GeomagneticField? = null
+   private val mLocationCallbacks = HashMap<Int, LocationCallback>()
++  private val directGnssWatches = ConcurrentHashMap<Int, LocationListener>()
+   private val mLocationRequests = HashMap<Int, LocationRequest>()
+   private var mPendingLocationRequests = ArrayList<LocationActivityResultListener>()
+   private lateinit var mContext: Context
+@@ -228,6 +235,10 @@
+         promise.reject(LocationUnauthorizedException())
+         return@AsyncFunction
+       }
++      if (options.directGnss) {
++        startDirectGnssWatch(watchId, options, promise)
++        return@AsyncFunction
++      }
+
+       val locationRequest = LocationHelpers.prepareLocationRequest(options)
+       val showUserSettingsDialog = options.mayShowUserSettingsDialog
+@@ -259,6 +270,10 @@
+     }
+
+     AsyncFunction("removeWatchAsync") { watchId: Int ->
++      directGnssWatches.remove(watchId)?.let { listener ->
++        gpsManager().removeUpdates(listener)
++        return@AsyncFunction
++      }
+       // Motion activity does not require location permissions - check it first.
+       if (mMotionActivityWatchIds.contains(watchId)) {
+         mMotionActivityWatchIds.remove(watchId)
+@@ -390,6 +405,8 @@
+     }
+
+     OnDestroy {
++      directGnssWatches.values.forEach { gpsManager().removeUpdates(it) }
++      directGnssWatches.clear()
+       stopWatching()
+       stopHeadingWatch()
+       stopMotionActivityWatch()
+@@ -490,6 +507,10 @@
        promise.reject(LocationUnauthorizedException())
        return
      }
@@ -23,7 +74,41 @@ index 8088ec6c731a4f07efbbe9724d19211e8c4b2ff6..c0c95abe042d34bd3f301ccaf4bd819d
      if (LocationHelpers.hasNetworkProviderEnabled(mContext) || !showUserSettingsDialog) {
        LocationHelpers.requestSingleLocation(mLocationProvider, currentLocationRequest, promise)
      } else {
-@@ -508,6 +515,37 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
+@@ -505,9 +526,71 @@
+           }
+         }
+       )
++    }
++  }
++
++  private fun gpsManager() = mContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
++
++  private fun startDirectGnssWatch(watchId: Int, options: LocationOptions, promise: Promise) {
++    if (ContextCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
++      promise.reject(LocationUnauthorizedException())
++      return
++    }
++    val manager = gpsManager()
++    if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
++      promise.reject(LocationSettingsUnsatisfiedException())
++      return
++    }
++
++    val startNanos = SystemClock.elapsedRealtimeNanos()
++    val emulator = Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish" || Build.PRODUCT.startsWith("sdk_")
++    val listener = LocationListener { fix ->
++      if (directGnssWatches.containsKey(watchId) && fix.provider == LocationManager.GPS_PROVIDER &&
++        fix.elapsedRealtimeNanos >= startNanos && SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos <= 15_000_000_000L) {
++        sendLocationResponse(watchId, LocationResponse(fix), directGps = true, emulator = emulator)
++      }
++    }
++    directGnssWatches[watchId] = listener
++    try {
++      manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, options.timeInterval ?: 1000L, 0f, listener, Looper.getMainLooper())
++      promise.resolve()
++    } catch (error: RuntimeException) {
++      directGnssWatches.remove(watchId)
++      promise.reject(LocationRequestRejectedException(error))
      }
    }
 
@@ -32,7 +117,7 @@ index 8088ec6c731a4f07efbbe9724d19211e8c4b2ff6..c0c95abe042d34bd3f301ccaf4bd819d
 +      promise.reject(LocationUnauthorizedException())
 +      return
 +    }
-+    val manager = mContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
++    val manager = gpsManager()
 +    if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
 +      promise.reject(LocationSettingsUnsatisfiedException())
 +      return
@@ -61,6 +146,21 @@ index 8088ec6c731a4f07efbbe9724d19211e8c4b2ff6..c0c95abe042d34bd3f301ccaf4bd819d
    fun requestLocationUpdates(locationRequest: LocationRequest, requestId: Int?, callbacks: LocationRequestCallbacks) {
      val locationProvider: FusedLocationProviderClient = mLocationProvider
 
+@@ -673,9 +756,12 @@
+     }
+   }
+
+-  internal fun sendLocationResponse(watchId: Int, response: LocationResponse) {
++  internal fun sendLocationResponse(watchId: Int, response: LocationResponse, directGps: Boolean = false, emulator: Boolean = false) {
+     val responseBundle = bundleOf()
+-    responseBundle.putBundle("location", response.toBundle())
++    responseBundle.putBundle("location", response.toBundle().apply {
++      if (directGps) putBoolean("directGps", true)
++      if (emulator) putBoolean("emulatedGps", true)
++    })
+     responseBundle.putInt("watchId", watchId)
+     sendEvent(LOCATION_EVENT_NAME, responseBundle)
+   }
 diff --git a/android/src/main/java/expo/modules/location/records/LocationArguments.kt b/android/src/main/java/expo/modules/location/records/LocationArguments.kt
 index 870a3175da5cccd76a51a60117a58a3972a711b8..16dd645f451797181726fd9331780b58068ca5b6 100644
 --- a/android/src/main/java/expo/modules/location/records/LocationArguments.kt
@@ -94,18 +194,71 @@ index 870a3175da5cccd76a51a60117a58a3972a711b8..16dd645f451797181726fd9331780b58
      "deferredUpdatesInterval" to deferredUpdatesInterval,
      "deferredUpdatesTimeout" to deferredUpdatesTimeout
 diff --git a/android/src/main/java/expo/modules/location/records/LocationResults.kt b/android/src/main/java/expo/modules/location/records/LocationResults.kt
-index a838c799b1e1d37fe8d6e29179f7287ad668f705..70898f5d0388eb7f6d2e5c2f48c69e1178e1e10c 100644
 --- a/android/src/main/java/expo/modules/location/records/LocationResults.kt
 +++ b/android/src/main/java/expo/modules/location/records/LocationResults.kt
-@@ -154,7 +154,7 @@ internal class LocationObjectCoords(
+@@ -2,6 +2,7 @@
+
+ import android.location.Address
+ import android.location.Location
++import android.location.LocationManager
+ import android.os.BaseBundle
+ import android.os.Build
+ import android.os.Bundle
+@@ -104,11 +105,13 @@
+ internal class LocationResponse(
+   @Field var coords: LocationObjectCoords? = null,
+   @Field var timestamp: Double? = null,
+-  @Field var mocked: Boolean? = null
++  @Field var mocked: Boolean? = null,
++  @Field var gpsElapsedRealtimeMs: Double? = null
+ ) : Record, Serializable {
+   constructor(location: Location) : this(
+     coords = LocationObjectCoords(location),
+     timestamp = location.time.toDouble(),
++    gpsElapsedRealtimeMs = (location.elapsedRealtimeNanos / 1000000.0).takeIf { location.provider == LocationManager.GPS_PROVIDER },
+     mocked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+       location.isMock
+     } else {
+@@ -130,6 +133,7 @@
+   private fun BaseBundle.putLocationResponseFields() {
+     timestamp?.let { putDouble("timestamp", it) }
+     mocked?.let { putBoolean("mocked", it) }
++    gpsElapsedRealtimeMs?.let { putDouble("gpsElapsedRealtimeMs", it) }
+   }
+ }
+
+@@ -141,7 +145,8 @@
+   @Field var accuracy: Double? = null,
+   @Field var altitudeAccuracy: Double? = null,
+   @Field var heading: Double? = null,
+-  @Field var speed: Double? = null
++  @Field var speed: Double? = null,
++  @Field var gpsSpeedAccuracy: Double? = null
+ ) : Record, Serializable {
+   constructor(location: Location) : this(
+     latitude = location.latitude,
+@@ -154,7 +159,12 @@
        null
      },
      heading = location.bearing.toDouble(),
 -    speed = location.speed.toDouble()
-+    speed = location.speed.toDouble().takeIf { location.provider != android.location.LocationManager.GPS_PROVIDER || location.hasSpeed() }
++    speed = location.speed.toDouble().takeIf { location.provider != LocationManager.GPS_PROVIDER || location.hasSpeed() },
++    gpsSpeedAccuracy = if (location.provider == LocationManager.GPS_PROVIDER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasSpeedAccuracy()) {
++      location.speedAccuracyMetersPerSecond.toDouble()
++    } else {
++      null
++    }
    )
 
    internal fun toBundle() = Bundle().apply {
+@@ -173,6 +183,7 @@
+     altitudeAccuracy?.let { putDouble("altitudeAccuracy", it) }
+     heading?.let { putDouble("heading", it) }
+     speed?.let { putDouble("speed", it) }
++    gpsSpeedAccuracy?.let { putDouble("gpsSpeedAccuracy", it) }
+   }
+ }
+
 diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 index 5af00e2a42bef7ed033a31a311db991f9da386a4..2454da982832bbe7db4276c82ca0b171ba3e3400 100644
 --- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt

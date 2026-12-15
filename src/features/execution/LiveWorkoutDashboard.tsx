@@ -72,7 +72,7 @@ export const LiveWorkoutDashboard = memo(function LiveWorkoutDashboard({ metrics
 });
 
 /** Completed height compares speed; the outlined live column fills only as distance is recorded. */
-const LiveSplitComparison = memo(function LiveSplitComparison({ metrics, timerOnly, operation, units }: Pick<LiveWorkoutDashboardProps, 'metrics' | 'timerOnly' | 'operation'> & { units: UnitSystem }) {
+export const LiveSplitComparison = memo(function LiveSplitComparison({ metrics, timerOnly, operation, units }: Pick<LiveWorkoutDashboardProps, 'metrics' | 'timerOnly' | 'operation'> & { units: UnitSystem }) {
   const { fontScale } = useWindowDimensions();
   const columnSize = { width: 44 * Math.min(fontScale, 2) };
   const recent = recentCompletedSplits(metrics.completedKmSplits);

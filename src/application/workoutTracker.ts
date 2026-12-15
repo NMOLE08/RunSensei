@@ -3,7 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { openAppDatabase } from '@/data/expoSqliteDatabase';
 import type { SqlDatabase } from '@/data/database';
 import { migrate } from '@/data/migrations';
-import { acceptTrackPoint, breakTrackSegment, emptyTrack, type TrackPoint, type TrackState } from '@/domain/tracking/metrics';
+import { acceptTrackPoint, breakTrackSegment, emptyTrack, type TrackState } from '@/domain/tracking/metrics';
 import { assertValidRecordingTimeline, transitionSession, type RecordingSegment, type TrackingMetricVersion, type TrainingSession } from '@/domain/tracking/session';
 import type { CompletedKmSplit, MetricEdgeEvidence, MetricsRefreshHealth, MetricsRefreshStage, PersistedGpsQuality } from '@/domain/tracking/liveRunMetrics';
 import { loadActiveGpsBinding, loadGpsState, loadKmSplits, loadLiveMetricEdges, qualityFromRow } from '@/data/trackingMetricsRepository';
@@ -12,10 +12,9 @@ import { trackerOnly } from '@/config/productMode';
 import { retainPendingResearchCheckin } from './researchCheckin';
 import { recordGpsDiagnostic } from './gpsDiagnostics';
 import { palette } from '@/design/tokens';
-import { acquireGpsSessionBinding, activateGpsPipelineAnchor, BACKGROUND_GPS_TASK, commitGpsResume, compensateGpsResumeFailure, confirmGpsResume, finalizeRecordedGpsDistance, flushGpsWrites, loadGpsSessionBindingForOwner, loadPendingGpsAccountTransition, markGpsAccountTransitionPending, markGpsResumeRecoveryRequired, persistLocationBatch, releaseGpsSessionBinding, restoreRouteState, serializeGpsWrite, setGpsBindingLifecycle, setGpsRecordingCutoff, type TrustedPipelineAnchor } from './backgroundGpsTask';
+import { acquireGpsSessionBinding, activateGpsPipelineAnchor, BACKGROUND_GPS_TASK, commitGpsResume, compensateGpsResumeFailure, confirmGpsResume, finalizeRecordedGpsDistance, flushGpsWrites, loadGpsSessionBindingForOwner, loadPendingGpsAccountTransition, markGpsAccountTransitionPending, markGpsResumeRecoveryRequired, persistLocationBatch, releaseGpsSessionBinding, restoreRouteState, serializeGpsWrite, setGpsBindingLifecycle, setGpsRecordingCutoff, trackPointFromLocation, type SavedTrackPoint, type TrustedPipelineAnchor } from './backgroundGpsTask';
 
 type SavedRow = { id: string; owner_id: string; planned_session_id: string | null; revision_id: string | null; prescription_json: string | null; mode: 'run' | 'walk'; state: TrainingSession['status']; started_at_ms: number; ended_at_ms: number | null; checkpoint_at_ms: number; segments_json: string; distance_meters: number | null; status_reason: string | null; metric_version: TrackingMetricVersion };
-type SavedPoint = { timestamp_ms: number; latitude: number; longitude: number; accuracy_meters: number; segment: number; speed_meters_per_second?: number | null };
 export type TrackerSnapshot = { session: TrainingSession; revisionId: string | null; track: TrackState; metricEdges: readonly MetricEdgeEvidence[] | null; completedKmSplits: readonly CompletedKmSplit[] | null; gpsQuality: PersistedGpsQuality; refreshHealth: MetricsRefreshHealth; timerOnly: boolean; message: string | null; researchCheckIn?: { blockId: string; assignmentId: string } };
 let current: TrackerSnapshot | null = null;
 let busy = false;
@@ -68,8 +67,8 @@ function checkpoint(snapshot: TrackerSnapshot): Promise<void> {
       } else {
         await scoped.run('UPDATE tracking_sessions SET state = ?, ended_at_ms = ?, checkpoint_at_ms = MAX(checkpoint_at_ms, ?), segments_json = ?, distance_meters = CASE WHEN distance_meters IS NULL THEN ? ELSE MAX(distance_meters, ?) END, status_reason = ? WHERE id = ? AND owner_id = ?', [s.status, s.endedAtMs, recordedAt, JSON.stringify(s.segments), s.distanceMeters, s.distanceMeters, snapshot.timerOnly ? 'timer_only' : 'gps', s.id, s.ownerId]);
       }
-      if (!snapshot.timerOnly && s.metricVersion === 7 && s.status === 'saved' && existing?.state === 'finishing') {
-        await finalizeRecordedGpsDistance(scoped, s.ownerId, s.id);
+      if (!snapshot.timerOnly && (s.metricVersion === 7 || s.metricVersion === 9) && s.status === 'saved' && existing?.state === 'finishing') {
+        await finalizeRecordedGpsDistance(scoped, s.ownerId, s.id, s.metricVersion);
       }
       if (snapshot.researchCheckIn && s.status === 'cancelled') await scoped.run('DELETE FROM research_pending_checkins WHERE owner_id = ? AND activity_id = ?', [s.ownerId, s.id]);
       else if (snapshot.researchCheckIn) await retainPendingResearchCheckin(scoped, s.ownerId, s.id, snapshot.researchCheckIn.blockId, snapshot.researchCheckIn.assignmentId, new Date(recordedAt).toISOString());
@@ -119,7 +118,6 @@ function startCheckpointTimer() {
   }, 5000);
 }
 
-function trackPoint(location: Location.LocationObject): TrackPoint { return { latitude: location.coords.latitude, longitude: location.coords.longitude, accuracyMeters: location.coords.accuracy, speedMetersPerSecond: location.coords.speed, timestampMs: location.timestamp }; }
 function trustedAnchor(location: Location.LocationObject): TrustedPipelineAnchor { return { timestampMs: location.timestamp, latitude: location.coords.latitude, longitude: location.coords.longitude, accuracyMeters: location.coords.accuracy }; }
 export function androidLocationPrecision(permission: Location.LocationPermissionResponse): 'precise' | 'approximate' | 'unknown' {
   if (permission.android?.accuracy === 'fine') return 'precise';
@@ -180,7 +178,7 @@ async function snapshotFromRow(row: SavedRow, message: string | null = null, hea
   const metricVersion = row.metric_version ?? 1;
   const session: TrainingSession = { id: row.id, ownerId: row.owner_id, plannedSessionId: row.planned_session_id, prescriptionSnapshot: row.prescription_json, mode: row.mode, status: row.state, startedAtMs: row.started_at_ms, endedAtMs: row.ended_at_ms, segments, distanceMeters: row.distance_meters, metricVersion };
   const segment = Math.max(0, segments.length - 1);
-  const points = await activeDatabase.getAll<SavedPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second FROM tracking_points WHERE session_id = ? AND segment = ? ORDER BY timestamp_ms DESC LIMIT 20', [row.id, segment]);
+  const points = await activeDatabase.getAll<SavedTrackPoint>('SELECT timestamp_ms, latitude, longitude, accuracy_meters, segment, speed_meters_per_second, elapsed_realtime_ms, speed_accuracy_meters_per_second FROM tracking_points WHERE session_id = ? AND segment = ? ORDER BY timestamp_ms DESC LIMIT 20', [row.id, segment]);
   const timerOnly = row.status_reason === 'timer_only';
   const [metricEdges, completedKmSplits, gpsRow] = metricVersion >= 2
     ? await Promise.all([loadLiveMetricEdges(activeDatabase, row.owner_id, row.id), loadKmSplits(activeDatabase, row.owner_id, row.id), loadGpsState(activeDatabase, row.owner_id, row.id)])
@@ -315,10 +313,10 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
       }
       fix = await Location.getCurrentPositionAsync(currentFixOptions(directGnss));
       if (Date.now() - fix.timestamp > 5000) throw new Error('A fresh GPS fix is not available yet. Move to an open area and try again.');
-      const acquired = acceptTrackPoint(emptyTrack(), trackPoint(fix), Date.now(), 2);
+      const acquired = acceptTrackPoint(emptyTrack(), trackPointFromLocation(fix), Date.now(), 2);
       if (!acquired.accepted) throw new Error('A reliable GPS fix is not available yet. Move to an open area and try again.');
     }
-    const ownerId = await getTrackerOwnerId(); const now = fix?.timestamp ?? Date.now(); const session = transitionSession({ id: `track-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, ownerId, plannedSessionId: input.sessionId ?? null, prescriptionSnapshot: input.prescription ?? null, mode: input.mode, status: 'preparing', startedAtMs: null, endedAtMs: null, segments: [], distanceMeters: null, metricVersion: directGnss ? 8 : 7 }, 'start', now);
+    const ownerId = await getTrackerOwnerId(); const now = fix?.timestamp ?? Date.now(); const session = transitionSession({ id: `track-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, ownerId, plannedSessionId: input.sessionId ?? null, prescriptionSnapshot: input.prescription ?? null, mode: input.mode, status: 'preparing', startedAtMs: null, endedAtMs: null, segments: [], distanceMeters: null, metricVersion: directGnss ? 9 : 7 }, 'start', now);
     refreshHealth = { status: 'current', lastAttemptMs: now, lastSuccessMs: now, snapshotCheckpointAtMs: now, snapshotAgeMs: 0, errorStage: null, errorCode: null };
     const approximateLocation = !timerOnly && locationPrecision === 'approximate';
     current = { session, revisionId: input.revisionId ?? null, track: emptyTrack(), metricEdges: [], completedKmSplits: [], gpsQuality: timerOnly ? { state: 'unavailable', reasonCodes: ['timer_only'], lastReceivedTimestampMs: null, lastAcceptedTimestampMs: null, accuracyMeters: null } : { state: 'acquiring', reasonCodes: ['awaiting_first_recorded_fix'], lastReceivedTimestampMs: null, lastAcceptedTimestampMs: null, accuracyMeters: null }, refreshHealth, timerOnly, message: timerOnly ? 'Timer only: distance is not recorded.' : approximateLocation ? 'Approximate location is enabled. Turn on Precise location in Android settings for more reliable distance and pace.' : null, ...(input.researchCheckIn ? { researchCheckIn: input.researchCheckIn } : {}) };
@@ -377,7 +375,7 @@ export async function resumeTracker(): Promise<void> {
     // Permission checks happen before durable Resume intent so a denied
     // permission cannot consume a generation or require compensation.
     await ensureLocationPipelinePermissions();
-    const useDirectGnss = persisted.session.metricVersion === 8;
+    const useDirectGnss = persisted.session.metricVersion >= 8;
     const anchorLocation = await Location.getCurrentPositionAsync(currentFixOptions(useDirectGnss));
     if (Date.now() - anchorLocation.timestamp > 5000) throw new Error('A fresh GPS fix is not available yet. Try Resume again.');
     const resumedAtMs = anchorLocation.timestamp;
@@ -430,7 +428,7 @@ export async function finishTracker(): Promise<TrackerSnapshot> {
       ? { ...current, session: transitionSession(current.session, 'save', Date.now()) }
       : current;
     await checkpoint(saved);
-    const finished = !saved.timerOnly && saved.session.metricVersion === 7
+    const finished = !saved.timerOnly && (saved.session.metricVersion === 7 || saved.session.metricVersion === 9)
       ? await loadTrackerSnapshot(saved.session.ownerId, saved.session.id) ?? saved
       : saved;
     if (!finished.timerOnly) await releaseGpsSessionBinding(finished.session.id, finished.session.ownerId);

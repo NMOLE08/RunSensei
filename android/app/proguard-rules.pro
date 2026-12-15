@@ -12,3 +12,7 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 
 # Add any project specific keep options here:
+# Room 2.5's class-only rule does not retain generated no-arg constructors in
+# R8 full mode; WorkManager creates these reflectively during app startup.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }

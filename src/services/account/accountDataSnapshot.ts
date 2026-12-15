@@ -13,7 +13,7 @@ const ownedTables = [
   'guided_cue_preferences', 'guided_cue_events', 'research_weekly_evidence',
   'research_training_episodes', 'tracking_metric_edges', 'tracking_km_splits',
   'tracking_gps_state', 'tracking_gps_diagnostic_sessions', 'tracking_gps_diagnostic_events',
-  'half_marathon_pathway_intents', 'prepared_plan_candidates',
+  'half_marathon_pathway_intents', 'prepared_plan_candidates', 'tracking_activity_deletions',
 ] as const;
 
 const inheritedTables = [
@@ -89,11 +89,36 @@ const restoreOrder = [
   'research_foundation_blocks', 'research_foundation_outcomes', 'research_foundation_decisions',
   'research_pending_checkins', 'research_guided_progress', 'guided_cue_preferences',
   'guided_cue_events', 'research_weekly_evidence', 'research_training_episodes',
-  'half_marathon_pathway_intents', 'prepared_plan_candidates', 'app_settings',
+  'half_marathon_pathway_intents', 'prepared_plan_candidates', 'tracking_activity_deletions', 'app_settings',
 ] as const;
 
 export async function restoreAccountSnapshot(db: SqlDatabase, value: unknown, ownerId: string): Promise<void> {
   const snapshot = validateAccountSnapshot(value, ownerId);
+  // Apply deletion intent before restoring any row. The cloud may contain a
+  // backup created before the deletion, but it must never resurrect that
+  // activity or its linked history/evidence once the tombstone is present.
+  const deleted = new Set((snapshot.tables.tracking_activity_deletions ?? []).map(row => String(row.activity_id)));
+  if (deleted.size) {
+    const withoutDeletedActivities: Record<string, SnapshotRow[]> = { ...snapshot.tables };
+    const activityRows: Record<string, (row: SnapshotRow) => boolean> = {
+      tracking_sessions: row => deleted.has(String(row.id)),
+      tracking_points: row => deleted.has(String(row.session_id)),
+      tracking_metric_edges: row => deleted.has(String(row.session_id)),
+      tracking_km_splits: row => deleted.has(String(row.session_id)),
+      tracking_gps_state: row => deleted.has(String(row.session_id)),
+      tracking_gps_diagnostic_sessions: row => deleted.has(String(row.session_id)),
+      tracking_gps_diagnostic_events: row => deleted.has(String(row.session_id)),
+      activity_logs: row => deleted.has(String(row.session_id)),
+      research_pending_checkins: row => deleted.has(String(row.activity_id)),
+      research_foundation_outcomes: row => deleted.has(String(row.activity_id).replace(/^tracking:/, '')),
+      research_guided_progress: row => deleted.has(String(row.tracking_session_id)),
+      guided_cue_events: row => deleted.has(String(row.session_id)),
+    };
+    for (const [table, isDeleted] of Object.entries(activityRows)) {
+      withoutDeletedActivities[table] = (withoutDeletedActivities[table] ?? []).filter(row => !isDeleted(row));
+    }
+    snapshot.tables = withoutDeletedActivities;
+  }
   const restore = async (writer: SqlDatabase) => {
     for (const table of restoreOrder) {
       const columns = await writer.getAll<{ name: string }>(`PRAGMA table_info(${table})`);

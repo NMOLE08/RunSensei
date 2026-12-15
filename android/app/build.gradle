@@ -82,6 +82,16 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 android {
+    def localMapsProperties = new Properties()
+    def localMapsPropertiesFile = rootProject.file("local.properties")
+    if (localMapsPropertiesFile.exists()) {
+        localMapsPropertiesFile.withInputStream { localMapsProperties.load(it) }
+    }
+    def mapsEnvFile = new File(projectRoot, ".env")
+    def mapsEnvKey = mapsEnvFile.isFile()
+        ? mapsEnvFile.readLines("UTF-8").find { it.startsWith("TORTO_ANDROID_MAPS_API_KEY=") }?.split("=", 2)?.last()?.trim()
+        : null
+    def tortoMapsApiKey = System.getenv("TORTO_ANDROID_MAPS_API_KEY") ?: mapsEnvKey ?: localMapsProperties.getProperty("tortoAndroidMapsApiKey", "")
     // Keep native intermediates near the short mapped project root on Windows.
     externalNativeBuild {
         cmake {
@@ -95,6 +105,7 @@ android {
 
     namespace 'com.aisensei.app'
     defaultConfig {
+        manifestPlaceholders = [tortoAndroidMapsApiKey: tortoMapsApiKey]
         applicationId 'com.aisensei.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion

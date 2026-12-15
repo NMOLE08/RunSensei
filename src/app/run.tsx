@@ -1,4 +1,4 @@
-import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
+import { useIsFocused, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,12 +11,14 @@ import { useTrackerUnits } from '@/features/tracker/useTrackerUnits';
 import { liveRunMetrics } from '@/application/liveRunMetrics';
 import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
 import { type TrackerUiOperation } from '@/domain/tracking/controls';
-import { LiveWorkoutControls, LiveWorkoutDashboard } from '@/features/execution/LiveWorkoutDashboard';
+import { MapWorkout } from '@/features/tracker/MapWorkout';
+import { useLiveRoute } from '@/features/tracker/useLiveRoute';
 import { LiveWorkoutScreen } from '@/features/execution/LiveWorkoutScreen';
 import { consumeCoachRun } from '@/application/coachRunIntent';
 
 export default function RunScreen() {
   const router = useRouter();
+  const focused = useIsFocused();
   const params = useLocalSearchParams<{ mode?: string; direct?: string; autostart?: string; researchBlockId?: string; assignmentId?: string }>();
   const { units } = useTrackerUnits();
   const [recovering, setRecovering] = useState(true);
@@ -54,16 +56,11 @@ export default function RunScreen() {
       : `/activity/${encodeURIComponent(saved.session.id)}` as Href);
   }, 'finishing');
   const discard = () => Alert.alert('Discard this recording?', 'The run will not appear in local History.', [{ text: 'Keep recording', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { void run(async () => { await discardTracker(); router.replace('/'); }, 'discarding'); } }]);
+  const route = useLiveRoute(tracker && !tracker.timerOnly ? tracker.session : null, focused);
   const metrics = tracker ? liveRunMetrics(tracker, now) : null;
   if (tracker && metrics) {
-    return <LiveWorkoutScreen key={tracker.session.id} controls={<View style={styles.recordingActions}>
-      <LiveWorkoutControls metrics={metrics} operation={workingAction} onPause={() => { void run(pauseTracker, 'pausing'); }} onResume={() => { void run(resumeTracker, 'resuming'); }} onFinish={() => { void finish(); }} />
-      {tracker.session.status !== 'recording' && <Pressable disabled={working} accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: working }} onPress={discard} style={({ pressed }) => [styles.discard, pressed && styles.discardPressed, working && styles.discardDisabled]}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>}
-    </View>}>
-      <LiveWorkoutDashboard metrics={metrics} units={units} timerOnly={tracker.timerOnly} operation={workingAction} onFinish={() => { void finish(); }} showControls={false} />
-      {tracker.message && <AppText accessibilityLiveRegion="polite" style={styles.liveMessage}>{tracker.message}</AppText>}
-      {error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
-    </LiveWorkoutScreen>;
+    return <MapWorkout key={tracker.session.id} metrics={metrics} units={units} timerOnly={tracker.timerOnly} operation={workingAction} segments={route} message={tracker.message} error={error}
+      onPause={() => { void run(pauseTracker, 'pausing'); }} onResume={() => { void run(resumeTracker, 'resuming'); }} onFinish={() => { void finish(); }} onDiscard={discard} />;
   }
   if (params.direct === '1') {
     return <LiveWorkoutScreen key="opening" controls={null}>
