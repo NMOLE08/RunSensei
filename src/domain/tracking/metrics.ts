@@ -1,3 +1,4 @@
+import { hybridDistanceEdge, hybridWindow } from './hybridDistance.ts';
 import type { TrackingMetricVersion } from './session';
 import { gnssDistanceEdge, gnssElapsedMs } from './gnssDistance.ts';
 import { wgs84Distance } from './wgs84.ts';
@@ -93,6 +94,18 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
   if (metricVersion === 1 && processingTimestampMs - point.timestampMs > GPS_FILTER.maxGapMs) return rejected('stale');
   if (state.lastValidObservationTimestampMs !== null && point.timestampMs <= state.lastValidObservationTimestampMs) return rejected(metricVersion === 1 ? 'stale' : 'out_of_order');
   let trendSpeed: number | null = null;
+  const previousObservation = metricVersion === 11 ? state.coordinateWindow?.at(-1) ?? state.lastPoint : null;
+  if (previousObservation) {
+    const intervalMs = gnssElapsedMs(previousObservation, point);
+    const positionUncertainty = Math.hypot(previousObservation.accuracyMeters ?? 0, pointAccuracy);
+    if (intervalMs > 0 && intervalMs <= 4000 &&
+      wgs84Distance(previousObservation, point) > GPS_FILTER.maxSpeedMetersPerSecond * intervalMs / 1000 + positionUncertainty) {
+      return rejected('jump');
+    }
+  }
+  if (metricVersion === 11) {
+    state = { ...state, coordinateWindow: hybridWindow(state.coordinateWindow ?? [], point) };
+  }
   if (metricVersion === 10) {
     const smoothed = smoothCoordinateFix(state.coordinateWindow ?? [], point);
     if (smoothed.jump) return rejected('jump');
@@ -107,6 +120,7 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
       ? gnssElapsedMs(state.lastPoint, point)
       : point.timestampMs - (state.lastValidObservationTimestampMs ?? state.lastPoint.timestampMs);
     const edge = metricVersion === 10 ? coordinateDistanceEdge(state.lastPoint, point, observedIntervalMs, trendSpeed)
+      : metricVersion === 11 ? hybridDistanceEdge(state.lastPoint, point, observedIntervalMs, state.coordinateWindow ?? [])
       : metricVersion === 9 ? gnssDistanceEdge(state.lastPoint, point, observedIntervalMs)
         : directGnssEdge(state.lastPoint, point);
     if (edge.reason === 'jump' || edge.reason === 'jitter') {

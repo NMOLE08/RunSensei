@@ -5,16 +5,19 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { acceptTrackPoint, emptyTrack } from '../src/domain/tracking/metrics.ts';
 import { estimateGpsDistance as defaultEstimator } from './estimate-gps-distance.mjs';
+import { replayAndroidFixes } from './replay-android-fixes.mjs';
 import { wgs84Distance } from './wgs84.mjs';
 
 const { values, positionals: [recordings, ...participants] } = parseArgs({
   allowPositionals: true,
-  options: { 'max-error': { type: 'string', default: '10' }, strict: { type: 'boolean' }, estimator: { type: 'string' }, 'direct-gnss': { type: 'boolean' } },
+  options: { 'max-error': { type: 'string', default: '10' }, strict: { type: 'boolean' }, estimator: { type: 'string' }, 'direct-gnss': { type: 'boolean' }, 'android-versions': { type: 'boolean' } },
 });
 const toleranceMeters = Number(values['max-error']);
+// Compare Android releases on unmodified fixes: --android-versions --direct-gnss --max-error 2 <recordings folder>
 if (!values['max-error'].trim() || !Number.isFinite(toleranceMeters) || toleranceMeters < 0) {
   throw new Error('--max-error must be a non-negative distance in meters');
 }
+if (values['android-versions'] && values.estimator) throw new Error('Choose --android-versions or --estimator');
 if (!recordings) throw new Error('Pass the path to the extracted PedROAM session recordings.');
 const estimateGpsDistance = values.estimator
   ? (await import(pathToFileURL(resolve(values.estimator)).href)).estimateGpsDistance
@@ -186,6 +189,7 @@ for (const participant of participants.length ? participants : ['P02', 'P04']) {
     latitude: Number(row.latitude),
     longitude: Number(row.longitude),
     speedMetersPerSecond: row.speed && Number.isFinite(Number(row.speed)) ? Number(row.speed) : null,
+    speedAccuracyMetersPerSecond: row.speedAccuracy && Number.isFinite(Number(row.speedAccuracy)) ? Number(row.speedAccuracy) : null,
     accuracyMeters: row.horizontalAccuracy && Number.isFinite(Number(row.horizontalAccuracy)) ? Number(row.horizontalAccuracy) : null,
   })).sort((a, b) => a.timestampMs - b.timestampMs);
   let pairedFixes;
@@ -207,6 +211,30 @@ for (const participant of participants.length ? participants : ['P02', 'P04']) {
     if (span.length < 2) continue;
     const start = span[0].timestampMs;
     const end = span.at(-1).timestampMs;
+    if (values['android-versions']) {
+      const source = directFixes ?? phone;
+      // Clip the reference at the first and last unmodified receiver timestamps.
+      // Synthesizing receiver fixes at a boundary could invent speed or movement.
+      const fixes = source.filter(point => point.timestampMs >= start && point.timestampMs <= end);
+      if (fixes.length < 2) continue;
+      if (!fixes.some(point => Number.isFinite(point.accuracyMeters))) {
+        throw new Error(`No recorded horizontal accuracy for ${participant}; cannot replay this provider as Android GPS`);
+      }
+      const referenceSpan = alignToReference(span, fixes[0].timestampMs, fixes.at(-1).timestampMs);
+      if (referenceSpan.length < 2) continue;
+      const referenceMeters = pathDistance(referenceSpan);
+      const row = { participant, provider: directFixes ? 'GPS' : 'SensorLogger', samples: fixes.length, referenceMeters: Number(referenceMeters.toFixed(2)) };
+      for (const version of [9, 10, 11]) {
+        const measured = replayAndroidFixes(fixes, version);
+        const savedError = measured.saved - referenceMeters;
+        const liveError = measured.live - referenceMeters;
+        row[`v${version}SavedError`] = Number(savedError.toFixed(2));
+        row[`v${version}LiveError`] = Number(liveError.toFixed(2));
+        if (version === 11 && (Math.abs(savedError) > toleranceMeters || Math.abs(liveError) > toleranceMeters)) failedPrototypeSpans++;
+      }
+      results.push(row);
+      continue;
+    }
     // The live filter must receive actual observations. The post-run estimator
     // can interpolate the reference boundaries without seeding the live filter.
     const samples = phone.filter(point => point.timestampMs >= start && point.timestampMs <= end);
