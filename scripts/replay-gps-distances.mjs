@@ -16,6 +16,7 @@ const { values } = parseArgs({ options: {
   'direct-gnss': { type: 'boolean' },
   'app-estimator': { type: 'boolean' },
   'gnss-estimator': { type: 'boolean' },
+  'coordinate-estimator': { type: 'boolean' },
   'direct-estimator': { type: 'boolean' },
   'short-route': { type: 'boolean' },
   distances: { type: 'string' },
@@ -26,10 +27,10 @@ const toleranceMeters = Number(values['max-error']);
 if (!values['max-error'].trim() || !Number.isFinite(toleranceMeters) || toleranceMeters < 0) {
   throw new Error('--max-error must be a non-negative distance in meters');
 }
-if ([values.estimator, values['app-estimator'], values['direct-estimator'], values['gnss-estimator']].filter(Boolean).length > 1) {
+if ([values.estimator, values['app-estimator'], values['direct-estimator'], values['gnss-estimator'], values['coordinate-estimator']].filter(Boolean).length > 1) {
   throw new Error('Choose one estimator');
 }
-const estimateGpsDistance = values['gnss-estimator'] ? gnssDistance : values['direct-estimator'] ? directDistance : values['app-estimator'] ? appDistance : values.estimator
+const estimateGpsDistance = values['coordinate-estimator'] ? coordinateDistance : values['gnss-estimator'] ? (points) => gnssDistance(points, 9) : values['direct-estimator'] ? directDistance : values['app-estimator'] ? appDistance : values.estimator
   ? (await import(pathToFileURL(resolve(values.estimator)).href)).estimateGpsDistance
   : defaultEstimator;
 if (typeof estimateGpsDistance !== 'function') throw new Error('Custom module must export estimateGpsDistance');
@@ -155,7 +156,7 @@ function androidFix(point) {
   };
 }
 
-function gnssDistance(points) {
+function gnssDistance(points, version = 9) {
   const samples = [];
   let state = emptyTrack();
   let calibration = emptyGnssCalibration(0);
@@ -165,25 +166,26 @@ function gnssDistance(points) {
     const fix = androidFix(point);
     if (!fix) continue;
     const previous = state.lastPoint;
-    const result = acceptTrackPoint(state, fix, fix.timestampMs, 9);
+    const result = acceptTrackPoint(state, fix, fix.timestampMs, version);
     state = result.state;
     if (!result.accepted) continue;
+    const anchor = state.lastPoint;
     let recent = null;
     if (result.distanceMethod === 'native_speed' && result.distanceIncrementMeters > 0 && gnssCalibrationDue(calibration, fix.timestampMs)) {
       while (firstRecent < samples.length && samples[firstRecent].timestampMs < fix.timestampMs - GNSS_CALIBRATION_LOOKBACK_MS) firstRecent += 1;
-      recent = [...samples.slice(Math.max(firstRecent, samples.length - 350)), fix];
+      recent = [...samples.slice(Math.max(firstRecent, samples.length - 350)), anchor];
     }
-    const update = advanceGnssCalibration(calibration, result.reason === 'accepted' ? previous : null, fix, result.distanceIncrementMeters, liveDistance, recent);
+    const update = advanceGnssCalibration(calibration, result.reason === 'accepted' ? previous : null, anchor, result.distanceIncrementMeters, liveDistance, recent, version === 9 || result.distanceMethod === 'native_speed');
     calibration = update.calibration;
     liveDistance += update.increment;
     samples.push({
-      ...fix,
+      ...anchor,
       segment: 0,
       kind: result.reason === 'first' ? 'anchor' : result.reason === 'gap' ? 'gap' : 'movement',
       distanceIncrementMeters: update.increment,
     });
   }
-  const increments = finalizeGnssIncrements(samples);
+  const increments = version === 9 ? finalizeGnssIncrements(samples) : samples.map(sample => sample.distanceIncrementMeters);
   const saved = increments.reduce((total, increment) => total + increment, 0);
   const finish = androidFix(points.at(-1));
   return {
@@ -191,7 +193,7 @@ function gnssDistance(points) {
     saved,
     recordedFixes: samples.length,
     finalizedFixes: increments.length,
-    reachedFinish: !!finish && samples.at(-1)?.timestampMs === finish.timestampMs,
+    reachedFinish: !!finish && (version === 9 ? samples.at(-1)?.timestampMs : state.lastValidObservationTimestampMs) === finish.timestampMs,
   };
 }
 
@@ -200,6 +202,10 @@ function directDistance(points) {
     const fix = androidFix(point);
     return fix ? acceptTrackPoint(state, fix, fix.timestampMs, 8).state : state;
   }, emptyTrack()).distanceMeters;
+}
+
+function coordinateDistance(points) {
+  return gnssDistance(points, 10);
 }
 
 function currentDistance(points) {
@@ -220,7 +226,7 @@ for (const original of selectedCourses) {
       const measured = estimateGpsDistance(points, chord);
       const { user, system } = process.cpuUsage(cpuStart);
       const result = typeof measured === 'number' ? { saved: measured } : measured;
-      if (values['gnss-estimator']) {
+      if (values['gnss-estimator'] || values['coordinate-estimator']) {
         if (!Number.isFinite(result.saved) || !Number.isFinite(result.live)) {
           throw new Error(`Non-finite distance for ${course.name}, ${scenario}, seed ${seed + firstSeed}`);
         }
@@ -262,7 +268,7 @@ for (const original of selectedCourses) {
       currentPasses: `${trials.filter(trial => Math.abs(trial.current) <= toleranceMeters).length}/${count}`,
       prototypePasses: `${prototypePasses}/${count}`,
       prototypeWorst: round(Math.max(...trials.map(trial => Math.abs(trial.prototype)))),
-      ...(values['gnss-estimator'] ? {
+      ...(values['gnss-estimator'] || values['coordinate-estimator'] ? {
         saved: summarize('prototype'),
         live: summarize('live'),
         completed: trials.filter(trial => trial.throughFinish).length,
@@ -281,14 +287,14 @@ for (const original of selectedCourses) {
 }
 if (values.json) {
   console.log(JSON.stringify({
-    estimator: values['gnss-estimator'] ? 'android-v9' : values['direct-estimator'] ? 'android-v8' : values['app-estimator'] ? 'app-v7' : values.estimator ?? 'coordinate-calibration',
+    estimator: values['coordinate-estimator'] ? 'android-v10' : values['gnss-estimator'] ? 'android-v9' : values['direct-estimator'] ? 'android-v8' : values['app-estimator'] ? 'app-v7' : values.estimator ?? 'coordinate-calibration',
     provider: values['direct-gnss'] ? 'direct-gnss' : 'fused-simulation',
     holdout: !!values.holdout,
     curves: !!values.curves,
     toleranceMeters,
     results,
   }));
-} else if (values['gnss-estimator']) {
+} else if (values['gnss-estimator'] || values['coordinate-estimator']) {
   const expanded = results.flatMap(({ km, scenario, saved, live }) => [
     { km, scenario, phase: 'saved', ...saved },
     { km, scenario, phase: 'live', ...live },

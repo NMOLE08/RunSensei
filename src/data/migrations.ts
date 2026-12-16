@@ -182,6 +182,9 @@ migrations.push({ version: 35, statements: [
   `ALTER TABLE tracking_activity_deletions ADD COLUMN backup_synced_at TEXT`,
   `ALTER TABLE tracking_activity_deletions ADD COLUMN archive_deleted_at TEXT`,
 ] });
+migrations.push({ version: 36, statements: [
+  `ALTER TABLE tracking_gps_state ADD COLUMN coordinate_window_json TEXT`,
+] });
 
 async function upgradeChatTranscripts(database: SqlDatabase): Promise<void> {
   const columns = await database.getAll<{ name: string }>('PRAGMA table_info(chat_conversations)');

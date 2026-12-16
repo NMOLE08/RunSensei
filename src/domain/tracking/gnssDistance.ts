@@ -271,6 +271,7 @@ export function advanceGnssCalibration(
   rawIncrement: number,
   liveDistance: number,
   calibrationFixes: readonly TrackPoint[] | null,
+  usesNativeSpeed = true,
 ): { calibration: GnssLiveCalibration; increment: number } {
   const classes = [{ ...calibration.classes[0] }, { ...calibration.classes[1] }] as GnssLiveCalibration['classes'];
   const updated = { ...calibration, classes, rawDistanceMeters: calibration.rawDistanceMeters + rawIncrement };
@@ -284,7 +285,7 @@ export function advanceGnssCalibration(
       target.weight += weight;
     }
   }
-  if (!previous || rawIncrement === 0 || gnssDistanceEdge(previous, point).distanceMethod !== 'native_speed') {
+  if (!usesNativeSpeed || !previous || rawIncrement === 0 || gnssDistanceEdge(previous, point).distanceMethod !== 'native_speed') {
     return { calibration: updated, increment: rawIncrement };
   }
   const seconds = gnssElapsedMs(previous, point) / 1000;
