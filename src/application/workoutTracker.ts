@@ -12,6 +12,7 @@ import { trackerOnly } from '@/config/productMode';
 import { retainPendingResearchCheckin } from './researchCheckin';
 import { recordGpsDiagnostic } from './gpsDiagnostics';
 import { palette } from '@/design/tokens';
+import { isAndroidEmulator, physicalGpsRequired } from './trackerLocationSource';
 import { acquireGpsSessionBinding, activateGpsPipelineAnchor, BACKGROUND_GPS_TASK, commitGpsResume, compensateGpsResumeFailure, confirmGpsResume, finalizeRecordedGpsDistance, flushGpsWrites, loadGpsSessionBindingForOwner, loadPendingGpsAccountTransition, markGpsAccountTransitionPending, markGpsResumeRecoveryRequired, persistLocationBatch, releaseGpsSessionBinding, restoreRouteState, serializeGpsWrite, setGpsBindingLifecycle, setGpsRecordingCutoff, trackPointFromLocation, type SavedTrackPoint, type TrustedPipelineAnchor } from './backgroundGpsTask';
 
 type SavedRow = { id: string; owner_id: string; planned_session_id: string | null; revision_id: string | null; prescription_json: string | null; mode: 'run' | 'walk'; state: TrainingSession['status']; started_at_ms: number; ended_at_ms: number | null; checkpoint_at_ms: number; segments_json: string; distance_meters: number | null; status_reason: string | null; metric_version: TrackingMetricVersion };
@@ -301,6 +302,7 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
     let fix: Location.LocationObject | null = null;
     let locationPrecision: ReturnType<typeof androidLocationPrecision> = 'unknown';
     if (!timerOnly) {
+      if (isAndroidEmulator()) throw new Error(physicalGpsRequired);
       if (!await Location.hasServicesEnabledAsync()) throw new Error('Turn on location services before starting an outdoor activity.');
       const foreground = await Location.getForegroundPermissionsAsync();
       const permission = foreground.granted ? foreground : await Location.requestForegroundPermissionsAsync();
@@ -312,6 +314,7 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
         if (!backgroundPermission.granted) throw new Error('Allow background location to keep recording when your screen is locked.');
       }
       fix = await Location.getCurrentPositionAsync(currentFixOptions(directGnss));
+      if (fix.mocked) throw new Error('Turn off mock location before starting an outdoor activity.');
       if (Date.now() - fix.timestamp > 5000) throw new Error('A fresh GPS fix is not available yet. Move to an open area and try again.');
       const acquired = acceptTrackPoint(emptyTrack(), trackPointFromLocation(fix), Date.now(), 2);
       if (!acquired.accepted) throw new Error('A reliable GPS fix is not available yet. Move to an open area and try again.');
@@ -372,11 +375,13 @@ export async function resumeTracker(): Promise<void> {
       await checkpoint(current); startCheckpointTimer(); emit(); return;
     }
     if (!await Location.hasServicesEnabledAsync()) throw new Error('Turn on location services before resuming this workout.');
+    if (isAndroidEmulator()) throw new Error(physicalGpsRequired);
     // Permission checks happen before durable Resume intent so a denied
     // permission cannot consume a generation or require compensation.
     await ensureLocationPipelinePermissions();
     const useDirectGnss = persisted.session.metricVersion >= 8;
     const anchorLocation = await Location.getCurrentPositionAsync(currentFixOptions(useDirectGnss));
+    if (anchorLocation.mocked) throw new Error('Turn off mock location before resuming this workout.');
     if (Date.now() - anchorLocation.timestamp > 5000) throw new Error('A fresh GPS fix is not available yet. Try Resume again.');
     const resumedAtMs = anchorLocation.timestamp;
     const committed = await commitGpsResume(persisted.session.id, persisted.session.ownerId, resumedAtMs, trustedAnchor(anchorLocation));

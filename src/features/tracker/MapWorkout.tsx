@@ -7,9 +7,8 @@ import type { LiveRunMetrics } from '@/domain/tracking/liveRunMetrics';
 import type { TrackerUiOperation } from '@/domain/tracking/controls';
 import type { UnitSystem } from '@/domain/training/entities';
 import { LiveSplitComparison, LiveWorkoutControls } from '@/features/execution/LiveWorkoutDashboard';
-import { dashboardRecordingCopy } from '@/features/execution/liveWorkoutPresentation';
-import { TortoRouteMap } from './TortoRouteMap';
-import type { TortoCoordinate } from './TortoRouteMap';
+import { currentSplitPaceSecondsPerKm, dashboardRecordingCopy, formatActiveTime } from '@/features/execution/liveWorkoutPresentation';
+import { TortoRouteMap, type TortoCoordinate } from './TortoRouteMap';
 import { distanceUnit, formatTrackerDistance, formatTrackerPace, formatTrackerTime, paceUnit } from './trackerFormatting';
 import { trackerColors as c } from './trackerTheme';
 
@@ -22,37 +21,131 @@ export function MapWorkout({ metrics, units, timerOnly, operation, segments, mes
   const { status, quality } = dashboardRecordingCopy(metrics, operation, timerOnly);
   const lastFix = metrics.gpsQuality.lastAcceptedTimestampMs;
   const age = lastFix === null ? null : Math.max(0, Math.floor((metrics.observedAtMs - lastFix) / 1000));
-  const values = [
-    { label: 'TIME', value: formatTrackerTime(metrics.activeElapsedMs), unit: 'active' },
-    { label: 'AVG PACE', value: formatTrackerPace(timerOnly ? null : metrics.averagePaceSecPerKm, units), unit: paceUnit(units) },
-    { label: 'DISTANCE', value: formatTrackerDistance(metrics.distanceMeters, units), unit: distanceUnit(units) },
-  ];
+  const averagePace = timerOnly ? null : metrics.averagePaceSecPerKm;
+  const showSplitPace = !timerOnly && metrics.recordingState === 'recording' && metrics.currentPartialKm !== null;
+  const splitPace = operation === null ? currentSplitPaceSecondsPerKm(metrics) : null;
+  const partial = timerOnly ? null : metrics.currentPartialKm;
+  const distance = formatTrackerDistance(metrics.distanceMeters, units);
+  const notices = <>
+    {(metrics.recordingState === 'interrupted' || metrics.recordingState === 'error') && <AppText accessibilityRole="alert" style={styles.notice}>Recording needs review. Finish to save your recorded progress.</AppText>}
+    {message && <AppText accessibilityLiveRegion="polite" style={styles.notice}>{message}</AppText>}
+    {error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
+  </>;
+
   return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.safe}>
     <StatusBar style="light" />
-    <View style={styles.mapArea}>
-      <TortoRouteMap segments={segments} showUserLocation={!timerOnly} style={StyleSheet.absoluteFill} />
-      <View pointerEvents="none" style={styles.mapHeader}><View style={styles.brand}><View style={styles.dot} /><AppText style={styles.brandText}>TORTO</AppText></View><View style={styles.status}><View style={styles.dot} /><AppText style={styles.statusText}>{status.toUpperCase()}</AppText></View></View>
-      <View pointerEvents="none" style={styles.gps}><View style={[styles.gpsDot, metrics.gpsQuality.state === 'reliable' && styles.gpsGood]} /><View><AppText style={styles.gpsTitle}>{quality}</AppText><AppText style={styles.gpsDetail}>{age === null ? 'No recorded fix yet' : age < 5 ? 'Last fix just now' : `Last fix ${age}s ago`}</AppText></View></View>
-    </View>
-    <View style={styles.sheet}>
-      <Pressable onPress={() => setExpanded(!expanded)} accessibilityRole="button" accessibilityLabel={expanded ? 'Collapse workout metrics' : 'Expand workout metrics'} accessibilityState={{ expanded }} style={styles.sheetHandle}><View style={styles.handle} /><AppText style={styles.sheetHint}>{expanded ? 'LESS DETAIL  ⌄' : 'WORKOUT DETAILS  ⌃'}</AppText></Pressable>
-      <ScrollView style={expanded ? styles.expanded : undefined} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
-        <View style={[styles.metrics, expanded && styles.metricsExpanded]}>{values.map(item => <View key={item.label} style={[styles.metric, expanded && styles.metricExpanded]}><AppText style={styles.metricLabel}>{item.label}</AppText><AppText adjustsFontSizeToFit numberOfLines={1} style={[styles.metricValue, expanded && styles.metricValueExpanded]}>{item.value}</AppText><AppText style={styles.metricUnit}>{item.unit}</AppText></View>)}</View>
-        {expanded && <View style={styles.detail}><AppText style={styles.detailTitle}>Your activity</AppText><AppText style={styles.detailText}>Active time excludes pauses. Pace is an average of your recorded distance.</AppText><AppText style={styles.detailText}>{quality}{age !== null ? ` · last accepted fix ${age}s ago` : ''}</AppText></View>}
-        {expanded && <LiveSplitComparison metrics={metrics} timerOnly={timerOnly} operation={operation} units={units} />}
-        {(metrics.recordingState === 'interrupted' || metrics.recordingState === 'error') && <AppText accessibilityRole="alert" style={styles.notice}>Recording needs review. Finish to save your recorded progress.</AppText>}
-        {message && <AppText accessibilityLiveRegion="polite" style={styles.notice}>{message}</AppText>}
-        {error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
-      </ScrollView>
-      <View style={styles.actions}><LiveWorkoutControls metrics={metrics} operation={operation} onPause={onPause} onResume={onResume} onFinish={onFinish} />
-        {metrics.recordingState !== 'recording' && <Pressable disabled={operation !== null} onPress={onDiscard} accessibilityRole="button" accessibilityLabel="Discard recording" style={styles.discard}><AppText style={styles.discardText}>Discard recording</AppText></Pressable>}
+    {expanded ? <>
+      <View style={styles.metricsHeader}>
+        <Pressable onPress={() => setExpanded(false)} accessibilityRole="button" accessibilityLabel="Collapse workout metrics and show map" accessibilityState={{ expanded: true }} style={styles.toggle}>
+          <AppText style={styles.toggleText}>↙  Map</AppText>
+        </Pressable>
+        <AppText style={styles.statusText}>{status.toUpperCase()}</AppText>
       </View>
+      <ScrollView style={styles.metricsScroll} contentContainerStyle={styles.metricsContent}>
+        <View style={styles.hero}>
+          <WorkoutMetric label="Active time" value={formatActiveTime(metrics.activeElapsedMs)} large />
+          <WorkoutMetric label={`${showSplitPace ? 'Current split pace' : 'Average pace'} · ${paceUnit(units)}`}
+            value={formatTrackerPace(showSplitPace ? splitPace : averagePace, units)} large emphasized />
+          <WorkoutMetric label={`Distance · ${distanceUnit(units)}`} value={distance} large />
+        </View>
+        <AppText style={styles.notice}>{quality}</AppText>
+        <LiveSplitComparison metrics={metrics} timerOnly={timerOnly} operation={operation} units={units} />
+        {partial && <AppText style={styles.notice}>
+          Kilometre {partial.kilometre} · {formatTrackerDistance(partial.distanceMeters, 'metric')} / 1.00 km
+        </AppText>}
+        {!timerOnly && !!metrics.completedKmSplits?.length && <View style={styles.splitList}>
+          <View style={styles.splitRow}>
+            <AppText style={[styles.splitColumn, styles.metricLabel]}>KM</AppText>
+            <AppText style={[styles.splitColumn, styles.metricLabel]}>TIME</AppText>
+            <AppText style={[styles.splitColumn, styles.splitPace, styles.metricLabel]}>{paceUnit(units)}</AppText>
+          </View>
+          {metrics.completedKmSplits.map(split => <View key={split.id} style={styles.splitRow}>
+            <View style={styles.splitColumn}>
+              <AppText style={styles.splitValue}>{split.kilometre}</AppText>
+              {split.gpsCoverage === 'gaps' && <AppText style={styles.gapLabel}>GPS gap</AppText>}
+            </View>
+            <AppText style={[styles.splitColumn, styles.splitValue]}>{formatTrackerTime(split.durationMs)}</AppText>
+            <AppText style={[styles.splitColumn, styles.splitPace, styles.splitValue]}>{formatTrackerPace(split.paceSecPerKm, units)}</AppText>
+          </View>)}
+        </View>}
+        {notices}
+      </ScrollView>
+    </> : <>
+      <View style={styles.mapArea}>
+        <TortoRouteMap segments={segments} showUserLocation={!timerOnly} style={StyleSheet.absoluteFill} />
+        <View pointerEvents="none" style={styles.gps}>
+          <AppText style={styles.statusText}>{status.toUpperCase()}</AppText>
+          <AppText style={styles.gpsTitle}>{quality}</AppText>
+          {!timerOnly && metrics.recordingState === 'recording' && <AppText style={styles.notice}>
+            {age === null ? 'No recorded fix yet' : age < 5 ? 'Last fix just now' : age < 60 ? `Last fix ${age}s ago` : `Last fix ${Math.floor(age / 60)}m ago`}
+          </AppText>}
+        </View>
+      </View>
+      <ScrollView style={styles.compactScroll} contentContainerStyle={styles.compactContent}>
+        <View style={styles.compactHeader}>
+          <AppText style={styles.compactTitle}>Workout</AppText>
+          <Pressable onPress={() => setExpanded(true)} accessibilityRole="button" accessibilityLabel="Expand workout metrics" accessibilityState={{ expanded: false }} style={styles.toggle}>
+            <AppText style={styles.toggleText}>Stats  ⤢</AppText>
+          </Pressable>
+        </View>
+        <View style={styles.metrics}>
+          <WorkoutMetric label="Active time" value={formatTrackerTime(metrics.activeElapsedMs)} />
+          <WorkoutMetric label={`Avg pace · ${paceUnit(units)}`} value={formatTrackerPace(averagePace, units)} />
+          <WorkoutMetric label={`Distance · ${distanceUnit(units)}`} value={distance} />
+        </View>
+        {notices}
+      </ScrollView>
+    </>}
+    <View style={styles.actions}>
+      <LiveWorkoutControls metrics={metrics} operation={operation} onPause={onPause} onResume={onResume} onFinish={onFinish} />
+      {metrics.recordingState !== 'recording' && <Pressable disabled={operation !== null} onPress={onDiscard} accessibilityRole="button" accessibilityLabel="Discard recording" style={styles.discard}>
+        <AppText style={styles.discardText}>Discard recording</AppText>
+      </Pressable>}
     </View>
   </SafeAreaView>;
 }
+
+function WorkoutMetric({ label, value, large, emphasized }: { label: string; value: string; large?: boolean; emphasized?: boolean }) {
+  return <View style={[styles.metric, large ? styles.heroMetric : styles.compactMetric]}>
+    <AppText adjustsFontSizeToFit numberOfLines={1} style={[styles.metricValue, large && styles.heroValue, emphasized && styles.paceValue]}>{value}</AppText>
+    <AppText style={[styles.metricLabel, large && styles.heroLabel]}>{label}</AppText>
+  </View>;
+}
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.background }, mapArea: { flex: 1, minHeight: 160, backgroundColor: c.surface },
-  mapHeader: { position: 'absolute', top: 16, left: 20, right: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, brand: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: c.background, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 9 }, brandText: { color: c.text, fontSize: 11, fontWeight: '800', letterSpacing: 2 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: c.accent }, status: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: c.background, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 20 }, statusText: { color: c.text, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
-  gps: { position: 'absolute', top: 56, left: 20, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 16, backgroundColor: c.background, paddingHorizontal: 13, paddingVertical: 9, maxWidth: '85%' }, gpsDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: c.warning }, gpsGood: { backgroundColor: '#9ecb82' }, gpsTitle: { color: c.text, fontWeight: '700', fontSize: 12 }, gpsDetail: { color: c.muted, fontSize: 10, marginTop: 2 },
-  sheet: { maxHeight: '75%', backgroundColor: c.background, borderTopLeftRadius: 26, borderTopRightRadius: 26, marginTop: -12, paddingHorizontal: 20, paddingBottom: 8 }, sheetHandle: { alignItems: 'center', paddingTop: 10, paddingBottom: 8, gap: 6 }, handle: { width: 34, height: 4, borderRadius: 2, backgroundColor: c.border }, sheetHint: { color: c.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1.1 }, sheetContent: { gap: 12 }, expanded: { height: 220, flexGrow: 0, flexShrink: 1 }, metrics: { flexDirection: 'row', paddingVertical: 12 }, metricsExpanded: { flexDirection: 'column', gap: 12 }, metric: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4 }, metricExpanded: { flex: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 }, metricValueExpanded: { fontSize: 38 }, metricLabel: { color: c.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1 }, metricValue: { color: c.text, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 }, metricUnit: { color: c.muted, fontSize: 11 }, detail: { backgroundColor: c.surface, borderRadius: 16, padding: 14, gap: 6 }, detailTitle: { color: c.text, fontWeight: '800', fontSize: 15 }, detailText: { color: c.muted, fontSize: 12, lineHeight: 18 }, notice: { color: c.muted, fontSize: 12, lineHeight: 18 }, error: { color: c.danger, fontSize: 13, lineHeight: 19 }, actions: { paddingTop: 12 }, discard: { minHeight: 38, alignItems: 'center', justifyContent: 'center' }, discardText: { color: c.muted, fontSize: 13, fontWeight: '700' },
+  safe: { flex: 1, backgroundColor: c.background },
+  mapArea: { flex: 1, minHeight: 72, backgroundColor: c.surface },
+  gps: { position: 'absolute', top: 14, left: 16, maxWidth: '85%', borderRadius: 16, backgroundColor: c.background, paddingHorizontal: 13, paddingVertical: 9, gap: 3 },
+  gpsTitle: { color: c.text, fontWeight: '700', fontSize: 12 },
+  statusText: { color: c.accentSoft, fontSize: 10, fontWeight: '800', letterSpacing: 1, flexShrink: 1 },
+  compactScroll: { flexGrow: 0, maxHeight: '44%', backgroundColor: c.surface },
+  compactContent: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
+  compactHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+  compactTitle: { color: c.text, fontSize: 15, fontWeight: '800' },
+  toggle: { minHeight: 48, minWidth: 72, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  toggleText: { color: c.accentSoft, fontSize: 15, fontWeight: '800' },
+  metrics: { flexDirection: 'row', gap: 6 },
+  metric: { minWidth: 0, alignItems: 'center', gap: 4 },
+  compactMetric: { flex: 1 },
+  metricLabel: { color: c.muted, fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  metricValue: { color: c.text, fontSize: 29, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  metricsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+  metricsScroll: { flex: 1 },
+  metricsContent: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 16, gap: 16 },
+  hero: { flexGrow: 1, justifyContent: 'space-evenly', gap: 18 },
+  heroMetric: { paddingVertical: 4 },
+  heroValue: { width: '100%', textAlign: 'center', fontSize: 49 },
+  paceValue: { color: c.accentSoft, fontSize: 64 },
+  heroLabel: { fontSize: 14 },
+  splitList: { borderRadius: 14, backgroundColor: c.surface, paddingHorizontal: 14 },
+  splitRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+  splitColumn: { flex: 1, textAlign: 'left' },
+  splitPace: { textAlign: 'right' },
+  splitValue: { color: c.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  gapLabel: { color: c.warning, fontSize: 11 },
+  notice: { color: c.muted, fontSize: 12, lineHeight: 18 },
+  error: { color: c.danger, fontSize: 13, lineHeight: 19 },
+  actions: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, paddingTop: 10, paddingHorizontal: 16, paddingBottom: 6 },
+  discard: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  discardText: { color: c.muted, fontSize: 13, fontWeight: '700' },
 });

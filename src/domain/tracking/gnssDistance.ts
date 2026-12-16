@@ -8,6 +8,7 @@ const MAX_COORDINATE_ANCHOR_AGE_MS = 30000;
 const MAX_NATIVE_SPEED = 12;
 const MAX_SPEED_ACCURACY = 1;
 const LOW_SPEED = 0.45;
+const LOW_SPEED_COORDINATE_WINDOW_MS = 4000;
 const CALIBRATION_WINDOWS_SECONDS = [24, 40, 56, 80, 110, 150, 200, 260];
 const CALIBRATION_INTERVAL_MS = 10000;
 export const GNSS_CALIBRATION_LOOKBACK_MS = 270000;
@@ -55,8 +56,13 @@ export function gnssDistanceEdge(previous: TrackPoint, current: TrackPoint, obse
       && speed >= 1
       && Math.abs(previous.speedMetersPerSecond - current.speedMetersPerSecond) <= 0.35
       && chord >= distance / Math.SQRT2 && chord <= distance + Math.max(4, 0.25 * distance);
-    if (shortInterval || corroboratedDropout) {
-      return { reason: 'accepted', distanceIncrementMeters: speed >= Math.max(LOW_SPEED, reportedNoise) ? distance : 0, distanceMethod: 'native_speed' } as const;
+    if ((shortInterval || corroboratedDropout) && speed >= Math.max(LOW_SPEED, reportedNoise)) {
+      return { reason: 'accepted', distanceIncrementMeters: distance, distanceMethod: 'native_speed' } as const;
+    }
+    // Keep the anchor when uncertain speed could mean either a slow walk or
+    // standing still. One noisy fix is too little evidence for movement.
+    if (shortInterval && elapsedMs < LOW_SPEED_COORDINATE_WINDOW_MS) {
+      return { reason: 'jitter', distanceIncrementMeters: 0 } as const;
     }
   }
 
@@ -131,8 +137,12 @@ function measureBias(samples: readonly CalibrationPoint[], first: number, last: 
   const startScale = scaleAt(-1);
   const endScale = scaleAt(1);
   const variation = Math.max(Math.abs(centerScale - startScale), Math.abs(centerScale - endScale));
-  if (variation > 0.14 || Math.abs(centerScale - 1) > 0.16) return null;
   const fitError = Math.sqrt(Math.max(0, residual) / seconds) * halfDistance;
+  if (variation > 0.14) return null;
+  // A larger speed under-read needs a sustained, coherent coordinate trace.
+  // A short chord, a noisy trace, or a fit distorted by a turn cannot prove it.
+  const corroboratedUnderRead = seconds >= 40 && centerScale <= 1.4 && variation <= 0.06 && fitError <= 3;
+  if (Math.abs(centerScale - 1) > 0.16 && !(centerScale > 1 && corroboratedUnderRead)) return null;
   return {
     speedBias: (1 - centerScale) * meanSpeed,
     weight: (seconds / 45) ** 2 / (1 + (fitError / 3) ** 4) / (1 + (variation / 0.045) ** 3),
@@ -186,7 +196,7 @@ export function finalizeGnssIncrements(samples: readonly RecordedDistanceSample[
     const seconds = previous ? gnssElapsedMs(previous, point) / 1000 : 0;
     const moving = point.kind === 'movement' && previous?.segment === point.segment
       && edge?.distanceMethod === 'native_speed' && edge.distanceIncrementMeters > 0 && seconds > 0;
-    if (point.kind === 'movement' && edge?.distanceMethod === 'native_speed') distances[i] = edge.distanceIncrementMeters;
+    if (moving) distances[i] = edge.distanceIncrementMeters;
     if (moving) offsets[i] = seconds;
     if (moving && prior && coordinateClass(previous) === coordinateClass(point)) {
       timeline.push({ point, distance: prior.distance + distances[i], seconds: prior.seconds + seconds });
@@ -282,6 +292,7 @@ export function advanceGnssCalibration(
   classes[coordinateClass(point)].movingSeconds += seconds / 2;
   const correction = classes.reduce((total, group) => total + group.movingSeconds * group.biasSum / (group.weight + 0.8), 0);
   const adjustment = (updated.rawDistanceMeters - correction - liveDistance - rawIncrement) * Math.min(1, seconds / 10);
-  const maxAdjustment = 0.15 * rawIncrement;
-  return { calibration: updated, increment: rawIncrement + Math.max(-maxAdjustment, Math.min(maxAdjustment, adjustment)) };
+  const maxReduction = 0.15 * rawIncrement;
+  const maxIncrease = 0.4 * rawIncrement;
+  return { calibration: updated, increment: rawIncrement + Math.max(-maxReduction, Math.min(maxIncrease, adjustment)) };
 }

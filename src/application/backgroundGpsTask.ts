@@ -11,6 +11,7 @@ import { acquireActiveGpsBinding, clearActiveGpsBinding, loadActiveGpsBinding, l
 import type { SqlDatabase } from '@/data/database';
 import { reconcileBackgroundGuidedCues, type BackgroundGuidedSession } from './backgroundGuidedCues';
 import { recordGpsDiagnostic, type GpsDiagnosticEvent } from './gpsDiagnostics';
+import { isAndroidEmulator } from './trackerLocationSource';
 
 export const BACKGROUND_GPS_TASK = 'torto-active-workout-location-v1';
 const routeListeners = new Set<(ownerId: string, sessionId: string) => void>();
@@ -185,6 +186,7 @@ export async function finalizeRecordedGpsDistance(database: SqlDatabase, ownerId
 }
 
 export function persistLocationBatch(locations: Location.LocationObject[], now = Date.now()): Promise<GpsBatchPersistenceResult> {
+  if (isAndroidEmulator()) return Promise.resolve({ acceptedEvidence: false, rejectionReason: 'physical_device_required' });
   let guidedSession: BackgroundGuidedSession | null = null;
   let diagnosticOwnerId: string | null = null;
   let diagnosticSessionId: string | null = null;
@@ -230,6 +232,7 @@ export function persistLocationBatch(locations: Location.LocationObject[], now =
         lastReceived = Math.max(lastReceived ?? Number.NEGATIVE_INFINITY, point.timestampMs);
         const locationDiagnostics = { atMs: now, kind: 'location' as const, sessionStartedAtMs: segments[0]?.startedAtMs, observationTimestampMs: point.timestampMs, processingTimestampMs: now, deliveryIntervalMs: previousReceived === null ? null : Math.max(0, point.timestampMs - previousReceived), processingDelayMs: Math.max(0, now - point.timestampMs), accuracyMeters: point.accuracyMeters, speedMetersPerSecond: Number.isFinite(location.coords.speed ?? NaN) ? location.coords.speed : null, headingDegrees: Number.isFinite(location.coords.heading ?? NaN) ? location.coords.heading : null, hasSpeed: location.coords.speed !== null && location.coords.speed !== undefined, hasHeading: location.coords.heading !== null && location.coords.heading !== undefined, mocked: 'mocked' in location ? Boolean((location as Location.LocationObject & { mocked?: boolean }).mocked) : null };
         const rejectDiagnostic = (reason: string) => { diagnostics.push({ ...locationDiagnostics, accepted: false, rejectionReason: reason, committedDistanceIncrementMeters: 0, cumulativeDistanceMeters: track.distanceMeters }); };
+        if (location.mocked) { lastRejectedReason = 'mock_location'; rejectDiagnostic(lastRejectedReason); continue; }
         if (binding.quarantine_state === 'blocked' || binding.resume_state === 'recovery_required') { lastRejectedReason = binding.resume_state === 'recovery_required' ? 'resume_recovery_required' : 'pipeline_retirement_unresolved'; rejectDiagnostic(lastRejectedReason); continue; }
         if (binding.pipeline_started_at_ms !== null && point.timestampMs < binding.pipeline_started_at_ms) { lastRejectedReason = 'before_pipeline_epoch'; rejectDiagnostic(lastRejectedReason); continue; }
         if (binding.quarantine_state === 'pending') {
