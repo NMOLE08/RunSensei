@@ -41,7 +41,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
   }
   screens.push(
     screen('running-interruption', 'running', 'Any recent interruption?', 'An honest answer helps preserve the right safety checks.', 2, ['recent_interruption']),
-    screen('availability-frequency', 'availability', 'How often would you prefer to train?', 'This preference does not make a programme eligible.', 1),
+    screen('availability-frequency', 'availability', 'How often would you prefer to train?', 'Finish plans schedule 2 sessions per week. Performance plans require 3.', 1),
     screen('availability-days', 'availability', 'Which days can you train?', 'Choose every day that is genuinely available to you.', 1, ['training_days']),
   );
   if (requiresCurrentCapacityConfirmation(draft)) screens.push(screen('running-evidence', 'running', 'Confirm your current evidence', 'Confirm only facts that describe what you can repeat today.', 1, ['current_capacity_confirmation']));

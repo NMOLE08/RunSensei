@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { AppText, Button, Card, Field } from '@/design/components';
-import type { AssessmentGoal, CurrentTrainingStatus, EvidenceQuality, First5kExperience, FitnessAssessmentDraft, FitnessAssessmentResult, InterruptionReason, InterruptionStatus, PreferredTrainingFrequency, RunningConsistency, RunningStyle, TalkTestResponse, TrainingObjective, UsualRunEffort } from '@/domain/assessment/types';
+import type { AssessmentGoal, CurrentTrainingStatus, EvidenceQuality, First5kExperience, FitnessAssessmentDraft, FitnessAssessmentResult, InterruptionReason, InterruptionStatus, RunningConsistency, RunningStyle, TalkTestResponse, TrainingObjective, UsualRunEffort } from '@/domain/assessment/types';
 import { weekdayNames } from '@/domain/onboarding/types';
 import { requiresCurrentCapacityConfirmation, type OnboardingRequirement } from '@/domain/assessment/onboardingRequirements';
 import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
@@ -88,13 +88,10 @@ function Availability({ draft, update, focus, part, fieldError = () => null }: O
         <GoalPeek coach="moss" />
         <Choice
           label="How many days per week would you prefer to train?"
-          options={['2', '3', '4', '5_plus', 'unknown'] as const}
-          selected={String(draft.preferredTrainingFrequency) as '2' | '3' | '4' | '5_plus' | 'unknown'}
-          onSelect={(value) => {
-            const preferredTrainingFrequency: PreferredTrainingFrequency = value === '2' ? 2 : value === '3' ? 3 : value === '4' ? 4 : value;
-            void update({ preferredTrainingFrequency });
-          }}
-          display={(value) => value === '5_plus' ? '5 or more days' : value === 'unknown' ? 'I am not sure' : `${value} days`}
+          options={['2', '3'] as const}
+          selected={draft.preferredTrainingFrequency === 2 ? '2' : draft.preferredTrainingFrequency === 3 ? '3' : undefined}
+          onSelect={(value) => { void update({ preferredTrainingFrequency: value === '2' ? 2 : 3 }); }}
+          display={(value) => `${value} days`}
         />
       </View>
     );
