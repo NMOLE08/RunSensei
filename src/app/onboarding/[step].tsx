@@ -1,3 +1,4 @@
+import { queueNewUserTour } from '@/features/onboarding/NewUserTour';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -76,6 +77,9 @@ export default function OnboardingScreen() {
     try {
       const completed = await completeWithCoach(coachId);
       if (!completed) return;
+      if (auth.user && auth.onboarding?.status !== 'completed') {
+        await queueNewUserTour(auth.user.id).catch(() => undefined);
+      }
       await auth.retry();
       Alert.alert(
         'Make your guidance more personal',
