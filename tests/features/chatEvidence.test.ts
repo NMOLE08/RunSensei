@@ -16,7 +16,7 @@ jest.mock('@/application/trackerPreferences', () => ({ getTrackerUnits: async ()
 jest.mock('@/data/expoSqliteDatabase', () => ({ openAppDatabase: async () => mockDb }));
 jest.mock('@/data/migrations', () => ({ migrate: async () => undefined }));
 jest.mock('@/data/fitnessAssessmentRepository', () => ({ FitnessAssessmentRepository: class { async loadDraft() { return null; } } }));
-jest.mock('@/data/repositories', () => ({ TrainingRepository: class { async getActiveExecution() { return { snapshot: { plan: { mode: 'real', recommendationState: mockPlanState }, assignments: [{ id: mockPrivateSessionId, logicalSessionId: 'logical-private', plannedDate: '2026-12-06', role: 'Easy run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 1200 }, purpose: 'Comfortable aerobic running', effortCue: 'Conversational effort', steps: [], approvedAlternatives: [] }) }, { logicalSessionId: 'past-private', plannedDate: '2026-12-01', role: 'Easy run', prescriptionJson: '{}' }] }, resolutions: [] }; } } }));
+jest.mock('@/data/repositories', () => ({ TrainingRepository: class { async getActiveExecution() { return { snapshot: { plan: { mode: 'real', recommendationState: mockPlanState }, assignments: [{ id: mockPrivateSessionId, logicalSessionId: 'logical-private', plannedDate: '2026-12-06', role: 'Easy run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 1200 }, purpose: 'Comfortable aerobic running', effortCue: 'Conversational effort', steps: [{ label: 'Easy run', instruction: 'x'.repeat(900), durationSeconds: 1200, paceRange: { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 } }], approvedAlternatives: [] }) }, { logicalSessionId: 'past-private', plannedDate: '2026-12-01', role: 'Easy run', prescriptionJson: '{}' }] }, resolutions: [] }; } } }));
 jest.mock('@/data/trackingMetricsRepository', () => ({ loadKmSplits: async () => [] }));
 
 test('keeps internal plan/account IDs out of provider evidence while preserving local workout links and manual logs', async () => {
@@ -27,6 +27,7 @@ test('keeps internal plan/account IDs out of provider evidence while preserving 
   expect(evidence.activities[0].origin).toBe('manual');
   expect(evidence.context.units).toBe('imperial');
   expect(evidence.context.plan?.sessions[0].guidance).toContain('Conversational effort');
+  expect(evidence.context.plan?.sessions[0].guidance).toMatch(/^Prescribed pace by step: Running 6:30–7:00 min\/km/);
   expect(evidence.context.plan?.adherence?.unreported).toBe(1);
   jest.restoreAllMocks();
 });

@@ -13,7 +13,9 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/torto-icon.png",
         "backgroundColor": "#65735B"
-      }
+      },
+      "versionCode": 2,
+      "runtimeVersion": "torto-android-tester-1"
     },
     "ios": {
       "bundleIdentifier": "com.aisensei.app"
@@ -48,6 +50,12 @@
       },
       "eas": {
         "projectId": "747a59db-7595-49d6-b3cd-f80ee637b97d"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/747a59db-7595-49d6-b3cd-f80ee637b97d",
+      "requestHeaders": {
+        "expo-channel-name": "tester"
       }
     }
   }

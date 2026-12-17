@@ -1,3 +1,4 @@
+import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
 import { Directory, Paths } from 'expo-file-system';
 import { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -13,6 +14,7 @@ import '@/application/backgroundGpsTask';
 
 export default function RootLayout() {
   useEffect(() => {
+    if (channel === 'tester') console.info('Torto tester update', isEmbeddedLaunch ? 'embedded' : updateId);
     try {
       const oldModels = new Directory(Paths.document, 'ai-models');
       if (oldModels.exists) oldModels.delete();

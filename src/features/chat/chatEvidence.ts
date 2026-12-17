@@ -1,3 +1,4 @@
+import { formatPaceRange } from '@/features/execution/pacePresentation';
 import { getAuthenticatedAccountId } from '@/application/localAccount';
 import { listArchivedActivities } from '@/services/account/accountActivityArchive';
 import { getTrackerUnits } from '@/application/trackerPreferences';
@@ -11,7 +12,7 @@ import { currentResearchOutcomes, type ResearchOutcome } from '@/domain/planning
 import { buildChatEvidence, CHAT_LIMITS, localChatDate, type ChatActivity, type ChatContext, type ChatEvidence } from '../../../supabase/functions/_shared/coachChat';
 import { ChatRepository } from './chatRepository';
 import { localDateOnly, sessionsForDate } from '@/features/execution/viewModel';
-import { presentAuthoredTimeline, presentAuthoredWorkout } from '@/features/execution/workoutPresentation';
+import { displayStepName, presentAuthoredTimeline, presentAuthoredWorkout } from '@/features/execution/workoutPresentation';
 import { buildSeededChatEvidence } from '../../../supabase/functions/_shared/coachChatSeed';
 
 export const seededChatAnalytics = process.env.EXPO_PUBLIC_CHAT_SEEDED_ANALYTICS === 'true';
@@ -104,7 +105,13 @@ export async function loadChatEvidence(ownerId: string, { recordedOnly = false }
             const positive = (value: unknown, max: number): number | null =>
               typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max ? value : null;
             const timeline = presentAuthoredTimeline(prescription.steps, execution.units ?? units);
-            const guidance = [prescription.purpose, prescription.effortCue, ...timeline.flatMap(section =>
+            const prescribedPaces = [...new Set(prescription.steps.flatMap(step =>
+              step.paceRange ? [`${displayStepName(step)} ${formatPaceRange(step.paceRange)}`] : [],
+            ))];
+            const paceGuidance = prescribedPaces.length
+              ? `Prescribed pace by step: ${prescribedPaces.join('; ')}`
+              : 'No numeric pace is prescribed for this session.';
+            const guidance = [paceGuidance, prescription.purpose, prescription.effortCue, ...timeline.flatMap(section =>
               section.rows.map(row => [row.primary, row.secondary].filter(Boolean).join(' · ')),
             )].filter(Boolean).join(' · ').slice(0, 800) || null;
             return {
