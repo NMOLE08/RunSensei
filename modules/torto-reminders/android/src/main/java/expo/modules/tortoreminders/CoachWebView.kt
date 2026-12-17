@@ -39,7 +39,7 @@ class CoachWebView(context: Context, appContext: AppContext) : ExpoView(context,
   private val onCoachMessage by EventDispatcher()
   private val web = WebView(context)
   override val shouldUseAndroidLayout = true
-  @Volatile private var coach: String? = null
+  @Volatile private var configuration: String? = null
   private var microphone: PermissionRequest? = null
   private var closed = false
 
@@ -75,7 +75,7 @@ class CoachWebView(context: Context, appContext: AppContext) : ExpoView(context,
           if (uri.scheme != "https" || uri.host != "torto-coach.invalid" || request.method != "GET") return blockedWebResource()
           val path = uri.path?.removePrefix("/") ?: return blockedWebResource()
           if (path == "coach.json") {
-            val value = JSONObject().put("coach", coach).toString()
+            val value = configuration ?: return blockedWebResource()
             return WebResourceResponse("application/json","UTF-8",ByteArrayInputStream(value.toByteArray(Charsets.UTF_8)))
           }
           return bundledCoachAsset(context, path) ?: blockedWebResource()
@@ -83,7 +83,8 @@ class CoachWebView(context: Context, appContext: AppContext) : ExpoView(context,
       }
       webChromeClient = object : WebChromeClient() {
         override fun onPermissionRequest(request: PermissionRequest) {
-          if (request.origin.scheme != "https" || request.origin.host != "torto-coach.invalid" ||
+          if (configuration?.let { JSONObject(it).optBoolean("voiceEnabled") } != true ||
+            request.origin.scheme != "https" || request.origin.host != "torto-coach.invalid" ||
             !request.resources.contentEquals(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))) {
             request.deny()
           } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -101,9 +102,13 @@ class CoachWebView(context: Context, appContext: AppContext) : ExpoView(context,
     }
   }
 
-  fun setCoach(value: String) {
-    if (value !in setOf("moss", "jett") || value == coach) return
-    coach = value
+  fun setConfiguration(value: String) {
+    val parsed = runCatching { JSONObject(value) }.getOrNull() ?: return
+    val coach = parsed.optString("coach")
+    if (coach !in setOf("moss", "jett")) return
+    val updated = JSONObject().put("coach", coach).put("voiceEnabled", parsed.optBoolean("voiceEnabled")).toString()
+    if (updated == configuration) return
+    configuration = updated
     web.loadUrl("$COACH_ORIGIN/index.html")
   }
 

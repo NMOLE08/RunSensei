@@ -16,10 +16,11 @@ async function withArchiveSlot<T>(work: () => Promise<T>): Promise<T> {
 type Point = { latitude: number; longitude: number; timestamp_ms: number; segment: number; edge_kind?: string | null };
 
 /** A small, non-interactive drawing of the recorded route, with breaks preserved. */
-export function HistoryRoutePreview({ id, storage, metricVersion }: { id: string; storage?: 'phone' | 'cloud'; metricVersion: number }) {
+export function HistoryRoutePreview({ id, storage, metricVersion, enabled }: { id: string; enabled: boolean; storage?: 'phone' | 'cloud'; metricVersion: number }) {
   const [points, setPoints] = useState<Point[]>([]);
   const [width, setWidth] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     void (async () => {
       const owner = await getTrackerOwnerId({ readOnly: true });
@@ -37,7 +38,7 @@ export function HistoryRoutePreview({ id, storage, metricVersion }: { id: string
       if (active && await getTrackerOwnerId({ readOnly: true }) === owner) setPoints(rows.sort((a, b) => a.timestamp_ms - b.timestamp_ms));
     })().catch(() => undefined);
     return () => { active = false; };
-  }, [id, storage, metricVersion]);
+  }, [enabled, id, storage, metricVersion]);
   const lines = useMemo(() => {
     const paths: Point[][] = [];
     let previous: Point | undefined;

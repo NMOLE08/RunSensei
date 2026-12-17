@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, StyleSheet, View, type ImageErrorEvent } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayerStatus } from 'expo-audio';
+import { useAppAudioPlayer } from '@/services/audio/useAppAudioPlayer';
 import { AppText, Button, Card, Screen } from '@/design/components';
 import { colors, radius, spacing } from '@/design/tokens';
 import { JETT_INTRO_DURATION_SECONDS, jettMouthStateAt } from '@/domain/jettLipSync';
@@ -12,7 +13,7 @@ const STATUS_INTERVAL_MS = 50;
 type SpriteLoadStatus = 'pending' | 'loaded' | 'error';
 
 export function TalkingJettLab() {
-  const player = useAudioPlayer(jettIntroAudio, { downloadFirst: true, updateInterval: STATUS_INTERVAL_MS });
+  const player = useAppAudioPlayer(jettIntroAudio, { downloadFirst: true, updateInterval: STATUS_INTERVAL_MS });
   const audioStatus = useAudioPlayerStatus(player);
   const [playbackState, setPlaybackState] = useState<TalkingJettPlaybackState>('idle');
   const [error, setError] = useState<string | null>(null);

@@ -1,33 +1,19 @@
 import {createServer} from 'node:http';
-import {execFile} from 'node:child_process';
-import {promisify} from 'node:util';
 import WebSocket, {WebSocketServer} from 'ws';
 import {coaches} from './personas.mjs';
 import {workoutIntent} from '../../modules/torto-reminders/android/src/main/assets/torto-coach/run-intent.js';
 
-const project = process.env.GCP_PROJECT || 'spillthereel';
+const project = process.env.GCP_PROJECT;
 const region = process.env.GCP_REGION || 'us-central1';
-const model = process.env.GCP_LIVE_MODEL || 'gemini-3.8-live';
+const model = process.env.GCP_LIVE_MODEL;
 const port = Number(process.env.PORT || 4798);
-const keyId = process.env.GCP_KEY_ID || '29629642-681f-4fa5-beee-4c6576b2c65d';
+const googleKey = process.env.GCP_API_KEY?.trim();
 const supabaseUrl = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const exec = promisify(execFile);
+if (!project || !model || !googleKey) throw new Error('Set GCP_PROJECT, GCP_LIVE_MODEL and the server-only GCP_API_KEY.');
 if (!supabaseUrl || !supabaseKey) throw new Error('Configure the Torto Supabase project for live session authentication.');
 const userUrl = new URL('/auth/v1/user', supabaseUrl);
 if (userUrl.protocol !== 'https:') throw new Error('Torto authentication requires HTTPS.');
-
-let keyRequest;
-function googleKey() {
-  if (process.env.GCP_API_KEY) return Promise.resolve(process.env.GCP_API_KEY.trim());
-  keyRequest ??= exec('gcloud', ['services', 'api-keys', 'get-key-string', keyId,
-    '--project=' + project, '--location=global', '--format=value(keyString)'], {timeout:12000})
-    .then(({stdout}) => {
-      if (!stdout.trim()) throw new Error('Empty Google Cloud key.');
-      return stdout.trim();
-    }).catch(error => { keyRequest = undefined; throw error; });
-  return keyRequest;
-}
 
 async function signedInUser(token) {
   if (typeof token !== 'string' || token.length > 8192 || !/^[-\w]+\.[-\w]+\.[-\w]+$/.test(token)) return null;
@@ -133,11 +119,9 @@ sockets.on('connection', client => {
         if (activeOwners.has(id)) { fail('A live coach session is already open for this account.'); return; }
         owner = id;
         activeOwners.add(owner);
-        const key = await googleKey();
-        if (client.readyState !== WebSocket.OPEN) return;
         const coach = coaches[data.coach];
         upstream = new WebSocket('wss://'+region+'-aiplatform.googleapis.com/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent', {
-          headers:{'x-goog-api-key':key},handshakeTimeout:10000,maxPayload:2_000_000,
+          headers:{'x-goog-api-key':googleKey},handshakeTimeout:10000,maxPayload:2_000_000,
         });
         upstream.on('open', () => relay({setup:{
           model:`projects/${project}/locations/${region}/publishers/google/models/${model}`,

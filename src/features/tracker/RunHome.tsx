@@ -1,12 +1,16 @@
 import { useRouter, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, PermissionsAndroid, Platform, StyleSheet } from 'react-native';
+import { Alert, AppState, Modal, PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync } from 'expo-secure-store';
 import { AppText, Button, Card, Screen } from '@/design/components';
+import { colors, glass, spacing } from '@/design/tokens';
+import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { loadChatEvidence } from '@/features/chat/chatEvidence';
+import ChatScreen from '@/features/chat/ChatScreen';
+import { resolveCoachLiveUrl } from '@/config/coachLive';
 import { requestCoachRun } from '@/application/coachRunIntent';
 import { supabase } from '@/services/auth/supabase';
 import { CoachHomeView, type CoachHomeHandle } from './CoachHomeView';
@@ -15,20 +19,12 @@ type StartMode = 'run' | 'walk';
 type Transport = { id: number; ws?: WebSocket };
 type Message = { type?: string; id?: number; data?: string; mode?: unknown };
 
-function coachUrl() {
-  const raw = process.env.EXPO_PUBLIC_COACH_LIVE_URL || (__DEV__ && Platform.OS === 'android' ? 'ws://127.0.0.1:4798/live' : undefined);
-  if (raw) {
-    const url = new URL(raw);
-    const local = __DEV__ && url.protocol === 'ws:' && ['localhost', '127.0.0.1'].includes(url.hostname);
-    if (url.protocol === 'wss:' || local) return url.href;
-  }
-  throw new Error('Live coach needs a secure server connection.');
-}
+const liveUrl = resolveCoachLiveUrl(process.env.EXPO_PUBLIC_COACH_LIVE_URL, __DEV__ && Platform.OS === 'android');
 
 async function allowLiveCoach(owner: string) {
   const key = 'torto.liveCoachConsent.' + owner;
   if (await getItemAsync(key) === 'yes') return true;
-  const approved = await new Promise<boolean>(resolve => Alert.alert('Talk to your coach', 'Your messages, microphone audio when enabled, and recent run summaries are sent to Google Cloud during the live session.', [
+  const approved = await new Promise<boolean>(resolve => Alert.alert('Talk to your coach', 'Your messages, microphone audio when enabled, your current plan, and recent run summaries are sent to Google Cloud during the live session.', [
     { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
     { text: 'Continue', onPress: () => resolve(true) },
   ], { cancelable: true, onDismiss: () => resolve(false) }));
@@ -45,6 +41,8 @@ export function RunHome() {
   const transport = useRef<Transport | null>(null);
   const active = useRef(false);
   const microphonePending = useRef(false);
+  const [chatOwner, setChatOwner] = useState<string | null>(null);
+  const textChatOpen = !!owner && owner === chatOwner;
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
 
   function deliver(message: object) {
@@ -64,23 +62,23 @@ export function RunHome() {
   }, []);
 
   useEffect(() => {
-    active.current = focused && foreground;
+    active.current = focused && foreground && !textChatOpen;
     return () => {
       active.current = false;
       disconnect();
     };
-  }, [focused, foreground, owner, coach]);
+  }, [focused, foreground, owner, coach, textChatOpen]);
 
   function start(mode: StartMode) {
     if (!active.current) return;
     if (!owner) { router.push('/auth'); return; }
     disconnect();
     requestCoachRun(mode);
-    router.push({ pathname:'/run', params:{ mode, autostart:'1' } });
+    router.push({ pathname: '/run', params: { mode, autostart: '1' } });
   }
 
   async function open(id: number) {
-    if (!active.current || !coach || !owner || transport.current) return;
+    if (!active.current || !coach || !owner || !liveUrl || transport.current) return;
     const ticket: Transport = { id };
     transport.current = ticket;
     const current = () => active.current && transport.current === ticket;
@@ -90,7 +88,6 @@ export function RunHome() {
       disconnect();
     }
     try {
-      const url = coachUrl();
       if (!await allowLiveCoach(owner)) {
         fail('Live coach was cancelled.');
         return;
@@ -104,7 +101,7 @@ export function RunHome() {
       const session = data.session;
       if (error || !session || session.user.id !== owner) throw new Error('Sign in again to talk to your coach.');
       if (!current()) return;
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(liveUrl);
       ticket.ws = ws;
       ws.onopen = () => {
         if (!current()) { ws.close(); return; }
@@ -133,7 +130,10 @@ export function RunHome() {
     try { packet = JSON.parse(raw); } catch { return; }
     if (packet.type === 'workout' && (packet.mode === 'run' || packet.mode === 'walk')) {
       start(packet.mode);
-    } else if (packet.type === 'microphone') {
+    } else if (packet.type === 'text-chat' && owner) {
+      disconnect();
+      setChatOwner(owner);
+    } else if (packet.type === 'microphone' && liveUrl && transport.current) {
       if (microphonePending.current) return;
       microphonePending.current = true;
       void PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)
@@ -161,19 +161,35 @@ export function RunHome() {
     }
   }
 
+  const closeTextChat = () => setChatOwner(null);
+  const chat = textChatOpen && <Modal visible animationType="none" onRequestClose={closeTextChat}>
+    <SafeAreaView style={styles.fill}>
+      <View style={styles.chatHeader}><Button label="Back to Home" tone="quiet" onPress={closeTextChat} /></View>
+      <ChatScreen />
+    </SafeAreaView>
+  </Modal>;
+
   if (CoachHomeView && coach && owner) {
-    return <SafeAreaView edges={['top','left','right']} style={styles.fill}>{focused && foreground && <CoachHomeView
-      key={owner + coach} ref={view} coach={coach} style={styles.fill}
+    return <SafeAreaView edges={['top','left','right']} style={styles.fill}>{focused && foreground && !textChatOpen && <CoachHomeView
+      key={owner + coach} ref={view} configuration={JSON.stringify({ coach, voiceEnabled: !!liveUrl })} style={styles.fill}
       onCoachMessage={event => onMessage(event.nativeEvent.message)}
-    />}</SafeAreaView>;
+    />}{chat}</SafeAreaView>;
   }
   return <Screen><Card>
-    <AppText variant="title">{coach ? 'Your workout' : 'Meet your coach'}</AppText>
+    <AppText variant="title">{coach ? `Your coach, ${coach === 'jett' ? 'Jett' : 'Moss'}` : 'Meet your coach'}</AppText>
+    {coach && <View pointerEvents="none" style={styles.mascot}><CoachRiveAnimation coach={coach} kind="waiting" active={focused && foreground} /></View>}
     {!owner && <Button label="Sign in" onPress={() => router.push('/auth')} />}
     {owner && !coach && <AppText>Your coach appears here when your onboarding choice is available.</AppText>}
+    {owner && coach && <Button label="Message your coach" onPress={() => setChatOwner(owner)} />}
     <Button label="Start a run" onPress={() => start('run')} />
     <Button label="Start a walk" tone="secondary" onPress={() => start('walk')} />
-  </Card></Screen>;
+    <Button label="Profile" tone="quiet" onPress={() => router.push('/profile')} />
+    <Button label="Settings" tone="quiet" onPress={() => router.push('/settings')} />
+  </Card>{chat}</Screen>;
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient },
+  chatHeader: { paddingHorizontal: spacing.md },
+  mascot: { alignSelf: 'center', width: '100%', maxWidth: 320, height: 240 },
+});

@@ -4,6 +4,7 @@ import type { AssessmentGoal, CurrentTrainingStatus, EvidenceQuality, First5kExp
 import { weekdayNames } from '@/domain/onboarding/types';
 import { requiresCurrentCapacityConfirmation, type OnboardingRequirement } from '@/domain/assessment/onboardingRequirements';
 import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
+import { GoalPeek } from './GoalPeek';
 import { OnboardingDateInput } from './OnboardingDateInput';
 import { WeeklyDistanceWheel } from './WeeklyDistanceWheel';
 import { BinaryChoice, Choice, Toggle, onboardingQuestionStyles as styles } from './OnboardingQuestionControls';
@@ -53,9 +54,27 @@ function Performance({ draft, update, part }: OnboardingQuestionBodyProps) { ret
 function Goal({ draft, update, focus, part, fieldError = () => null }: OnboardingQuestionBodyProps) {
   void fieldError;
   if (part === 'goal-choice') {
-    return <Choice label="Goal" options={['habit', '5k', '10k', 'half_marathon', 'marathon'] as AssessmentGoal[]} selected={draft.goal} onSelect={(goal) => { void update({ goal }); }} display={(value) => labels[value]} />;
+    return (
+      <View>
+        <GoalPeek coach={draft.coachId} />
+        <Choice label="Goal" options={['habit', '5k', '10k', 'half_marathon', 'marathon'] as AssessmentGoal[]} selected={draft.goal} onSelect={(goal) => { void update({ goal }); }} display={(value) => labels[value]} />
+      </View>
+    );
   }
-  if (part === 'goal-intent') return <Choice label="What is your main training objective?" options={['finish', 'improve_performance', 'unknown'] as TrainingObjective[]} selected={draft.trainingObjective} onSelect={(trainingObjective) => { void update({ trainingObjective }); }} display={(value) => value === 'finish' ? 'Finish the race' : value === 'improve_performance' ? 'Improve performance' : 'I am not sure yet'} />;
+  if (part === 'goal-intent') {
+    return (
+      <View>
+        <GoalPeek coach={draft.coachId} single />
+        <Choice
+          label="What is your main training objective?"
+          options={['finish', 'improve_performance', 'unknown'] as TrainingObjective[]}
+          selected={draft.trainingObjective}
+          onSelect={(trainingObjective) => { void update({ trainingObjective }); }}
+          display={(value) => value === 'finish' ? 'Finish the race' : value === 'improve_performance' ? 'Improve performance' : 'I am not sure yet'}
+        />
+      </View>
+    );
+  }
   if (part === 'goal-target') return <><Choice label="Would you like to use a target finish time?" options={['finish', 'target_time', 'consistency'] as const} selected={draft.goalFocus} onSelect={(goalFocus) => { void update({ goalFocus }); }} display={(value) => value === 'finish' ? 'No target time' : value === 'target_time' ? 'Yes, I have a target time' : 'Focus on consistency'} />{draft.goalFocus === 'target_time' && <Card><Field keyboardType="number-pad" label="Target time in seconds — optional" value={draft.targetTimeSeconds} onChangeText={(targetTimeSeconds) => { void update({ targetTimeSeconds }); }} /><AppText style={styles.note}>A performance-focused objective does not require a target time.</AppText></Card>}</>;
   if (part === 'goal-dates') return <Card><OnboardingDateInput accessibilityHint="Opens the calendar for the preferred plan start date." label="Preferred plan start date" placeholder="Choose a plan start date" value={draft.planStartDate} onChange={(planStartDate) => { void update({ planStartDate }); }} /><Toggle label="I have a fixed event date" selected={draft.goalDateFixed} onPress={() => { void update({ goalDateFixed: !draft.goalDateFixed }); }} />{draft.goalDateFixed && <OnboardingDateInput accessibilityHint="Opens the calendar for the fixed goal date." label="Goal date" placeholder="Choose a goal date" value={draft.goalDate} onChange={(goalDate) => { void update({ goalDate }); }} />}</Card>;
   if (part === 'goal-preferences') return <Card><Choice label="Display units" options={['metric', 'imperial'] as const} selected={draft.units} onSelect={(units) => { void update({ units }); }} /><Field label="Training timezone" value={draft.timezone} onChangeText={(timezone) => { void update({ timezone }); }} /></Card>;
@@ -63,14 +82,35 @@ function Goal({ draft, update, focus, part, fieldError = () => null }: Onboardin
 }
 
 function Availability({ draft, update, focus, part, fieldError = () => null }: OnboardingQuestionBodyProps) { void fieldError; const toggle = (day: number) => { const present = draft.trainingDays.includes(day); const trainingDays = present ? draft.trainingDays.filter((value) => value !== day) : [...draft.trainingDays, day].sort((a, b) => a - b); void update({ trainingDays, minuteLimitConfirmedDays: present ? draft.minuteLimitConfirmedDays.filter((value) => value !== day) : draft.minuteLimitConfirmedDays, preferredLongDay: present && draft.preferredLongDay === day ? null : draft.preferredLongDay }); }; const addUnavailableDate = (date: string) => { const dates = draft.unavailableDates.split(',').map((item) => item.trim()).filter(Boolean); void update({ unavailableDates: [...new Set([...dates, date])].sort().join(', ') }); }; const previewMessage = experimental5kPreviewEnabled && draft.goal === '5k' ? experimentalScheduleMessage(draft.trainingDays) : null;
-  if (part === 'availability-frequency') return <><Choice label="How many days per week would you prefer to train?" options={['2', '3', '4', '5_plus', 'unknown'] as const} selected={String(draft.preferredTrainingFrequency) as '2' | '3' | '4' | '5_plus' | 'unknown'} onSelect={(value) => { const preferredTrainingFrequency: PreferredTrainingFrequency = value === '2' ? 2 : value === '3' ? 3 : value === '4' ? 4 : value; void update({ preferredTrainingFrequency }); }} display={(value) => value === '5_plus' ? '5 or more days' : value === 'unknown' ? 'I am not sure' : `${value} days`} /></>;
+  if (part === 'availability-frequency') {
+    return (
+      <View>
+        <GoalPeek coach="moss" />
+        <Choice
+          label="How many days per week would you prefer to train?"
+          options={['2', '3', '4', '5_plus', 'unknown'] as const}
+          selected={String(draft.preferredTrainingFrequency) as '2' | '3' | '4' | '5_plus' | 'unknown'}
+          onSelect={(value) => {
+            const preferredTrainingFrequency: PreferredTrainingFrequency = value === '2' ? 2 : value === '3' ? 3 : value === '4' ? 4 : value;
+            void update({ preferredTrainingFrequency });
+          }}
+          display={(value) => value === '5_plus' ? '5 or more days' : value === 'unknown' ? 'I am not sure' : `${value} days`}
+        />
+      </View>
+    );
+  }
   if (part === 'availability-days') {
     const requested = draft.foundationFrequency;
     const selectedCount = draft.trainingDays.length;
     const hasRequestedFrequency = requested === 2 || requested === 3;
     const requestedFrequency = hasRequestedFrequency ? requested : 0;
     const frequencyMessage = !hasRequestedFrequency ? null : selectedCount < requestedFrequency ? `You requested ${requestedFrequency} sessions each week. Choose at least ${requestedFrequency} genuinely available weekdays.` : `${selectedCount} available day${selectedCount === 1 ? '' : 's'} saved for your requested ${requestedFrequency}-session foundation block. Extra availability is kept; Torto will not remove days automatically.`;
-    return <><Card style={focus === 'training-days' ? styles.focusCard : undefined}><AppText variant="meta">DAYS YOU CAN HONESTLY TRAIN</AppText><AppText style={styles.note}>Select only days you can realistically use. Your profile stays valid even when a current programme does not support the schedule.</AppText><View style={styles.choices}>{weekdayNames.map((name, day) => <Pressable key={name} accessibilityRole="checkbox" accessibilityState={{ checked: draft.trainingDays.includes(day) }} style={[styles.choice, draft.trainingDays.includes(day) && styles.choiceSelected]} onPress={() => toggle(day)}><AppText style={draft.trainingDays.includes(day) && styles.choiceText}>{name}</AppText></Pressable>)}</View></Card>{frequencyMessage && <Card style={selectedCount < requestedFrequency ? styles.focusCard : styles.experimentalInfo}><AppText variant="meta">SESSION FREQUENCY</AppText><AppText>{frequencyMessage}</AppText></Card>}{previewMessage && <Card style={styles.experimentalInfo}><AppText>{previewMessage}</AppText></Card>}</>;
+    return <>
+      <View>
+        <GoalPeek coach="jett" />
+        <Card style={focus === 'training-days' ? styles.focusCard : undefined}><AppText variant="meta">DAYS YOU CAN HONESTLY TRAIN</AppText><AppText style={styles.note}>Select only days you can realistically use. Your profile stays valid even when a current programme does not support the schedule.</AppText><View style={styles.choices}>{weekdayNames.map((name, day) => <Pressable key={name} accessibilityRole="checkbox" accessibilityState={{ checked: draft.trainingDays.includes(day) }} style={[styles.choice, draft.trainingDays.includes(day) && styles.choiceSelected]} onPress={() => toggle(day)}><AppText style={draft.trainingDays.includes(day) && styles.choiceText}>{name}</AppText></Pressable>)}</View></Card>
+      </View>
+      {frequencyMessage && <Card style={selectedCount < requestedFrequency ? styles.focusCard : styles.experimentalInfo}><AppText variant="meta">SESSION FREQUENCY</AppText><AppText>{frequencyMessage}</AppText></Card>}{previewMessage && <Card style={styles.experimentalInfo}><AppText>{previewMessage}</AppText></Card>}</>;
   }
   if (part === 'availability-preferred') return <Card style={focus === 'available-minutes' || focus === 'available-minutes-confirmation' ? styles.focusCard : undefined}><AppText variant="meta">LONGEST-WORKOUT PREFERENCE</AppText><AppText style={styles.note}>We will try to schedule your longest workout on this day while keeping enough recovery between sessions. This is a preference, not a fixed commitment.</AppText>{draft.trainingDays.length ? <View style={styles.choices}>{draft.trainingDays.map((day) => { const selected = draft.preferredLongDay === day; return <Pressable key={day} accessibilityRole="radio" accessibilityState={{ selected }} style={[styles.choice, selected && styles.choiceSelected]} onPress={() => { void update({ preferredLongDay: day }); }}><AppText style={[styles.choiceLabel, selected && styles.choiceText]}>{weekdayNames[day]}</AppText><View style={[styles.choiceMark, selected && styles.choiceMarkSelected]}>{selected && <AppText variant="meta" style={styles.choiceMarkText}>✓</AppText>}</View></Pressable>; })}<Pressable accessibilityRole="radio" accessibilityState={{ selected: draft.preferredLongDay === null }} style={[styles.choice, draft.preferredLongDay === null && styles.choiceSelected]} onPress={() => { void update({ preferredLongDay: null }); }}><AppText style={[styles.choiceLabel, draft.preferredLongDay === null && styles.choiceText]}>No preference</AppText><View style={[styles.choiceMark, draft.preferredLongDay === null && styles.choiceMarkSelected]}>{draft.preferredLongDay === null && <AppText variant="meta" style={styles.choiceMarkText}>✓</AppText>}</View></Pressable></View> : <AppText style={styles.note}>Choose your available weekdays first.</AppText>}</Card>;
   return <Card><OnboardingDateInput accessibilityHint="Opens a calendar to add an unavailable date." label="Add an unavailable date — optional" placeholder="Choose a date to add" value="" onChange={addUnavailableDate} /><Field label="Known unavailable dates — optional" placeholder="YYYY-MM-DD, YYYY-MM-DD" value={draft.unavailableDates} onChangeText={(unavailableDates) => { void update({ unavailableDates }); }} /></Card>;

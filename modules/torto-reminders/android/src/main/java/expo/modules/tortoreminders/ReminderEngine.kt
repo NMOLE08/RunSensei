@@ -1,7 +1,6 @@
 package expo.modules.tortoreminders
 
 import android.Manifest
-import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.KeyguardManager
@@ -182,10 +181,6 @@ internal class ReminderEngine(context: Context) {
       runCatching { context.startForegroundService(Intent(context, ReminderOverlayService::class.java).putExtra("id", id).putExtra("token", token)) }
         .onFailure { showNotificationFallback(id, token) }
     } else showNotificationFallback(id, token)
-    val process = ActivityManager.RunningAppProcessInfo(); ActivityManager.getMyMemoryState(process)
-    if (!overlay && alarmStyle() && foreground && process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-      runCatching { context.startActivity(activityIntent(id, record).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
   }
   /** A display failure may fall back only while this exact reminder is still actionable. */
   fun showNotificationFallback(id: String, token: String) = synchronized(lock) {

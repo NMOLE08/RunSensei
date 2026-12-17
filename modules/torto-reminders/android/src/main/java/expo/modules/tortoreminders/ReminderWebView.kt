@@ -2,6 +2,7 @@ package expo.modules.tortoreminders
 
 import android.content.Context
 import android.graphics.Color
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -26,7 +27,21 @@ internal object ReminderWebView {
       settings.mediaPlaybackRequiresUserGesture = false
       isLongClickable = false
       setOnLongClickListener { true }
-      addJavascriptInterface(ReminderWebActions(action), "TortoReminder")
+      var presentationRequested = false
+      addJavascriptInterface(ReminderWebActions(action) {
+        post {
+          if (!presentationRequested && isAttachedToWindow && payload() != null) {
+            presentationRequested = true
+            postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+              override fun onComplete(requestId: Long) {
+                if (isAttachedToWindow && isShown && windowVisibility == View.VISIBLE && payload() != null) {
+                  evaluateJavascript("window.tortoReminderPresented?.()", null)
+                }
+              }
+            })
+          }
+        }
+      }, "TortoReminder")
       webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
@@ -39,16 +54,14 @@ internal object ReminderWebView {
             } ?: "{}"
             return WebResourceResponse("application/json", "UTF-8", ByteArrayInputStream(payload.toByteArray(Charsets.UTF_8)))
           }
-          if (file == "puppet.js" || file == "speech-motion.js" || file.startsWith("art/")) {
-            return bundledCoachAsset(context, file) ?: blocked()
-          }
-          val mime = when {
-            file.matches(Regex("(moss|jett)-[0-3]\\.mp3")) -> "audio/mpeg"
-            file == "lines.json" -> "application/json"
-            file == "index.html" -> "text/html"
-            file == "app.js" -> "application/javascript"
-            file == "style.css" -> "text/css"
-            file == "inter.ttf" -> "font/ttf"
+          val mime = when (file) {
+            "index.html" -> "text/html"
+            "app.js" -> "application/javascript"
+            "style.css" -> "text/css"
+            "inter.ttf" -> "font/ttf"
+            "lines.json" -> "application/json"
+            "moss-0.mp3", "moss-1.mp3", "moss-2.mp3", "moss-3.mp3", "jett-0.mp3", "jett-1.mp3", "jett-2.mp3", "jett-3.mp3" -> "audio/mpeg"
+            "moss-animation.webp", "moss-first.webp", "moss-last.webp", "moss_wrist-animation.webp", "moss_wrist-first.webp", "moss_wrist-last.webp", "jett-animation.webp", "jett-first.webp", "jett-last.webp" -> "image/webp"
             else -> return blocked()
           }
           return runCatching { WebResourceResponse(mime, if(mime.startsWith("text") || mime == "application/javascript") "UTF-8" else null, context.assets.open("torto-reminders/$file")) }.getOrElse { blocked() }
@@ -59,7 +72,8 @@ internal object ReminderWebView {
   private fun blocked() = WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 }
 
-internal class ReminderWebActions(private val perform: (String) -> Unit) {
+internal class ReminderWebActions(private val perform: (String) -> Unit, private val presented: () -> Unit) {
+  @JavascriptInterface fun ready() = presented()
   @JavascriptInterface fun action(action: String) {
     if (action in setOf("open", "snooze", "dismiss")) perform(action)
   }

@@ -9,7 +9,7 @@ class TortoCoachModule : Module() {
 
     View(CoachWebView::class) {
       Events("onCoachMessage")
-      Prop("coach") { view: CoachWebView, coach: String -> view.setCoach(coach) }
+      Prop("configuration") { view: CoachWebView, value: String -> view.setConfiguration(value) }
       AsyncFunction("deliver") { view: CoachWebView, message: String -> view.deliver(message) }
       AsyncFunction("microphoneResult") { view: CoachWebView, approved: Boolean -> view.microphoneResult(approved) }
       OnViewDestroys { view: CoachWebView -> view.dispose() }

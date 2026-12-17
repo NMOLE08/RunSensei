@@ -25,6 +25,7 @@ module.exports = () => ({
   }),
   extra: {
     ...base.extra,
+    androidMapsConfigured: Boolean(androidMapsApiKey),
     internalResearchBuild: process.env.TORTO_INTERNAL_RESEARCH_BUILD === 'true',
     // This is intentionally separate from the broader research build switch.
     // It only permits the opt-in GPS diagnostic controls in a specifically

@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppAudioPlayer, useSoundEffectsPreference } from '@/services/audio/useAppAudioPlayer';
 import { Fit, RiveView, useRive, useRiveFile, useViewModelInstance, type RiveFile, type ViewModelInstance } from '@rive-app/react-native';
 import { AccessibilityInfo, AppState, Image, Platform, StyleSheet, View, type ImageSourcePropType } from 'react-native';
-import { AppText } from '@/design/components';
-import { colors, spacing } from '@/design/tokens';
 import type { CoachId } from '@/domain/coachSelection';
 import { coachMotionSpec, type CoachAnimationKind, type CoachMotionSpec } from '@/domain/coachMotion';
 import { coachMotionAssets } from './coachMotionAssets';
 
 export type { CoachAnimationKind } from '@/domain/coachMotion';
-type Props = { coach: CoachId; kind: CoachAnimationKind; paused?: boolean; active?: boolean; playOnce?: boolean; fallbackSource?: ImageSourcePropType; previewMode?: boolean };
+type Props = { coach: CoachId; kind: CoachAnimationKind; paused?: boolean; active?: boolean; playOnce?: boolean; fallbackSource?: ImageSourcePropType };
 
 export function CoachRiveAnimation(props: Props) {
   // A new event/coach gets its own playback lifetime, never a previous held pose.
   return <CoachAnimation key={`${props.coach}:${props.kind}`} {...props} />;
 }
 
-function CoachAnimation({ coach, kind, paused = false, active = true, playOnce, fallbackSource, previewMode = false }: Props) {
+function CoachAnimation({ coach, kind, paused = false, active = true, playOnce, fallbackSource }: Props) {
   const spec = coachMotionSpec(coach, kind);
   const assets = coachMotionAssets[coach][kind];
   const once = playOnce ?? spec.playOnce;
@@ -42,29 +41,63 @@ function CoachAnimation({ coach, kind, paused = false, active = true, playOnce, 
   const cannotPlay = renderError;
   const still = fallbackSource ?? ((held || reducedMotion && once) ? assets.last : assets.first);
   const playing = enabled && !held && !cannotPlay;
-  return <View accessible={false} pointerEvents="none" importantForAccessibility={previewMode ? 'auto' : 'no-hide-descendants'} style={styles.stage}>
+  return <View accessible={false} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.stage}>
     {playing
-      ? Platform.OS === 'android'
-        ? <WebPClip source={assets.animated} durationMs={spec.webpDurationMs} once={once} onError={onError} onStarted={onStarted} onComplete={onComplete} />
+      ? Platform.OS === 'android' || assets.file === undefined
+        ? <ImageClip sound={assets.sound} source={Platform.OS === 'ios' ? assets.iosAnimated ?? assets.animated : assets.animated} durationMs={spec.webpDurationMs} once={once} onError={onError} onStarted={onStarted} onComplete={onComplete} />
         : <LoadedRiveClip asset={assets.file} still={still} spec={spec} once={once} onError={onError} onStarted={onStarted} onComplete={onComplete} />
       : <Image resizeMode="contain" source={still} style={styles.animation} />}
-    {previewMode && cannotPlay && <View style={styles.errorBanner}><AppText>Animation playback failed. Showing a still pose.</AppText></View>}
   </View>;
 }
 
 // Android's installed legacy Rive renderer produced an opaque black surface
 // without reporting an error. Fresco decodes the exact approved WebP exports.
-function WebPClip({ source, durationMs, once, onError, onStarted, onComplete }: { source: ImageSourcePropType; durationMs: number; once: boolean; onError: () => void; onStarted: () => void; onComplete: () => void }) {
+function ImageClip({ source, sound, durationMs, once, onError, onStarted, onComplete }: { source: ImageSourcePropType; sound?: number; durationMs: number; once: boolean; onError: () => void; onStarted: () => void; onComplete: () => void }) {
   const completion = useRef<ReturnType<typeof setTimeout> | null>(null);
   const started = useRef(false);
+  const [soundStartedAt, setSoundStartedAt] = useState<number | null>(null);
   useEffect(() => () => { if (completion.current) clearTimeout(completion.current); }, []);
   const loaded = () => {
     if (started.current) return;
     started.current = true;
+    if (sound !== undefined) setSoundStartedAt(Date.now());
     onStarted();
     if (once) completion.current = setTimeout(onComplete, durationMs);
   };
-  return <Image source={source} resizeMode="contain" fadeDuration={0} onLoad={loaded} onError={onError} style={styles.animation} />;
+  return <>
+    <Image source={source} resizeMode="contain" fadeDuration={0} onLoad={loaded} onError={onError} style={styles.animation} />
+    {sound !== undefined && soundStartedAt !== null && <RecoverySound source={sound} startedAt={soundStartedAt} durationMs={durationMs} />}
+  </>;
+}
+
+type RecoverySoundProps = { source: number; startedAt: number; durationMs: number };
+
+function RecoverySound(props: RecoverySoundProps) {
+  const { enabled } = useSoundEffectsPreference();
+  return enabled ? <RecoverySoundLoop {...props} /> : null;
+}
+
+function RecoverySoundLoop({ source, startedAt, durationMs }: RecoverySoundProps) {
+  const player = useAppAudioPlayer(source, undefined, 0.5);
+  useEffect(() => {
+    let active = true;
+    let started = false;
+    const start = () => {
+      if (started || !player.isLoaded) return;
+      started = true;
+      player.loop = true;
+      // The bundled sound may finish loading after the first visual frame.
+      const phase = ((Date.now() - startedAt) % durationMs) / 1000;
+      void player.seekTo(phase).then(() => { if (active) player.play(); }).catch(() => {});
+    };
+    const subscription = player.addListener('playbackStatusUpdate', start);
+    start();
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [player, startedAt, durationMs]);
+  return null;
 }
 
 type ClipProps = { file: RiveFile; spec: CoachMotionSpec; once: boolean; onError: () => void; onStarted: () => void; onComplete: () => void };
@@ -111,5 +144,4 @@ function RiveClip({ file, spec, once, instance, onError, onStarted, onComplete }
 const styles = StyleSheet.create({
   stage: { alignItems: 'center', justifyContent: 'center', height: '100%', width: '100%' },
   animation: { height: '100%', width: '100%' },
-  errorBanner: { backgroundColor: colors.surface, bottom: 0, padding: spacing.sm, position: 'absolute', width: '100%' },
 });
