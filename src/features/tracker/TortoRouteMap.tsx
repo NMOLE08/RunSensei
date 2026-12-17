@@ -1,5 +1,6 @@
+import Constants from 'expo-constants';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 import { useIsFocused } from 'expo-router';
 import { AppText } from '@/design/components';
@@ -18,6 +19,7 @@ export type TortoRouteMapProps = {
 
 const EMPTY_ROUTE: readonly (readonly TortoCoordinate[])[] = [];
 const LOCATION_ZOOM = { latitudeDelta: 0.008, longitudeDelta: 0.008 };
+const WORLD_REGION = { latitude: 0, longitude: 0, latitudeDelta: 140, longitudeDelta: 280 };
 const LOCATION_COPY = {
   checking: 'Checking location…',
   permission: 'Enable map location',
@@ -38,6 +40,15 @@ function validPoint(point: TortoCoordinate): boolean {
 }
 
 export function TortoRouteMap({ segments = EMPTY_ROUTE, showUserLocation = false, style, routeColor = colors.accent }: TortoRouteMapProps) {
+  if (Platform.OS === 'android' && !Constants.expoConfig?.extra?.androidMapsConfigured) {
+    return <View style={[styles.container, styles.unconfigured, style]}>
+      <AppText style={styles.statusText}>Map unavailable in this Android build</AppText>
+    </View>;
+  }
+  return <ConfiguredRouteMap segments={segments} showUserLocation={showUserLocation} style={style} routeColor={routeColor} />;
+}
+
+function ConfiguredRouteMap({ segments, showUserLocation, style, routeColor }: Required<Pick<TortoRouteMapProps, 'segments' | 'showUserLocation' | 'routeColor'>> & Pick<TortoRouteMapProps, 'style'>) {
   const focused = useIsFocused();
   const device = useCurrentMapLocation(showUserLocation && focused);
   const location = device.fix;
@@ -82,10 +93,10 @@ export function TortoRouteMap({ segments = EMPTY_ROUTE, showUserLocation = false
 
   return (
     <View style={[styles.container, style]} onLayout={({ nativeEvent }) => setLaidOut(nativeEvent.layout.width > 0 && nativeEvent.layout.height > 0)}>
-      {(initialCenter || mapReady) && <MapView
+      <MapView
         ref={map}
         style={StyleSheet.absoluteFill}
-        initialRegion={initialCenter && { ...initialCenter, ...LOCATION_ZOOM }}
+        initialRegion={initialCenter ? { ...initialCenter, ...LOCATION_ZOOM } : WORLD_REGION}
         onMapReady={() => setMapReady(true)}
         onPanDrag={() => setFollowing(false)}
         showsMyLocationButton={false}
@@ -104,7 +115,7 @@ export function TortoRouteMap({ segments = EMPTY_ROUTE, showUserLocation = false
             <View style={styles.locationDot} />
           </Marker>
         </>}
-      </MapView>}
+      </MapView>
       {showUserLocation && status !== 'ready' && (statusAction ? (
         <Pressable accessibilityRole="button" accessibilityLabel={status === 'services' ? 'Check device location again' : undefined} onPress={statusAction} disabled={device.permissionBusy} style={styles.statusAction}>
           <AppText style={styles.statusText}>{LOCATION_COPY[status]}</AppText>
@@ -121,6 +132,7 @@ export function TortoRouteMap({ segments = EMPTY_ROUTE, showUserLocation = false
 }
 
 const styles = StyleSheet.create({
+  unconfigured: { alignItems: 'center', justifyContent: 'center' },
   container: { width: '100%', height: '100%', overflow: 'hidden', backgroundColor: colors.surface },
   status: { position: 'absolute', bottom: 32, left: 12, alignItems: 'flex-start', maxWidth: '80%', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.background },
   statusAction: { position: 'absolute', bottom: 32, left: 12, maxWidth: '85%', borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.background },

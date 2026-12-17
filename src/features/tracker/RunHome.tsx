@@ -72,6 +72,7 @@ export function RunHome() {
   function start(mode: StartMode) {
     if (!active.current) return;
     if (!owner) { router.push('/auth'); return; }
+    active.current = false;
     disconnect();
     requestCoachRun(mode);
     router.push({ pathname: '/run', params: { mode, autostart: '1' } });

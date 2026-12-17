@@ -1070,4 +1070,3 @@ it('persists native speed and recovers a short delivery gap in a new workout', a
   expect(snapshot?.track.lastPoint?.speedMetersPerSecond).toBe(1);
   expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBeCloseTo(11, 5);
 });
-
