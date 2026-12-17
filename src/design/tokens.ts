@@ -51,6 +51,7 @@ export const colors = {
 } as const;
 
 export const journey = {
+  horizontalInset: 20,
   canvas: 'rgba(45,61,45,0.84)',
   surface: 'rgba(28,43,32,0.83)',
   ink: '#FFFDF8',

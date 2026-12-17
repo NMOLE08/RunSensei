@@ -35,7 +35,7 @@ export function summarizeEvidence(evidence: ChatEvidence) {
     units: context.units,
     goal: context.goal,
     healthConcern: context.healthConcern,
-    plan: context.plan ? { title: context.plan.title, state: context.plan.state } : null,
+    plan: context.plan,
     nextSession: nextSession
       ? {
           date: nextSession.date,

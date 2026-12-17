@@ -18,6 +18,12 @@ const openings = {
 };
 const config = await fetch('/coach.json').then(response => response.json());
 const coach = config.coach === 'jett' ? 'jett' : 'moss';
+const voiceEnabled = config.voiceEnabled === true;
+$('compose').hidden = !voiceEnabled;
+voice.hidden = !voiceEnabled;
+$('captions').hidden = !voiceEnabled;
+$('text-chat').textContent = 'Message ' + names[coach];
+$('text-chat').onclick = () => post({type:'text-chat'});
 $('coach-name').textContent = names[coach];
 let session;
 let puppet;
@@ -116,7 +122,7 @@ function showState() {
   document.body.dataset.voice = speaking ? 'speaking' : 'quiet';
   document.body.dataset.mic = micOn ? 'on' : 'off';
   $('stage-status').textContent = speaking ? names[coach] + ' is speaking' : micOn ? 'Listening' :
-    openingMic ? 'Starting microphone…' : current && !live ? 'Connecting…' : live ? 'Mic off' : 'Ready to talk';
+    openingMic ? 'Starting microphone…' : current && !live ? 'Connecting…' : live ? 'Mic off' : voiceEnabled ? 'Ready to talk' : 'Text coaching';
   if (live) setStatus(speaking ? names[coach] + ' is speaking' :
     current.replying ? names[coach] + ' is replying…' :
       current.startingMic ? 'Waiting for microphone access…' :
@@ -188,7 +194,7 @@ function play(current, bytes) {
 }
 
 function startSession() {
-  if (workoutPending) return;
+  if (workoutPending || !voiceEnabled) return;
   if (session) return session;
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) {
@@ -245,7 +251,7 @@ function startSession() {
     }
   };
   ws.onerror = () => {
-    if (session === current) endSession('Can’t connect to the local voice server. Try again.', true);
+    if (session === current) endSession('Voice is unavailable. You can still message your coach.', true);
   };
   ws.onclose = event => {
     if (session === current) endSession(event.code === 1000 ? 'Session ended. Start again anytime.' : 'Voice disconnected. Try again.', event.code !== 1000);
@@ -376,6 +382,15 @@ function beginWorkout(mode) {
   voice.disabled = true;
   post({type:'workout',mode});
 }
+window.addEventListener('tortoCoach', ({detail}) => {
+  if (detail.type !== 'workout-error') return;
+  workoutPending = false;
+  $('start-run').disabled = false;
+  $('start-walk').disabled = false;
+  voice.disabled = false;
+  showState();
+  setStatus(detail.message, true);
+});
 $('profile').onclick = () => post({type:'profile'});
 $('settings').onclick = () => post({type:'settings'});
 $('start-run').onclick = () => beginWorkout('run');
@@ -417,6 +432,7 @@ function meter(now) {
   requestAnimationFrame(meter);
 }
 selectPuppet();
+showState();
 requestAnimationFrame(meter);
 addTurn('coach', openings[coach]);
 window.addEventListener('pagehide', () => endSession());

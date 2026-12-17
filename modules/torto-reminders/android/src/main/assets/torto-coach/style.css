@@ -40,6 +40,7 @@ body[data-voice=speaking] .green-dot { box-shadow:0 0 10px 2px #d9eca2a0; }
 .status.error { bottom:calc(100% + 75px); color:#fff; background:#673f2a; padding:6px 9px; border-radius:8px; }
 .status:not(.error) { width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .dock-bar { display:flex; align-items:center; gap:8px; }
+.text-chat { display:block; width:100%; min-height:48px; margin-top:8px; border:1px solid var(--edge); border-radius:100px; background:#263529eb; color:var(--ink); font-size:14px; font-weight:650; }
 .compose { height:54px; min-width:0; flex:1; display:flex; align-items:center; background:#263529eb; border:1px solid #ffffff38; border-radius:100px; padding:5px 6px 5px 16px; }
 .compose:focus-within { border-color:var(--accent); }
 .compose input { color:var(--ink); background:transparent; border:0; padding:8px 0; flex:1; width:0; font-size:15px; }

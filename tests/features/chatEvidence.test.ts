@@ -3,7 +3,12 @@ import { loadChatEvidence } from '@/features/chat/chatEvidence';
 const mockPrivateSessionId = 'logical:policy-week:["private-owner-uuid","policy",1]:slot';
 const now = Date.parse('2026-12-05T12:00:00Z');
 let mockArchives: ActivityArchiveMetadata[] = [];
-jest.mock('@/services/account/accountActivityArchive', () => ({ listArchivedActivities: async () => mockArchives }));
+let mockArchiveUnavailable = false;
+let mockPlanState = 'active';
+jest.mock('@/services/account/accountActivityArchive', () => ({ listArchivedActivities: async () => {
+  if (mockArchiveUnavailable) throw new Error('Archive offline');
+  return mockArchives;
+} }));
 let mockManualKind: string | null = null;
 const mockDb = { getAll: jest.fn(async (sql: string) => sql.includes('activity_logs a') ? [{ id: 'manual-private', actual_date: '2026-12-03', duration_seconds: 1200, distance_meters: 3000, outcome_kind: mockManualKind }] : []) };
 jest.mock('@/application/localAccount', () => ({ getAuthenticatedAccountId: async () => 'private-owner-uuid' }));
@@ -11,7 +16,7 @@ jest.mock('@/application/trackerPreferences', () => ({ getTrackerUnits: async ()
 jest.mock('@/data/expoSqliteDatabase', () => ({ openAppDatabase: async () => mockDb }));
 jest.mock('@/data/migrations', () => ({ migrate: async () => undefined }));
 jest.mock('@/data/fitnessAssessmentRepository', () => ({ FitnessAssessmentRepository: class { async loadDraft() { return null; } } }));
-jest.mock('@/data/repositories', () => ({ TrainingRepository: class { async getActiveExecution() { return { snapshot: { plan: { mode: 'real', recommendationState: 'active' }, assignments: [{ logicalSessionId: mockPrivateSessionId, plannedDate: '2026-12-06', role: 'Easy run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 1200 }, purpose: 'Comfortable aerobic running', effortCue: 'Conversational effort' }) }, { logicalSessionId: 'past-private', plannedDate: '2026-12-01', role: 'Easy run', prescriptionJson: '{}' }] }, resolutions: [] }; } } }));
+jest.mock('@/data/repositories', () => ({ TrainingRepository: class { async getActiveExecution() { return { snapshot: { plan: { mode: 'real', recommendationState: mockPlanState }, assignments: [{ id: mockPrivateSessionId, logicalSessionId: 'logical-private', plannedDate: '2026-12-06', role: 'Easy run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 1200 }, purpose: 'Comfortable aerobic running', effortCue: 'Conversational effort', steps: [], approvedAlternatives: [] }) }, { logicalSessionId: 'past-private', plannedDate: '2026-12-01', role: 'Easy run', prescriptionJson: '{}' }] }, resolutions: [] }; } } }));
 jest.mock('@/data/trackingMetricsRepository', () => ({ loadKmSplits: async () => [] }));
 
 test('keeps internal plan/account IDs out of provider evidence while preserving local workout links and manual logs', async () => {
@@ -51,4 +56,25 @@ test('includes archived runs outside the seven-day phone cache without exposing 
     mockArchives[0].summary.session.owner_id = 'another-owner';
     await expect(loadChatEvidence('private-owner-uuid')).rejects.toThrow('account');
   } finally { mockArchives = []; jest.restoreAllMocks(); }
+});
+
+test('keeps the next Planner workout available when archived activity fetch fails', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue(now);
+  mockArchiveUnavailable = true;
+  try {
+    const { evidence } = await loadChatEvidence('private-owner-uuid', { recordedOnly: true });
+    expect(evidence.context.plan?.sessions[0]).toMatchObject({ date: '2026-12-06', title: 'Easy run', durationSeconds: 1200 });
+    expect(evidence.facts.find(fact => fact.id === 'next_duration')?.value).toBe(1200);
+  } finally { mockArchiveUnavailable = false; jest.restoreAllMocks(); }
+});
+
+test('withholds upcoming recommendations when the saved plan is on health hold', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue(now);
+  mockPlanState = 'health_hold';
+  try {
+    const { evidence } = await loadChatEvidence('private-owner-uuid');
+    expect(evidence.context.healthConcern).toBe(true);
+    expect(evidence.context.plan).toMatchObject({ state: 'health_hold', sessions: [] });
+    expect(evidence.facts.find(fact => fact.id === 'next_duration')?.value).toBeNull();
+  } finally { mockPlanState = 'active'; jest.restoreAllMocks(); }
 });

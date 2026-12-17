@@ -29,7 +29,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
   const screens: OnboardingQuestionScreen[] = [
     screen('goal-choice', 'goal', 'What are you working toward?', 'Choose the distance that matters most right now.', 1, ['goal']),
     screen('goal-intent', 'goal', 'What is your objective?', 'Choose whether you want to finish or improve performance.', 1, ['training_objective']),
-    screen('goal-dates', 'goal', 'When do you want to begin?', 'Use your local calendar dates. A fixed event date is optional.', 3, ['plan_start_date', 'goal_date']),
+    screen('goal-dates', 'goal', 'When do you want to begin?', 'Use your local calendar dates.\nA fixed event date is optional.', 3, ['plan_start_date', 'goal_date']),
   ];
   screens.push(screen('running-context', 'running', 'Your running today', 'Tell us whether you run now, are returning, or are just starting.', 3, ['current_training_context']));
   if (requiresEstablishedRunningEvidence(draft)) {

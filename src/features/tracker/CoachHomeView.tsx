@@ -2,14 +2,13 @@ import { Platform } from 'react-native';
 import { requireNativeViewManager } from 'expo-modules-core';
 import type { Ref } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import type { CoachId } from '@/domain/coachSelection';
 
 export type CoachHomeHandle = {
   deliver(message: string): Promise<void>;
   microphoneResult(approved: boolean): Promise<void>;
 };
 type Props = {
-  coach: CoachId;
+  configuration: string;
   style: StyleProp<ViewStyle>;
   ref: Ref<CoachHomeHandle>;
   onCoachMessage(event: { nativeEvent: { message: string } }): void;

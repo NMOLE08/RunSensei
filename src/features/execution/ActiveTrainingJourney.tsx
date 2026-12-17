@@ -1,3 +1,4 @@
+import { authoredRecoveryDay } from '@/domain/coachMilestones';
 import { PlanCoachMoment } from '@/features/milestones/PlanCoachMoment';
 import { useMemo, useState } from 'react';
 import { router, type Href } from 'expo-router';
@@ -38,6 +39,7 @@ export function ActiveTrainingJourney({ data, selectedDate }: { data: ActivePlan
     ?? workouts.find((item) => item.date > selectedDate)
     ?? workouts.at(-1);
   const selectedWeek = selected?.week ?? 1;
+  const recovery = authoredRecoveryDay(data.snapshot, selectedDate);
   const states = Object.fromEntries(sessions.map((session) => [session.assignment.id, session.state]));
   const hasWorkoutOnSelectedDate = workouts.some((item) => item.date === selectedDate);
   const recoveryMessage = hasWorkoutOnSelectedDate ? undefined : selectedDate === today
@@ -49,7 +51,8 @@ export function ActiveTrainingJourney({ data, selectedDate }: { data: ActivePlan
   };
   return <ResearchPlanJourney
     plan={{ goalLabel: 'Your plan', weeks: Math.max(1, ...workouts.map((item) => item.week)), workouts }}
-    leading={<PlanCoachMoment data={data} selectedDate={selectedDate} week={selectedWeek} active={leadingVisible} />}
+    leading={<PlanCoachMoment data={data} recovery={recovery} week={selectedWeek} active={leadingVisible} />}
+    startAtLeading={recovery}
     onLeadingVisibilityChange={setLeadingVisible}
     selectedWeek={selectedWeek}
     selectedWorkoutId={selected?.id}

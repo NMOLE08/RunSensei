@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, Switch, View } from 'react-native';
 import { AppText, Button, Card, PageHeader, Screen, SectionHeader } from '@/design/components';
 import { deleteLocalData } from '@/application/dataControls';
 import { expoLocalNotifications } from '@/services/reminders/expoNotifications';
@@ -16,12 +16,14 @@ import { exportGpsDiagnostics, gpsDiagnosticsEnabled, setGpsDiagnosticsEnabled }
 import { loadLatestTrackerSnapshot } from '@/application/workoutTracker';
 import { useTrackerUnits } from '@/features/tracker/useTrackerUnits';
 import { TORTO_NAME } from '@/config/productIdentity';
+import { useSoundEffectsPreference } from '@/services/audio/useAppAudioPlayer';
 
 export default function SettingsScreen() {
   const [status, setStatus] = useState<string | null>(null);
   const [gpsDiagnosticsOn, setGpsDiagnosticsOn] = useState(false);
   const auth = useAuth();
   const trackerUnits = useTrackerUnits();
+  const soundEffects = useSoundEffectsPreference();
   useEffect(() => { if (internalGpsDiagnosticsEnabled) void gpsDiagnosticsEnabled().then(setGpsDiagnosticsOn).catch(() => setStatus('GPS diagnostic setting could not be read.')); }, []);
   const toggleGpsDiagnostics = async () => { const next = !gpsDiagnosticsOn; try { await setGpsDiagnosticsEnabled(next); setGpsDiagnosticsOn(next); setStatus(next ? 'GPS diagnostics are enabled for future samples on this phone. Coordinates are excluded.' : 'GPS diagnostics are disabled. Existing local diagnostic exports remain unchanged.'); } catch { setStatus('GPS diagnostics could not be updated. Recording was not changed.'); } };
   const exportGps = async () => { try { if (!auth.user) { setStatus('Sign in before exporting GPS diagnostics.'); return; } const snapshot = await loadLatestTrackerSnapshot(auth.user.id); if (!snapshot) { setStatus('Record a workout before exporting GPS diagnostics.'); return; } const uri = await exportGpsDiagnostics(snapshot.session.ownerId, snapshot.session.id, snapshot.session.metricVersion); setStatus(`GPS diagnostics exported locally: ${uri}`); } catch { setStatus('GPS diagnostic export could not be prepared. Recording was not changed.'); } };
@@ -33,6 +35,23 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <PageHeader eyebrow={TORTO_NAME.toUpperCase()} title="Settings" description="Your account, preferences, and local data." />
+      <Card>
+        <View style={styles.soundRow}>
+          <View style={styles.soundCopy}>
+            <AppText variant="title">Sound effects</AppText>
+            <AppText style={styles.description}>Play mascot sounds and other in-app effects.</AppText>
+          </View>
+          <Switch
+            accessibilityLabel="Sound effects"
+            disabled={soundEffects.status !== 'ready'}
+            value={soundEffects.enabled}
+            onValueChange={soundEffects.setEnabled}
+            trackColor={{ false: colors.dividerStrong, true: colors.butter }}
+            thumbColor={soundEffects.enabled ? colors.onAccent : colors.ink}
+          />
+        </View>
+        {soundEffects.error && <AppText accessibilityRole="alert">{soundEffects.error}</AppText>}
+      </Card>
       <Card><AppText variant="title">Tracking units</AppText><AppText style={styles.description}>Distance and pace use your preference. Existing kilometre splits keep their original boundaries.</AppText><View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Button label="Kilometres" tone={trackerUnits.units === 'metric' ? 'primary' : 'secondary'} disabled={trackerUnits.status === 'loading' || trackerUnits.status === 'saving'} onPress={() => { void trackerUnits.setUnits('metric'); }} /></View><View style={{ flex: 1 }}><Button label="Miles" tone={trackerUnits.units === 'imperial' ? 'primary' : 'secondary'} disabled={trackerUnits.status === 'loading' || trackerUnits.status === 'saving'} onPress={() => { void trackerUnits.setUnits('imperial'); }} /></View></View>{trackerUnits.status === 'unavailable' && <AppText accessibilityRole="alert">Unit preference could not be read or saved. The current display uses {trackerUnits.units === 'metric' ? 'kilometres' : 'miles'}. Choose an option to try saving again.</AppText>}</Card>
       <SectionHeader title="Account" detail="GOOGLE" />
       <Card tone="soft"><AppText style={styles.description}>{auth.user?.email ?? 'Signed in'}</AppText><Button label="Profile" tone="secondary" onPress={() => router.push('/profile' as Href)} /><Button label="Sign out" tone="quiet" onPress={() => { void auth.signOut().catch(() => setStatus('Sign-out could not finish. Please try again.')); }} /><Button label={`Delete ${TORTO_NAME} account`} tone="quiet" onPress={confirmDeleteAccount} /></Card>
@@ -48,4 +67,11 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({ pageHeading: { gap: spacing.xs, paddingBottom: spacing.xs }, subtitle: { color: colors.mutedInk }, cardHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }, description: { color: colors.mutedInk, fontSize: 14, lineHeight: 21 } });
+const styles = StyleSheet.create({
+  soundRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  soundCopy: { flex: 1, gap: spacing.xs },
+  pageHeading: { gap: spacing.xs, paddingBottom: spacing.xs },
+  subtitle: { color: colors.mutedInk },
+  cardHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  description: { color: colors.mutedInk, fontSize: 14, lineHeight: 21 },
+});

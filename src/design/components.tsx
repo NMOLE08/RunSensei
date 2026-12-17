@@ -12,7 +12,20 @@ export function Screen({ children, scroll = true, compact = false, avoidKeyboard
   const content = scroll ? <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false}>{body}</ScrollView> : <View style={styles.fill}>{body}</View>;
   return <SafeAreaView edges={['left', 'right']} style={[styles.safeArea, { backgroundColor }, backgroundColor === colors.canvas && styles.gradient]}><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : avoidKeyboardOnAndroid ? 'height' : undefined} style={styles.fill}>{content}</KeyboardAvoidingView></SafeAreaView>;
 }
-export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: ReactNode }) { return <View style={styles.pageHeader}><View style={styles.pageHeaderCopy}>{eyebrow && <AppText variant="meta" style={styles.eyebrow}>{eyebrow}</AppText>}<AppText variant="hero">{title}</AppText>{description && <AppText style={styles.pageDescription}>{description}</AppText>}</View>{action}</View>; }
+export function PageHeader({ eyebrow, title, description, descriptionAside, action }: { eyebrow?: string; title: string; description?: string; descriptionAside?: ReactNode; action?: ReactNode }) {
+  const copy = description && <AppText style={styles.pageDescription}>{description}</AppText>;
+  return <View style={styles.pageHeader}>
+    <View style={styles.pageHeaderCopy}>
+      {eyebrow && <AppText variant="meta" style={styles.eyebrow}>{eyebrow}</AppText>}
+      <AppText variant="hero">{title}</AppText>
+      {descriptionAside ? <View style={styles.descriptionRow}>
+        <View style={styles.descriptionCopy}>{copy}</View>
+        {descriptionAside}
+      </View> : copy}
+    </View>
+    {action}
+  </View>;
+}
 export function SectionHeader({ title, detail }: { title: string; detail?: string }) { return <View style={styles.sectionHeader}><AppText variant="section">{title}</AppText>{detail && <AppText variant="meta">{detail}</AppText>}</View>; }
 export function Card({ children, style, tone = 'default' }: PropsWithChildren<{ style?: ViewStyle; tone?: 'default' | 'soft' | 'moss' | 'coral' | 'butter' }>) { return <View style={[styles.card, tone === 'soft' && styles.cardSoft, tone === 'moss' && styles.cardMoss, tone === 'coral' && styles.cardCoral, tone === 'butter' && styles.cardButter, style]}>{children}</View>; }
 
@@ -43,6 +56,8 @@ const textVariants = StyleSheet.create({ body: { fontFamily: fontFamily.body, co
 const styles = StyleSheet.create({
   gradient: { backgroundImage: glass.gradient },
   safeArea: { flex: 1, backgroundColor: colors.canvas }, fill: { flex: 1 }, scrollContent: { flexGrow: 1 }, content: { alignSelf: 'center', gap: spacing.lg, maxWidth: 760, padding: spacing.md, paddingBottom: spacing.section, width: '100%' }, contentCompact: { gap: spacing.md }, text: { includeFontPadding: false },
+  descriptionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  descriptionCopy: { flex: 1 },
   pageHeader: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between', paddingBottom: spacing.xs, paddingTop: spacing.sm }, pageHeaderCopy: { flex: 1, gap: spacing.xs }, eyebrow: { color: colors.coral }, pageDescription: { color: colors.mutedInk, maxWidth: 560 }, sectionHeader: { alignItems: 'baseline', flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between' },
   card: { backgroundColor: glass.surface, backgroundImage: glass.sheen, borderColor: glass.edge, borderTopColor: glass.highlight, borderRadius: premiumRadius.card, borderWidth: StyleSheet.hairlineWidth, gap: spacing.sm, overflow: 'hidden', padding: spacing.lg }, cardSoft: { backgroundColor: colors.canvasRaised, shadowOpacity: 0, elevation: 0 }, cardMoss: { backgroundColor: colors.surface, borderColor: colors.butter }, cardCoral: { backgroundColor: colors.surface, borderColor: colors.coral }, cardButter: { backgroundColor: colors.surface, borderColor: colors.butter },
   buttonShell: { alignSelf: 'stretch' }, button: { alignItems: 'center', alignSelf: 'stretch', backgroundColor: glass.accent, backgroundImage: glass.sheen, borderTopColor: glass.highlight, borderTopWidth: 1, borderRadius: premiumRadius.control, justifyContent: 'center', minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm }, buttonContent: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs }, buttonSecondary: { backgroundColor: glass.surface, borderColor: glass.edge, borderWidth: 1 }, buttonAccent: { backgroundColor: colors.coral }, buttonQuiet: { backgroundColor: 'transparent', borderColor: colors.divider, minHeight: 48 }, buttonDisabled: { opacity: 0.42 }, buttonPrimaryText: { color: colors.onInk }, buttonSecondaryText: { color: colors.ink },
