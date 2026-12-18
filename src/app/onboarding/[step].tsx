@@ -7,6 +7,7 @@ import { useFitnessAssessmentDraft } from '@/features/onboarding/useFitnessAsses
 import type { CoachId, FitnessAssessmentDraft } from '@/domain/assessment/types';
 import { isReadyForCoachSelection, missingOnboardingRequirements, requirementsForOnboardingFocus, targetForAssessmentMissing, targetForOnboardingRequirement, validationIssueForRequirement, type OnboardingRequirement, type OnboardingStep } from '@/domain/assessment/onboardingRequirements';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { posthog } from '@/config/posthog';
 import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
 import { CoachSelection } from '@/features/coaches/CoachSelection';
 import { OnboardingQuestionBody } from '@/features/onboarding/OnboardingQuestionBodies';
@@ -77,6 +78,7 @@ export default function OnboardingScreen() {
     try {
       const completed = await completeWithCoach(coachId);
       if (!completed) return;
+      posthog?.capture('onboarding_completed', { coach_id: coachId });
       if (auth.user && auth.onboarding?.status !== 'completed') {
         await queueNewUserTour(auth.user.id).catch(() => undefined);
       }

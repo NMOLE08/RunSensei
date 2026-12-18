@@ -3,7 +3,10 @@ import { CHAT_LIMITS, chatSystemPrompt, validateChatAnswer, validateChatEvidence
 
 export type Reservation = { kind: 'reserved' | 'running' | 'failed' | 'conflict' | 'quota' | 'deleted' | 'complete'; answer?: unknown };
 export type ChatReservationInput = { ownerId: string; conversationId: string; requestId: string; fingerprint: string; message: string; evidence: ChatEvidence };
+/** Reported once per model call (never for answers served from saved workouts) so adapters can record observability. */
+export type ChatGenerationObservation = { ownerId: string; conversationId: string; requestId: string; system: string; input: object; output?: unknown; error?: unknown; latencySeconds: number; streamed: boolean };
 export type CoachChatDependencies = {
+  observe?: (observation: ChatGenerationObservation) => void;
   verify: (bearer: string) => Promise<string | null>; configured: () => boolean;
   reserve: (input: ChatReservationInput) => Promise<Reservation>;
   history: (ownerId: string, conversationId: string) => Promise<{ message: string; answer: ChatAnswer }[]>;
@@ -86,7 +89,15 @@ export function createCoachChatHandler(deps: CoachChatDependencies): (request: R
         const history = lookup ? [] : await prefetchedHistory;
         if (!history) throw new Error('chat_history_unavailable');
         const input = { message, evidence, history };
-        const generated = lookup ?? (onText ? await deps.generate(chatSystemPrompt(evidence.context.coach), input, controller.signal, onText) : await deps.generate(chatSystemPrompt(evidence.context.coach), input, controller.signal));
+        const system = chatSystemPrompt(evidence.context.coach);
+        const startedAt = Date.now();
+        const observe = (result: { output?: unknown; error?: unknown }) => {
+          try { deps.observe?.({ ownerId, conversationId, requestId, system, input, latencySeconds: (Date.now() - startedAt) / 1000, streamed: !!onText, ...result }); } catch { /* Observability must never affect the reply. */ }
+        };
+        let generated: unknown;
+        try { generated = lookup ?? (onText ? await deps.generate(system, input, controller.signal, onText) : await deps.generate(system, input, controller.signal)); }
+        catch (error) { if (!lookup) observe({ error }); throw error; }
+        if (!lookup) observe({ output: generated });
         const answer = validateChatAnswer(generated, evidence);
         if (!await deps.complete(ownerId, requestId, answer)) return reply(410, { code: 'conversation_deleted', message: 'This conversation is no longer available.' });
         return reply(200, { requestId, answer, replayed: false });

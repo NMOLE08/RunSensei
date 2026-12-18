@@ -13,8 +13,9 @@ export function chatGenerationConfig(model: string, thinking?: 'default' | 'low'
   };
 }
 
-type VertexResult = { candidates?: { finishReason?: string; content?: { parts?: { thought?: boolean; text?: string }[] } }[] };
-export async function generateVertexChat(input: { model: string; apiKey: string; system: string; input: unknown; signal: AbortSignal; thinking?: 'default' | 'low'; onText?: (text: string) => void }): Promise<unknown> {
+export type VertexUsage = { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; cachedContentTokenCount?: number };
+type VertexResult = { candidates?: { finishReason?: string; content?: { parts?: { thought?: boolean; text?: string }[] } }[]; usageMetadata?: VertexUsage };
+export async function generateVertexChat(input: { model: string; apiKey: string; system: string; input: unknown; signal: AbortSignal; thinking?: 'default' | 'low'; onText?: (text: string) => void; onUsage?: (usage: VertexUsage) => void }): Promise<unknown> {
   if (!/^[a-zA-Z0-9._-]+$/.test(input.model)) throw new Error('invalid_model_configuration');
   const streaming = !!input.onText;
   const response = await fetch(`https://aiplatform.googleapis.com/v1/publishers/google/models/${input.model}:${streaming ? 'streamGenerateContent?alt=sse' : 'generateContent'}`, {
@@ -25,6 +26,7 @@ export async function generateVertexChat(input: { model: string; apiKey: string;
   if (!response.ok) { await response.body?.cancel(); throw new Error(`vertex_unavailable_${response.status}`); }
   let json = ''; let finish: string | undefined; let displayed = '';
   const collect = (result: VertexResult) => {
+    if (result.usageMetadata) input.onUsage?.(result.usageMetadata);
     const candidate = result.candidates?.[0];
     if (candidate?.finishReason) finish = candidate.finishReason;
     json += candidate?.content?.parts?.filter(part => !part.thought).map(part => part.text ?? '').join('') ?? '';

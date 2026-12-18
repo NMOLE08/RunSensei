@@ -13,6 +13,7 @@ import { encodeWorkoutFeedback, type WorkoutFeedback } from '@/domain/training/f
 import { markWorkoutFeedbackSaved } from '@/application/workoutTracker';
 import { localDateOnly } from '@/features/execution/viewModel';
 import { colors, radius, spacing } from '@/design/tokens';
+import { posthog } from '@/config/posthog';
 
 const options: { kind: OutcomeKind; label: string }[] = [
   { kind: 'as_planned', label: 'As planned' },
@@ -148,6 +149,7 @@ export default function LogSessionScreen() {
         idempotencyKey: trackedId ?? `${kind}:${dateValue}`,
         trackedRecordingId: trackedId,
       });
+      if (result.saved) posthog?.capture('workout_outcome_logged', { outcome_kind: outcomeKind, source: trackedSource === 'gps' || trackedSource === 'timer_only' ? trackedSource : 'manual', is_tracked: isTracked, has_reported_concern: Boolean(concern) });
       if (trackedId) await markWorkoutFeedbackSaved(trackedId).catch(() => undefined);
       if (!result.saved && !trackedId) setError('This response was already saved.');
       else router.replace({ pathname: '/plan-review', params: result.reminderWarning ? { reminderWarning: result.reminderWarning } : {} } as unknown as Href);

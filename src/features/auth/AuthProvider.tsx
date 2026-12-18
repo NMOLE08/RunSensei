@@ -9,6 +9,7 @@ import { completeAuthRedirect, supabase } from '@/services/auth/supabase';
 import { pendingTrackerAccountTransitionOwner, prepareTrackerForAccountExit } from '@/application/workoutTracker';
 import { hasLocalBackupMarker, syncAccountData } from '@/services/account/accountCloudBackup';
 import { archiveOldActivities } from '@/services/account/accountActivityRetention';
+import { posthog } from '@/config/posthog';
 
 export type AuthStatus = 'initializing' | 'signed_out' | 'ready' | 'network_error' | 'account_transition_blocked';
 type AuthContextValue = { status: AuthStatus; user: User | null; onboarding: RemoteOnboardingProgress | null; offline: boolean; error: string | null; cloudBackupError: string | null; retry: () => Promise<void>; continueOffline: () => void; signOut: () => Promise<void> };
@@ -46,6 +47,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userRef = useRef<User | null>(null);
   const transitionOwnerRef = useRef<string | null>(null);
   useEffect(() => { userRef.current = user; }, [user]);
+
+  // Identify once when a user becomes known (Supabase user id is the stable distinct id; email/name are
+  // person properties) and reset when they sign out so the next user starts clean.
+  const identifiedIdRef = useRef<string | null>(null);
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (userId) {
+      if (identifiedIdRef.current === userId) return;
+      const current = userRef.current;
+      const fullName = current?.user_metadata?.full_name ?? current?.user_metadata?.name;
+      posthog?.identify(userId, {
+        ...(current?.email ? { email: current.email } : {}),
+        ...(typeof fullName === 'string' && fullName ? { name: fullName } : {}),
+      });
+      identifiedIdRef.current = userId;
+    } else if (identifiedIdRef.current) {
+      posthog?.reset();
+      identifiedIdRef.current = null;
+    }
+  }, [userId]);
 
   const blockAccountTransition = useCallback((ownerId: string, caught: unknown) => {
     transitionOwnerRef.current = ownerId;
