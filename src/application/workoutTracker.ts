@@ -1,3 +1,4 @@
+import { reportAppIssue, trackEvent } from '@/services/telemetry/events';
 import * as Location from 'expo-location';
 import { AppState, Platform } from 'react-native';
 import { openAppDatabase } from '@/data/expoSqliteDatabase';
@@ -294,6 +295,7 @@ export async function recoverTracker(): Promise<TrackerSnapshot | null> {
 
 export async function startTracker(input: { sessionId?: string | null; revisionId?: string | null; prescription?: string | null; mode: 'run' | 'walk'; timerOnly?: boolean; researchCheckIn?: { blockId: string; assignmentId: string } }): Promise<void> {
   if (busy) return; busy = true;
+  let stage: 'preflight' | 'gps_fix' | 'storage' | 'recording' = 'preflight';
   try {
     trackerRevision += 1;
     if (await recoverTracker()) throw new Error('A workout is already in progress. Finish it before starting another.');
@@ -313,12 +315,14 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
         const backgroundPermission = background.granted ? background : await Location.requestBackgroundPermissionsAsync();
         if (!backgroundPermission.granted) throw new Error('Allow background location to keep recording when your screen is locked.');
       }
+      stage = 'gps_fix';
       fix = await Location.getCurrentPositionAsync(currentFixOptions(directGnss));
       if (fix.mocked) throw new Error('Turn off mock location before starting an outdoor activity.');
       if (Date.now() - fix.timestamp > 5000) throw new Error('A fresh GPS fix is not available yet. Move to an open area and try again.');
       const acquired = acceptTrackPoint(emptyTrack(), trackPointFromLocation(fix), Date.now(), 2);
       if (!acquired.accepted) throw new Error('A reliable GPS fix is not available yet. Move to an open area and try again.');
     }
+    stage = 'storage';
     const ownerId = await getTrackerOwnerId(); const now = fix?.timestamp ?? Date.now(); const session = transitionSession({ id: `track-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, ownerId, plannedSessionId: input.sessionId ?? null, prescriptionSnapshot: input.prescription ?? null, mode: input.mode, status: 'preparing', startedAtMs: null, endedAtMs: null, segments: [], distanceMeters: null, metricVersion: directGnss ? 11 : 7 }, 'start', now);
     refreshHealth = { status: 'current', lastAttemptMs: now, lastSuccessMs: now, snapshotCheckpointAtMs: now, snapshotAgeMs: 0, errorStage: null, errorCode: null };
     const approximateLocation = !timerOnly && locationPrecision === 'approximate';
@@ -339,6 +343,7 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
     if (fix) await persistLocationBatch([fix]);
     if (current) { current = { ...current }; delete current.researchCheckIn; }
     if (!timerOnly) {
+      stage = 'recording';
       try { await startLocationPipeline(directGnss); }
       catch (error) {
         current = { ...current, session: transitionSession(current.session, 'pause', Date.now()), track: breakTrackSegment(current.track), message: 'Location recording could not start. The workout is paused; check location permission and resume.' };
@@ -347,6 +352,10 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
       }
     }
     startCheckpointTimer(); emit();
+    trackEvent('workout_started', { mode: input.mode, source: timerOnly ? 'timer' : 'gps', planned: Boolean(input.sessionId || input.researchCheckIn) });
+  } catch (error) {
+    trackEvent('workout_start_failed', { stage });
+    throw error;
   } finally { busy = false; }
 }
 
@@ -439,9 +448,12 @@ export async function finishTracker(): Promise<TrackerSnapshot> {
     if (!finished.timerOnly) await releaseGpsSessionBinding(finished.session.id, finished.session.ownerId);
     current = null; emit();
     void import('@/services/account/accountCloudBackup').then(({ syncAccountData }) => syncAccountData(finished.session.ownerId)).catch(() => undefined);
+    trackEvent('workout_saved', { mode: finished.session.mode, source: finished.timerOnly ? 'timer' : 'gps', planned: Boolean(finished.session.plannedSessionId || finished.researchCheckIn) });
     return finished;
-  }
-  finally { busy = false; }
+  } catch (error) {
+    reportAppIssue('tracker_save', error);
+    throw error;
+  } finally { busy = false; }
 }
 
 export async function discardTracker(): Promise<void> {

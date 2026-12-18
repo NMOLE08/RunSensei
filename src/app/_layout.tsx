@@ -1,3 +1,5 @@
+import * as Sentry from '@sentry/react-native';
+import { sentryEnabled } from '@/services/telemetry/initialize';
 import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
 import { Directory, Paths } from 'expo-file-system';
 import { useEffect } from 'react';
@@ -12,7 +14,7 @@ import { AuthBoundary } from '@/features/auth/AuthBoundary';
 import { colors, fontFamily, glass } from '@/design/tokens';
 import '@/application/backgroundGpsTask';
 
-export default function RootLayout() {
+function RootLayout() {
   useEffect(() => {
     if (channel === 'tester') console.info('Torto tester update', isEmbeddedLaunch ? 'embedded' : updateId);
     try {
@@ -52,5 +54,7 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+export default sentryEnabled ? Sentry.wrap(RootLayout) : RootLayout;
 
 const styles = StyleSheet.create({ header: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient } });

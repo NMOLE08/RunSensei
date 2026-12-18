@@ -1,7 +1,8 @@
 import { NewUserTour } from '@/features/onboarding/NewUserTour';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { Link, Tabs, type Href } from 'expo-router';
-import { useState } from 'react';
+import { trackEvent } from '@/services/telemetry/events';
+import { Link, Tabs, usePathname, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,7 +11,19 @@ import { AnimatedIcon } from '@/design/AnimatedIcon';
 import { colors, elevation, fontFamily, glass } from '@/design/tokens';
 import { trackerOnly } from '@/config/productMode';
 
+const mainTabs = [
+  ['/', 'home'],
+  ['/tracker', 'tracker'],
+  ['/plan', 'plan'],
+  ['/history', 'history'],
+] as const;
+
 export default function TabLayout() {
+  const pathname = usePathname();
+  useEffect(() => {
+    const tab = mainTabs.find(([path]) => path === pathname)?.[1];
+    if (tab) trackEvent('main_tab_viewed', { tab });
+  }, [pathname]);
   const { status, user, onboarding } = useAuth();
   const insets = useSafeAreaInsets();
   const [iconTrigger, setIconTrigger] = useState<Record<'index' | 'tracker' | 'plan' | 'history', number>>({ index: 0, tracker: 0, plan: 0, history: 0 });

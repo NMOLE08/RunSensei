@@ -3,6 +3,7 @@ import { getItemAsync, setItemAsync } from 'expo-secure-store';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { trackEvent } from '@/services/telemetry/events';
 import { AppText } from '@/design/components';
 import { colors, glass, spacing } from '@/design/tokens';
 
@@ -36,7 +37,12 @@ export function NewUserTour({ ownerId }: { ownerId: string }) {
     return () => { active = false; };
   }, [ownerId]);
 
-  function finish() {
+  useEffect(() => {
+    if (index !== null) trackEvent('welcome_tour_step_viewed', { step: index + 1 });
+  }, [index]);
+
+  function finish(outcome: 'completed' | 'skipped') {
+    if (index !== null) trackEvent('welcome_tour_dismissed', { outcome, step: index + 1 });
     setPending(false);
     setSelectedStep(null);
     void setItemAsync(tourKey(ownerId), 'done').catch(() => undefined);
@@ -52,7 +58,7 @@ export function NewUserTour({ ownerId }: { ownerId: string }) {
   const step = steps[index];
   const last = index === steps.length - 1;
   return (
-    <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={finish}>
+    <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={() => finish('skipped')}>
       <View style={[styles.overlay, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + 88 }]}>
         <View style={styles.panel} accessibilityViewIsModal>
           <ScrollView bounces={false} contentContainerStyle={styles.content}>
@@ -68,10 +74,10 @@ export function NewUserTour({ ownerId }: { ownerId: string }) {
               ))}
             </View>
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" onPress={finish} style={styles.skip}>
+              <Pressable accessibilityRole="button" onPress={() => finish('skipped')} style={styles.skip}>
                 <AppText style={styles.actionText}>Skip tour</AppText>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => last ? finish() : goTo(index + 1)} style={styles.next}>
+              <Pressable accessibilityRole="button" onPress={() => last ? finish('completed') : goTo(index + 1)} style={styles.next}>
                 <AppText style={styles.nextText}>{last ? 'Done' : 'Next →'}</AppText>
               </Pressable>
             </View>

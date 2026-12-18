@@ -1,3 +1,4 @@
+import { reportAppIssue, trackEvent } from '@/services/telemetry/events';
 import { queueNewUserTour } from '@/features/onboarding/NewUserTour';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
@@ -78,6 +79,7 @@ export default function OnboardingScreen() {
       const completed = await completeWithCoach(coachId);
       if (!completed) return;
       if (auth.user && auth.onboarding?.status !== 'completed') {
+        trackEvent('onboarding_completed', {});
         await queueNewUserTour(auth.user.id).catch(() => undefined);
       }
       await auth.retry();
@@ -89,7 +91,7 @@ export default function OnboardingScreen() {
           { text: 'Open training profile', onPress: () => router.replace(trainingProfileEntryPath('/profile') as Href) },
         ],
       );
-    } catch { setCompletionError('Your coach choice is saved locally, but onboarding could not be completed. Check your connection and try again.'); } finally { submitting.current = false; setBusy(false); }
+    } catch (error) { reportAppIssue('onboarding_completion', error); setCompletionError('Your coach choice is saved locally, but onboarding could not be completed. Check your connection and try again.'); } finally { submitting.current = false; setBusy(false); }
   };
   const continueToNext = async () => {
     if (submitting.current || busy || missingForCurrent().length || !next) return;
@@ -97,6 +99,7 @@ export default function OnboardingScreen() {
     try {
       const synced = await syncRemote(currentScreen.routeStep);
       if (!synced) return;
+      trackEvent('onboarding_step_completed', { step: position });
       navigate(next);
     } finally {
       submitting.current = false; setBusy(false);

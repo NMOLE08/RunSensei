@@ -81,6 +81,11 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+apply from: new File(["node", "--print", "require('path').dirname(require.resolve('@sentry/react-native/package.json'))"].execute().text.trim(), "sentry.gradle.kts")
+project.ext.shouldSentryAutoUploadGeneral = { ->
+    System.getenv("SENTRY_DISABLE_AUTO_UPLOAD") != "true" && !!System.getenv("SENTRY_AUTH_TOKEN")?.trim()
+}
+
 android {
     def localMapsProperties = new Properties()
     def localMapsPropertiesFile = rootProject.file("local.properties")
@@ -109,7 +114,7 @@ android {
         applicationId 'com.aisensei.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
+        versionCode 3
         versionName "0.1.0"
 
         // Keep generated C++ object paths short enough for Windows/Ninja.
