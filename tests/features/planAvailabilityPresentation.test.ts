@@ -1,7 +1,7 @@
 import { assessFitness } from '@/domain/assessment/assessFitness';
 import { evaluatePlanAvailability } from '@/domain/assessment/planAvailability';
 import { emptyFitnessAssessmentDraft } from '@/domain/assessment/types';
-import { consumerStatusForPlanAvailability, presentPlanAvailability } from '@/features/execution/planAvailabilityPresentation';
+import { consumerStatusForPlanAvailability, planAvailabilityRecoveryPath, presentPlanAvailability } from '@/features/execution/planAvailabilityPresentation';
 
 const draft = (overrides = {}) => ({ ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'), weeklyMinutes: '90', longestSessionMinutes: '30', longestSessionDate: '2026-11-01', comfortableRunMinutes: '25', interruption: 'none' as const, adultAgeConfirmed: true, canWalk30MinutesComfortably: true, first5kExperience: 'substantial' as const, planStartDate: '2026-11-10', trainingDays: [1, 3, 6], minuteLimits: { 1: '60', 3: '60', 6: '60' }, ...overrides });
 const availability = (value: ReturnType<typeof draft>) => evaluatePlanAvailability({ draft: value, assessment: assessFitness(value, '2026-11-03T00:00:00.000Z'), activeSnapshot: null });
@@ -11,6 +11,16 @@ describe('Plan availability explanations', () => {
     const publicationStatus = { code: 'more_information_needed' as const, title: 'Missing answer', message: 'Add your answer', nextAction: { destination: '/onboarding/running?part=first5-check' }, diagnostics: { reasonCodes: ['missing_adult_age_confirmed'] }, activePlan: false, recovery: { field: 'adultAgeConfirmed', destination: '/onboarding/running?part=first5-check' } };
     expect(consumerStatusForPlanAvailability({ ...availability(draft()), consumerStatus: publicationStatus })).toBe(publicationStatus);
   });
+  it('lets a runner review the habit goal from Plan when no programme supports it', () => {
+    const value = availability(draft({ goal: 'habit' }));
+    expect(value.reasons).toContain('unsupported_goal_or_pathway');
+    const status = consumerStatusForPlanAvailability(value);
+    const recovery = presentPlanAvailability(value);
+    expect(status.nextAction.destination).toBe('/plan');
+    expect(recovery.actionLabel).toBe('Review your goal');
+    expect(planAvailabilityRecoveryPath(value, status, recovery)).toBe('/onboarding/goal?returnTo=%2Fplan&focus=goal');
+  });
+
   it('maps structured availability into a consumer status without treating draft content as an active plan', () => {
     const status = consumerStatusForPlanAvailability(availability(draft()));
     expect(status).toMatchObject({ code: 'policy_approval_pending', activePlan: false });

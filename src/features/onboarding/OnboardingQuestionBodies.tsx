@@ -58,6 +58,7 @@ function Goal({ draft, update, focus, part, fieldError = () => null }: Onboardin
       <View>
         <GoalPeek coach={draft.coachId} />
         <Choice label="Goal" options={['habit', '5k', '10k', 'half_marathon', 'marathon'] as AssessmentGoal[]} selected={draft.goal} onSelect={(goal) => { void update({ goal }); }} display={(value) => labels[value]} />
+        {draft.goal === 'habit' && <AppText style={styles.note}>You can track runs with this goal. A training plan for building a habit is unavailable.</AppText>}
       </View>
     );
   }
