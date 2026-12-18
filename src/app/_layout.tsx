@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { ReminderLifecycle } from '@/features/reminders/ReminderLifecycle';
 import { AuthBoundary } from '@/features/auth/AuthBoundary';
+import { AppUpdatePrompt } from '@/features/updates/AppUpdatePrompt';
 import { colors, fontFamily, glass } from '@/design/tokens';
 import '@/application/backgroundGpsTask';
 
@@ -50,6 +51,7 @@ function RootLayout() {
         <Stack.Screen name="developer/plan-generation-lab" options={{ title: 'Plan Generation Lab' }} />
         <Stack.Screen name="developer/talking-jett-lab" options={{ title: 'Talking Jett Lab' }} />
       </Stack></AuthBoundary></AuthProvider>
+      <AppUpdatePrompt />
       <StatusBar style="light" />
     </SafeAreaProvider>
   );
