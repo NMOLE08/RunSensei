@@ -8,7 +8,7 @@ import type { HalfMarathonDiagnostics } from '@/domain/planning/halfMarathonDraf
 import { colors, spacing } from '@/design/tokens';
 import { editPathForRequirement, requirementForAssessmentMissing, targetForAssessmentMissing } from '@/domain/assessment/onboardingRequirements';
 import { ResearchPlanJourney } from './ResearchPlanJourney';
-import { planBlockerExplanation, primaryPlanBlockerFor } from './planBlockerRouting';
+import { planBlockerExplanation, reviewActionsForPlanBlockers } from './planBlockerRouting';
 import { presentPolicyResearchPlan } from './researchPlanPresentation';
 import type { HalfMarathonPathwayChoice } from '@/domain/planning/halfMarathonPathwayIntent';
 
@@ -27,21 +27,24 @@ function Blocked({ value, onRegenerate, foundation }: { value: Exclude<CurrentEx
   const readiness = 'readiness' in value ? value.readiness : undefined;
   const requirement = requirementForAssessmentMissing(missing ?? []);
   const target = targetForAssessmentMissing(missing ?? []);
-  const primary = primaryPlanBlockerFor(value.reasonCodes);
+  const actions = reviewActionsForPlanBlockers(value.reasonCodes);
   const staleLongest = 'diagnostics' in value && value.diagnostics.failedRules.includes('longest_session_age_exceeds_policy_window');
-  const staleLongestRoute = '/onboarding/running?returnTo=/plan&part=running-capacity&focus=longest-session-date';
-  const actionPath = staleLongest ? staleLongestRoute : primary?.path;
-  const actionLabel = staleLongest ? 'Review longest-session date' : primary?.actionLabel;
+  const staleLongestRoute = '/onboarding/running?returnTo=/plan&part=running-capacity&focus=longest-session-date&mode=training_profile';
+  const explanations = [...new Set(value.reasonCodes.map(code => planBlockerExplanation(code, 'half_marathon') ?? copy[code]).filter(Boolean))];
   return <Card style={styles.warningCard}>
     <AppText variant="meta">{foundation ? 'FOUNDATION PREPARATION · ACTION REQUIRED' : 'HALF-MARATHON PLAN · ACTION REQUIRED'}</AppText>
     <AppText variant="title">{blockedTitle(value.reasonCodes)}</AppText>
-    {value.reasonCodes.map((code) => <AppText key={code}>{planBlockerExplanation(code, 'half_marathon') ?? copy[code] ?? `Plan unavailable: ${code.replaceAll('_', ' ')}.`}</AppText>)}
+    {explanations.length
+      ? explanations.map(explanation => <AppText key={explanation}>{explanation}</AppText>)
+      : <AppText>Torto couldn’t prepare your calendar. Your answers are saved. Try checking the plan again.</AppText>}
     {readiness && <View style={styles.evidence}><AppText variant="label">RUNNER READINESS · {readiness.state.replaceAll('_', ' ')}</AppText><AppText>{readiness.nextAction.replaceAll('_', ' ')}</AppText><ReadinessDiagnostics value={readiness} /></View>}
     {missing && missing.length > 0 && <View style={styles.evidence}><AppText variant="label">Still needed</AppText>{missing.map((item) => <AppText key={item}>{copy[item] ?? item.replaceAll('_', ' ')}</AppText>)}</View>}
     {reasons && reasons.length > 0 && <View style={styles.evidence}><AppText variant="label">Assessment result</AppText>{reasons.map((item) => <AppText key={item}>{item}</AppText>)}</View>}
     {'diagnostics' in value && <Diagnostics value={value.diagnostics} />}
-    {actionPath
-      ? <Button label={actionLabel ?? 'Review running information'} tone="secondary" onPress={() => router.push(actionPath as Href)} />
+    {staleLongest
+      ? <Button label="Review longest-session date" tone="secondary" onPress={() => router.push(staleLongestRoute as Href)} />
+      : actions.length
+        ? actions.map(action => <Button key={action.path} label={action.actionLabel} tone="secondary" onPress={() => router.push(action.path as Href)} />)
       : target && requirement
         ? <Button label={`Edit ${target.label}`} tone="secondary" onPress={() => router.push(editPathForRequirement(requirement) as Href)} />
         : <Button label="Review starting point" tone="secondary" onPress={() => router.push('/onboarding/assessment?returnTo=/plan' as Href)} />}

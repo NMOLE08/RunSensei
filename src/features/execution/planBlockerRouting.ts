@@ -33,12 +33,12 @@ const blockerRoutes = {
   weekly_running_below_candidate_entry: {
     explanation: 'Your recent weekly running is below this programme’s entry requirement.',
     actionLabel: 'Review weekly running',
-    route: '/onboarding/running', part: 'running-history', focus: 'weekly-running',
+    route: '/onboarding/running', part: 'running-history', focus: 'weekly-running', mode: 'training_profile',
   },
   below_minimum_weekly_minutes: {
     explanation: 'Your recent weekly running is below this programme’s entry requirement.',
     actionLabel: 'Review weekly running',
-    route: '/onboarding/running', part: 'running-history', focus: 'weekly-running',
+    route: '/onboarding/running', part: 'running-history', focus: 'weekly-running', mode: 'training_profile',
   },
   current_capacity_not_confirmed: {
     explanation: 'Confirm that the running facts you entered describe what you can repeat today.',
@@ -48,17 +48,17 @@ const blockerRoutes = {
   current_capacity_facts_incomplete: {
     explanation: 'Add the current running facts needed to compare this preparation pathway.',
     actionLabel: 'Review current capacity',
-    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes',
+    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes', mode: 'training_profile',
   },
   longest_session_below_candidate_entry: {
     explanation: 'Your recent longest session is below this programme’s entry requirement.',
     actionLabel: 'Review longest session',
-    route: '/onboarding/running', part: 'running-capacity', focus: 'longest-session-minutes',
+    route: '/onboarding/running', part: 'running-capacity', focus: 'longest-session-minutes', mode: 'training_profile',
   },
   comfortable_running_below_candidate_entry: {
     explanation: 'Your comfortable continuous-running evidence is below this programme’s entry requirement.',
     actionLabel: 'Review comfortable running',
-    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes',
+    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes', mode: 'training_profile',
   },
   insufficient_training_days: {
     explanation: 'Choose enough genuinely available training days for this programme.',
@@ -121,12 +121,27 @@ const blockerRoutes = {
     route: '/onboarding/goal', part: 'goal-dates', focus: 'goal-date',
   },
   fixed_goal_date_conflict: {
-    explanation: 'The authored final event date does not match the fixed goal date.',
+    explanation: 'Your event must fall on an available day, with enough training days before it that week.',
     actionLabel: 'Review goal date',
     route: '/onboarding/goal', part: 'goal-dates', focus: 'goal-date',
   },
   invalid_goal_date: {
     explanation: 'Choose a valid fixed event date, or turn off the fixed-date option.',
+    actionLabel: 'Review goal date',
+    route: '/onboarding/goal', part: 'goal-dates', focus: 'goal-date',
+  },
+  unavailable_date: {
+    explanation: 'One or more unavailable dates leave too few training slots in a week. Review your date exceptions or add available weekdays.',
+    actionLabel: 'Review unavailable dates',
+    route: '/onboarding/availability', part: 'availability-unavailable', focus: 'unavailable-dates', mode: 'training_profile',
+  },
+  assessment_goal_date_incompatible: {
+    explanation: 'Choose a future event date, or turn off the fixed event date.',
+    actionLabel: 'Review goal date',
+    route: '/onboarding/goal', part: 'goal-dates', focus: 'goal-date',
+  },
+  fixed_event_beyond_planning_horizon: {
+    explanation: 'The event date is beyond the supported planning horizon. Choose a closer date or use a flexible goal.',
     actionLabel: 'Review goal date',
     route: '/onboarding/goal', part: 'goal-dates', focus: 'goal-date',
   },
@@ -203,7 +218,7 @@ const blockerRoutes = {
   conflicting_evidence: {
     explanation: 'Saved sources disagree. Resolve the conflicting running evidence before comparing a programme.',
     actionLabel: 'Review running evidence',
-    route: '/onboarding/running', part: 'running-history', focus: 'weekly-running',
+    route: '/onboarding/running', part: 'running-history', focus: 'weekly-running', mode: 'training_profile',
   },
   two_day_half_marathon_policy_not_authored: {
     explanation: 'Your two-day availability is valid, but no half-marathon two-day draft policy has been authored.',
@@ -218,7 +233,7 @@ const blockerRoutes = {
   draft_entry_workload_not_supported: {
     explanation: 'The saved evidence does not match a currently authored half-marathon draft starting band.',
     actionLabel: 'Review current capacity',
-    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes',
+    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes', mode: 'training_profile',
   },
   invalid_plan_start_date: {
     explanation: 'Choose a valid plan start date before comparing a programme.',
@@ -255,6 +270,11 @@ const blockerRoutes = {
     actionLabel: 'Review starting point',
     route: '/onboarding/assessment', part: 'assessment', focus: 'assessment',
   },
+  onboarding_or_assessment_missing: {
+    explanation: 'Your starting-point assessment is missing on this device. Review your saved answers to create one.',
+    actionLabel: 'Review starting point',
+    route: '/onboarding/assessment', part: 'assessment', focus: 'assessment',
+  },
   assessment_missing_or_outdated: {
     explanation: 'Review your saved starting point so the plan uses the current answers.',
     actionLabel: 'Review starting point',
@@ -273,12 +293,12 @@ const blockerRoutes = {
   required_baseline_evidence_missing: {
     explanation: 'Recent weekly running, longest-session, and comfortable-running evidence are required.',
     actionLabel: 'Review running evidence',
-    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes',
+    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes', mode: 'training_profile',
   },
   insufficient_evidence: {
     explanation: 'There is not enough current evidence to calculate this draft programme.',
     actionLabel: 'Review running evidence',
-    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes',
+    route: '/onboarding/running', part: 'running-capacity', focus: 'comfortable-running-minutes', mode: 'training_profile',
   },
 } satisfies Record<string, PlanBlockerRoute>;
 
@@ -301,8 +321,11 @@ const priority = [
   'goal_date_infeasible',
   'unsupported_preparation_duration',
   'fixed_goal_date_conflict',
+  'unavailable_date',
   'invalid_goal_date',
   'insufficient_lead_time',
+  'assessment_goal_date_incompatible',
+  'fixed_event_beyond_planning_horizon',
   'current_training_required',
   'current_training_context_unknown',
   'recent_interruption_required',
@@ -328,6 +351,7 @@ const priority = [
   'no_explicit_pathway_for_experience',
   'assessment_outdated',
   'assessment_missing_or_outdated',
+  'onboarding_or_assessment_missing',
   'assessment_insufficient_information',
   'required_baseline_evidence_missing',
   'insufficient_evidence',
@@ -365,4 +389,20 @@ export function primaryPlanBlockerFor(reasonCodes: readonly string[]): PlanBlock
     if (mapped) return mapped;
   }
   return null;
+}
+
+
+export function reviewActionsForPlanBlockers(reasonCodes: readonly string[]): PlanBlocker[] {
+  const primary = primaryPlanBlockerFor(reasonCodes);
+  if (!primary) return [];
+  const actions = new Map([[primary.path, primary]]);
+  for (const code of reasonCodes) {
+    const action = planBlockerForReasonCode(code);
+    if (action && !actions.has(action.path)) actions.set(action.path, action);
+    if (code === 'fixed_goal_date_conflict' || code === 'unavailable_date') {
+      const weekdays = planBlockerForReasonCode('insufficient_available_days')!;
+      if (!actions.has(weekdays.path)) actions.set(weekdays.path, weekdays);
+    }
+  }
+  return [...actions.values()];
 }

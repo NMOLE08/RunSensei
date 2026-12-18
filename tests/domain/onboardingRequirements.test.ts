@@ -2,7 +2,7 @@ import { editPathForRequirement, isReadyForCoachSelection, missingOnboardingRequ
 import { emptyFitnessAssessmentDraft, type FitnessAssessmentDraft } from '@/domain/assessment/types';
 
 function draft(goal: FitnessAssessmentDraft['goal']): FitnessAssessmentDraft {
-  return { ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'), goal, trainingObjective: 'finish', currentTrainingStatus: 'first_time_runner', interruption: 'none', planStartDate: '2026-11-10', trainingDays: [6] };
+  return { ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'), goal, trainingObjective: 'finish', currentTrainingStatus: 'first_time_runner', interruption: 'none', planStartDate: '2026-11-10', trainingDays: [2, 6] };
 }
 
 it.each(['5k', '10k', 'half_marathon', 'marathon'] as const)('does not demand invented running history for %s', (goal) => {
@@ -22,6 +22,19 @@ it('requires goal, objective, context, start date, safety answer and a genuinely
   expect(requiresCurrentTrainingContext(value)).toBe(true);
 });
 
+it('requires a real start date and a real event date only for fixed events', () => {
+  const value = draft('5k');
+  const dateRequirements = (changes: Partial<FitnessAssessmentDraft>) =>
+    missingRequirementsForStep({ ...value, ...changes }, 'goal');
+
+  expect(dateRequirements({ planStartDate: '' })).toEqual(['plan_start_date']);
+  expect(dateRequirements({ planStartDate: '2026-02-30' })).toEqual(['plan_start_date']);
+  expect(dateRequirements({ goalDateFixed: true, goalDate: '' })).toEqual(['goal_date']);
+  expect(dateRequirements({ goalDateFixed: true, goalDate: '2026-11-31' })).toEqual(['goal_date']);
+  expect(dateRequirements({ goalDateFixed: true, goalDate: '2027-03-14' })).toEqual([]);
+  expect(dateRequirements({ goalDateFixed: false, goalDate: '' })).toEqual([]);
+});
+
 it('keeps target time optional and coach selection final', () => {
   const value = draft('half_marathon');
   expect(missingOnboardingRequirements({ ...value, targetTimeSeconds: '' })).toEqual(['coach_selection', 'coach_introduction']);
@@ -32,4 +45,20 @@ it('keeps target time optional and coach selection final', () => {
 it('retains focused legacy edit routes for existing saved assessments', () => {
   expect(targetForAssessmentMissing(['recent longest session'])).toEqual({ step: 'running', focus: 'longest-session-minutes', label: 'longest recent session duration' });
   expect(editPathForRequirement('longest_session_minutes')).toBe('/onboarding/running?returnTo=%2Fplan&focus=longest-session-minutes');
+});
+
+
+it.each(['5k', '10k', 'half_marathon', 'marathon'] as const)('enforces the schedule for both %s objectives', (goal) => {
+  const value = draft(goal);
+  expect(missingRequirementsForStep({ ...value, trainingDays: [2] }, 'availability')).toEqual(['training_days']);
+  expect(missingRequirementsForStep({ ...value, preferredTrainingFrequency: 3 }, 'availability')).toEqual([]);
+  const performance = { ...value, trainingObjective: 'improve_performance' as const };
+  expect(missingRequirementsForStep(performance, 'availability')).toEqual(['training_days']);
+  expect(missingRequirementsForStep({ ...performance, preferredTrainingFrequency: 2, trainingDays: [0, 2, 6] }, 'availability')).toEqual(['preferred_training_frequency']);
+  expect(missingRequirementsForStep({ ...performance, preferredTrainingFrequency: 3, trainingDays: [0, 2, 6] }, 'availability')).toEqual([]);
+});
+
+it('allows the tracking-only habit goal with one available day', () => {
+  const value = { ...draft('habit'), trainingObjective: 'improve_performance' as const, preferredTrainingFrequency: 2 as const, trainingDays: [6] };
+  expect(missingRequirementsForStep(value, 'availability')).toEqual([]);
 });

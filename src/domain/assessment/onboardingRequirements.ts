@@ -1,3 +1,5 @@
+import { isDateOnly } from '@/domain/calendar/dateOnly';
+import { requiredDynamicTrainingDays } from '@/domain/coaching/workloadEngine';
 import type { FitnessAssessmentDraft } from './types';
 
 export const onboardingSteps = ['running', 'performance', 'goal', 'availability', 'assessment', 'coach'] as const;
@@ -20,6 +22,7 @@ export type OnboardingRequirement =
   | 'training_objective'
   | 'plan_start_date'
   | 'goal_date'
+  | 'preferred_training_frequency'
   | 'training_days'
   | 'available_minutes'
   | 'available_minutes_confirmation'
@@ -50,6 +53,7 @@ const targets: Record<OnboardingRequirement, OnboardingRequirementTarget> = {
   training_objective: { step: 'goal', focus: 'training-objective', label: 'training objective' },
   plan_start_date: { step: 'goal', focus: 'plan-start-date', label: 'plan start date' },
   goal_date: { step: 'goal', focus: 'goal-date', label: 'goal date' },
+  preferred_training_frequency: { step: 'availability', focus: 'preferred-training-frequency', label: 'preferred training frequency' },
   training_days: { step: 'availability', focus: 'training-days', label: 'training days' },
   available_minutes: { step: 'availability', focus: 'available-minutes', label: 'available minutes' },
   available_minutes_confirmation: { step: 'availability', focus: 'available-minutes-confirmation', label: 'confirm available minutes' },
@@ -74,14 +78,13 @@ const messages: Record<OnboardingRequirement, string> = {
   training_objective: 'Choose whether you want to finish the event or improve performance.',
   plan_start_date: 'Select when you would like your plan to begin.',
   goal_date: 'Select the fixed event date, or turn off the fixed-date option.',
-  training_days: 'Choose at least one day you can genuinely train.',
+  preferred_training_frequency: 'Choose three training days per week for Improve performance.',
+  training_days: 'Choose enough days you can genuinely train.',
   available_minutes: 'Add the available time for this training day.',
   available_minutes_confirmation: 'Confirm the available time for this training day.',
   coach_selection: 'Choose Moss or Jett as your coach.',
   coach_introduction: 'Play or skip your coach introduction before continuing.',
 };
-
-const date = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /** Legacy selector retained for callers; the dynamic draft accepts unknown history. */
 export function requiresCurrentCapacityConfirmation(draft: FitnessAssessmentDraft): boolean {
@@ -91,6 +94,11 @@ export function requiresCurrentCapacityConfirmation(draft: FitnessAssessmentDraf
 /** Current training context helps choose a truthful starting stage. */
 export function requiresCurrentTrainingContext(draft: FitnessAssessmentDraft): boolean {
   return draft.goal === '5k' || draft.goal === '10k' || draft.goal === 'half_marathon' || draft.goal === 'marathon';
+}
+
+export function minimumOnboardingTrainingDays(draft: FitnessAssessmentDraft): number {
+  if (!requiresCurrentTrainingContext(draft) || draft.trainingObjective === 'unknown') return 1;
+  return requiredDynamicTrainingDays(draft.trainingObjective);
 }
 
 /** History is now optional in the Training Profile. */
@@ -113,9 +121,11 @@ export function missingOnboardingRequirements(draft: FitnessAssessmentDraft): On
   if (requiresCurrentTrainingContext(draft) && draft.currentTrainingStatus === 'unknown') missing.push('current_training_context');
   if (!draft.goal) missing.push('goal');
   if (draft.trainingObjective === 'unknown') missing.push('training_objective');
-  if (!date(draft.planStartDate)) missing.push('plan_start_date');
-  if (draft.goalDateFixed && !date(draft.goalDate)) missing.push('goal_date');
-  if (!draft.trainingDays.length) missing.push('training_days');
+  if (!isDateOnly(draft.planStartDate)) missing.push('plan_start_date');
+  if (draft.goalDateFixed && !isDateOnly(draft.goalDate)) missing.push('goal_date');
+  const minimumDays = minimumOnboardingTrainingDays(draft);
+  if (minimumDays === 3 && draft.preferredTrainingFrequency === 2) missing.push('preferred_training_frequency');
+  if (new Set(draft.trainingDays.filter(day => Number.isInteger(day) && day >= 0 && day <= 6)).size < minimumDays) missing.push('training_days');
   if (draft.coachId !== 'moss' && draft.coachId !== 'jett') missing.push('coach_selection');
   if (!draft.coachIntroAcknowledged) missing.push('coach_introduction');
   return [...new Set(missing)];
