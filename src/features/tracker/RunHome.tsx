@@ -19,6 +19,7 @@ type StartMode = 'run' | 'walk';
 type Transport = { id: number; ws?: WebSocket };
 type Message = { type?: string; id?: number; data?: string; mode?: unknown };
 
+const homePrompt = "Ask your coach what’s next.";
 const liveUrl = resolveCoachLiveUrl(process.env.EXPO_PUBLIC_COACH_LIVE_URL, __DEV__ && Platform.OS === 'android');
 
 async function allowLiveCoach(owner: string) {
@@ -171,13 +172,16 @@ export function RunHome() {
   </Modal>;
 
   if (CoachHomeView && coach && owner) {
-    return <SafeAreaView edges={['top','left','right']} style={styles.fill}>{focused && foreground && !textChatOpen && <CoachHomeView
+    return <SafeAreaView edges={['top','left','right']} style={styles.fill}>
+      <AppText style={styles.homePrompt}>{homePrompt}</AppText>
+      {focused && foreground && !textChatOpen && <CoachHomeView
       key={owner + coach} ref={view} configuration={JSON.stringify({ coach, voiceEnabled: !!liveUrl })} style={styles.fill}
       onCoachMessage={event => onMessage(event.nativeEvent.message)}
     />}{chat}</SafeAreaView>;
   }
   return <Screen><Card>
     <AppText variant="title">{coach ? `Your coach, ${coach === 'jett' ? 'Jett' : 'Moss'}` : 'Meet your coach'}</AppText>
+    <AppText style={styles.homePrompt}>{homePrompt}</AppText>
     {coach && <View pointerEvents="none" style={styles.mascot}><CoachRiveAnimation coach={coach} kind="waiting" active={focused && foreground} /></View>}
     {!owner && <Button label="Sign in" onPress={() => router.push('/auth')} />}
     {owner && !coach && <AppText>Your coach appears here when your onboarding choice is available.</AppText>}
@@ -192,5 +196,6 @@ export function RunHome() {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient },
   chatHeader: { paddingHorizontal: spacing.md },
+  homePrompt: { color: colors.mutedInk, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, textAlign: 'center' },
   mascot: { alignSelf: 'center', width: '100%', maxWidth: 320, height: 240 },
 });
