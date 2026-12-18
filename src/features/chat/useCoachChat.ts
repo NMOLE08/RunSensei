@@ -6,6 +6,7 @@ import { openChatRepository, loadChatEvidence, type ChatEvidenceBundle } from '.
 import { ChatRepository, newChatId, type ChatConversation, type ChatMessage } from './chatRepository';
 import { canPublishChatReply, type ChatTicket } from './chatLifecycle';
 import { ChatRequestError, deleteCloudConversation, sendCoachChat } from './chatClient';
+import { posthog } from '@/config/posthog';
 
 type State = { ownerId: string | null; phase: 'loading' | 'ready' | 'unavailable'; conversations: ChatConversation[]; hasMoreConversations: boolean; active: ChatConversation | null; evidence: ChatEvidence | null; consent: { enabled: boolean; revision: number }; busy: boolean; error: string | null; cleanupPending: boolean; streamingText: string };
 const initial = (ownerId: string | null): State => ({ ownerId, phase: 'loading', conversations: [], hasMoreConversations: false, active: null, evidence: null, consent: { enabled: false, revision: 0 }, busy: false, streamingText: '', error: null, cleanupPending: false });
@@ -114,6 +115,7 @@ export function useCoachChat(ownerId: string | null) {
       update({ active: { ...current.current.active!, messages, title: messages[0]?.text.slice(0, 70) || active.title }, evidence });
       const answer = await sendCoachChat(repo.ownerId, { conversationId: active.id, requestId: userMessage.requestId!, message, evidence }, controller.signal, text => { if (matches(ticket)) update({ streamingText: text }); });
       if (!matches(ticket)) return;
+      posthog?.capture('coach_chat_message_sent', { is_retry: Boolean(retry), message_length: message.length });
       const complete: ChatMessage[] = [...messages.map(m => m.id === userMessage.id ? { ...m, state: 'complete' as const } : m), { id: newChatId(), requestId: userMessage.requestId, role: 'assistant', text: answer.paragraphs.join('\n\n'), createdAt: new Date().toISOString(), state: 'complete', answer, evidence, sourceRoutes }];
       if (!await repo.saveMessages(active.id, complete, ticket.consentRevision) || !matches(ticket)) return;
       const conversations = await repo.list(); if (!matches(ticket)) return;

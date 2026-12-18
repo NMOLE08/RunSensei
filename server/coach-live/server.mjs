@@ -1,4 +1,6 @@
+import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
+import {PostHog} from 'posthog-node';
 import WebSocket, {WebSocketServer} from 'ws';
 import {coaches} from './personas.mjs';
 import {workoutIntent} from '../../modules/torto-reminders/android/src/main/assets/torto-coach/run-intent.js';
@@ -14,6 +16,22 @@ if (!project || !model || !googleKey) throw new Error('Set GCP_PROJECT, GCP_LIVE
 if (!supabaseUrl || !supabaseKey) throw new Error('Configure the Torto Supabase project for live session authentication.');
 const userUrl = new URL('/auth/v1/user', supabaseUrl);
 if (userUrl.protocol !== 'https:') throw new Error('Torto authentication requires HTTPS.');
+
+const posthogToken = process.env.POSTHOG_PROJECT_TOKEN;
+if (!posthogToken && process.env.NODE_ENV !== 'production') console.warn('POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_PROJECT_TOKEN is configured');
+const posthog = posthogToken ? new PostHog(posthogToken, {
+  host: process.env.POSTHOG_HOST,
+  // Structured logs: only lines written through `posthogLogger` are exported, never the relay's console output.
+  logs: {serviceName: 'runsensei-coach-live', environment: process.env.NODE_ENV || 'development'},
+}) : null;
+const posthogLogger = posthog?.logger ?? null;
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.once(signal, () => {
+    // Flush buffered events and logs on shutdown only, bounded so a slow PostHog host cannot hold the exit.
+    const done = posthog ? Promise.race([posthog.shutdown(), new Promise(resolve => setTimeout(resolve, 3000))]) : Promise.resolve();
+    done.catch(() => {}).finally(() => process.exit(0));
+  });
+}
 
 async function signedInUser(token) {
   if (typeof token !== 'string' || token.length > 8192 || !/^[-\w]+\.[-\w]+\.[-\w]+$/.test(token)) return null;
@@ -66,6 +84,12 @@ sockets.on('connection', client => {
   let sentWorkout = false;
   let expiry;
   let failed = false;
+  // AI Observability: one session per live connection, one trace per turn. The relay promises not to
+  // keep conversations, so only metadata (model, latency, tokens) is reported - never audio or transcripts.
+  const sessionId = randomUUID();
+  let coachId;
+  let turnStartedAt = 0;
+  let turnUsage;
   const setup = setTimeout(() => fail('The live connection timed out.'),25000);
   const send = (message) => {
     if (client.readyState !== WebSocket.OPEN) return;
@@ -82,6 +106,31 @@ sockets.on('connection', client => {
     if (upstream?.readyState !== WebSocket.OPEN) return;
     if (upstream.bufferedAmount > 256000) { fail('Voice connection fell behind. Reconnect to continue.'); return; }
     upstream.send(JSON.stringify(message));
+  }
+  function recordTurn() {
+    const usage = turnUsage;
+    const startedAt = turnStartedAt;
+    turnUsage = undefined;
+    turnStartedAt = 0;
+    if (!posthog || !owner) return;
+    try {
+      posthog.capture({
+        distinctId: owner,
+        event: '$ai_generation',
+        properties: {
+          $ai_trace_id: randomUUID(),
+          $ai_session_id: sessionId,
+          $ai_span_name: 'coach_live_turn',
+          $ai_model: model,
+          $ai_provider: 'gemini',
+          $ai_input_tokens: usage?.promptTokenCount,
+          $ai_output_tokens: usage?.responseTokenCount ?? usage?.candidatesTokenCount,
+          $ai_latency: startedAt ? (Date.now() - startedAt) / 1000 : undefined,
+          $ai_stream: true,
+          coach_id: coachId,
+        },
+      });
+    } catch { /* Observability must never affect the live session. */ }
   }
   function recognizeWorkout() {
     const mode = workoutIntent(inputSpeech);
@@ -118,6 +167,8 @@ sockets.on('connection', client => {
         if (!id) { fail('Sign in again to talk to your coach.'); return; }
         if (activeOwners.has(id)) { fail('A live coach session is already open for this account.'); return; }
         owner = id;
+        coachId = data.coach;
+        posthogLogger?.info('live coach session opened', {coach_id: coachId, session_id: sessionId});
         activeOwners.add(owner);
         const coach = coaches[data.coach];
         upstream = new WebSocket('wss://'+region+'-aiplatform.googleapis.com/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent', {
@@ -140,16 +191,19 @@ sockets.on('connection', client => {
             send({type:'ready'});
           }
           if (event.goAway) send({type:'ending'});
+          if (event.usageMetadata) turnUsage = event.usageMetadata;
           const content = event.serverContent;
           if (!content) return;
           if (content.interrupted) {
             inputSpeech = '';
+            turnStartedAt = 0;
             send({type:'interrupted'});
           }
           if (content.inputTranscription?.text) {
             inputSpeech = (inputSpeech + content.inputTranscription.text).slice(0,181);
             send({type:'caption',speaker:'runner',text:content.inputTranscription.text});
           }
+          if (content.inputTranscription?.finished) turnStartedAt = Date.now();
           if (content.inputTranscription?.finished || content.turnComplete) recognizeWorkout();
           if (!sentWorkout && !content.interrupted) {
             if (content.outputTranscription?.text) send({type:'caption',speaker:'coach',text:content.outputTranscription.text});
@@ -158,12 +212,14 @@ sockets.on('connection', client => {
             }
           }
           if (content.turnComplete) {
+            recordTurn();
             inputSpeech = '';
             send({type:'turn-end'});
           }
         });
-        upstream.on('error', () => fail('Couldn’t reach Google Cloud. Try again.'));
+        upstream.on('error', () => { posthogLogger?.error('live coach upstream connection error', {session_id: sessionId}); fail('Couldn’t reach Google Cloud. Try again.'); });
         upstream.on('close', code => {
+          if (code !== 1000) posthogLogger?.warn('live coach upstream closed unexpectedly', {session_id: sessionId, close_code: code});
           if (code === 1000 && client.readyState === WebSocket.OPEN) client.close(1000,'Session ended');
           else if (client.readyState === WebSocket.OPEN) fail('Google Cloud closed the voice session. Try again.');
         });
@@ -174,8 +230,11 @@ sockets.on('connection', client => {
       const text = data.text.trim().slice(0,1200);
       const mode = workoutIntent(text);
       if (mode) send({type:'workout',mode});
-      else relay({realtimeInput:{text}});
+      else { turnStartedAt = Date.now(); relay({realtimeInput:{text}}); }
     } else if (ready && data?.type === 'mute') relay({realtimeInput:{audioStreamEnd:true}});
   });
 });
-server.listen(port,process.env.HOST || '127.0.0.1',() => console.log('Torto live coach relay listening on ' + port));
+server.listen(port,process.env.HOST || '127.0.0.1',() => {
+  console.log('Torto live coach relay listening on ' + port);
+  posthogLogger?.info('live coach relay started', {port});
+});

@@ -15,6 +15,7 @@ import { MapWorkout } from '@/features/tracker/MapWorkout';
 import { useLiveRoute } from '@/features/tracker/useLiveRoute';
 import { LiveWorkoutScreen } from '@/features/execution/LiveWorkoutScreen';
 import { consumeCoachRun } from '@/application/coachRunIntent';
+import { posthog, posthogLogger } from '@/config/posthog';
 
 export default function RunScreen() {
   const router = useRouter();
@@ -41,8 +42,8 @@ export default function RunScreen() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => { active = false; unsubscribe(); clearInterval(timer); };
   }, []);
-  const run = useCallback(async (action: () => Promise<void>, phase: Exclude<TrackerUiOperation, null>) => { if (operation.current) return; operation.current = true; setWorkingAction(phase); setError(null); try { await action(); } catch (caught) { setError(caught instanceof Error ? caught.message : 'The recording could not be updated.'); } finally { operation.current = false; setWorkingAction(null); } }, []);
-  const start = useCallback(() => run(() => startTracker({ mode, timerOnly: false, ...(experimental5kPreviewEnabled && params.researchBlockId && params.assignmentId ? { researchCheckIn: { blockId: params.researchBlockId, assignmentId: params.assignmentId } } : {}) }), 'starting'), [mode, params.researchBlockId, params.assignmentId, run]);
+  const run = useCallback(async (action: () => Promise<void>, phase: Exclude<TrackerUiOperation, null>) => { if (operation.current) return; operation.current = true; setWorkingAction(phase); setError(null); try { await action(); } catch (caught) { posthogLogger?.error('tracker action failed', { phase, error_type: caught instanceof Error ? caught.name : 'unknown' }); setError(caught instanceof Error ? caught.message : 'The recording could not be updated.'); } finally { operation.current = false; setWorkingAction(null); } }, []);
+  const start = useCallback(() => run(async () => { await startTracker({ mode, timerOnly: false, ...(experimental5kPreviewEnabled && params.researchBlockId && params.assignmentId ? { researchCheckIn: { blockId: params.researchBlockId, assignmentId: params.assignmentId } } : {}) }); posthog?.capture('workout_started', { mode, is_research_checkin: Boolean(params.researchBlockId && params.assignmentId) }); }, 'starting'), [mode, params.researchBlockId, params.assignmentId, run]);
   useEffect(() => {
     if (params.autostart !== '1' || !authorizedAutostart.current || recovering || recoveryFailed || tracker || autostarted.current) return;
     autostarted.current = true;
@@ -50,12 +51,14 @@ export default function RunScreen() {
   }, [params.autostart, recovering, recoveryFailed, tracker, start]);
   const finish = () => run(async () => {
     const saved = await finishTracker();
+    posthog?.capture('workout_finished', { mode: saved.session.mode, timer_only: saved.timerOnly, distance_meters: saved.session.distanceMeters });
+    posthogLogger?.info('workout recording saved', { mode: saved.session.mode, timer_only: saved.timerOnly });
     const checkIn = saved.researchCheckIn ?? (params.researchBlockId && params.assignmentId ? { blockId: params.researchBlockId, assignmentId: params.assignmentId } : null);
     router.replace(checkIn
       ? researchWorkoutReturnRoute({ ...checkIn, trackingSessionId: saved.session.id }) as Href
       : `/activity/${encodeURIComponent(saved.session.id)}` as Href);
   }, 'finishing');
-  const discard = () => Alert.alert('Discard this recording?', 'The run will not appear in local History.', [{ text: 'Keep recording', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { void run(async () => { await discardTracker(); router.replace('/'); }, 'discarding'); } }]);
+  const discard = () => Alert.alert('Discard this recording?', 'The run will not appear in local History.', [{ text: 'Keep recording', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { void run(async () => { await discardTracker(); posthog?.capture('workout_discarded'); router.replace('/'); }, 'discarding'); } }]);
   const route = useLiveRoute(tracker && !tracker.timerOnly ? tracker.session : null, focused);
   const metrics = tracker ? liveRunMetrics(tracker, now) : null;
   if (tracker && metrics) {
