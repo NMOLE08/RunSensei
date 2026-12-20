@@ -55,8 +55,8 @@ export function gnssDistanceEdge(previous: TrackPoint, current: TrackPoint, obse
       && speed >= 1
       && Math.abs(previous.speedMetersPerSecond - current.speedMetersPerSecond) <= 0.35
       && chord >= distance / Math.SQRT2 && chord <= distance + Math.max(4, 0.25 * distance);
-    if (shortInterval || corroboratedDropout) {
-      return { reason: 'accepted', distanceIncrementMeters: speed >= Math.max(LOW_SPEED, reportedNoise) ? distance : 0, distanceMethod: 'native_speed' } as const;
+    if ((shortInterval || corroboratedDropout) && speed >= Math.max(LOW_SPEED, reportedNoise)) {
+      return { reason: 'accepted', distanceIncrementMeters: distance, distanceMethod: 'native_speed' } as const;
     }
   }
 
@@ -131,8 +131,14 @@ function measureBias(samples: readonly CalibrationPoint[], first: number, last: 
   const startScale = scaleAt(-1);
   const endScale = scaleAt(1);
   const variation = Math.max(Math.abs(centerScale - startScale), Math.abs(centerScale - endScale));
-  if (variation > 0.14 || Math.abs(centerScale - 1) > 0.16) return null;
   const fitError = Math.sqrt(Math.max(0, residual) / seconds) * halfDistance;
+  const stablePositionFit =
+    seconds >= 45 &&
+    fitError <= 1.5 &&
+    variation <= 0.04 &&
+    (start.point.accuracyMeters ?? Infinity) <= 10 &&
+    (end.point.accuracyMeters ?? Infinity) <= 10;
+  if (variation > 0.14 || Math.abs(centerScale - 1) > (stablePositionFit ? 0.3 : 0.16)) return null;
   return {
     speedBias: (1 - centerScale) * meanSpeed,
     weight: (seconds / 45) ** 2 / (1 + (fitError / 3) ** 4) / (1 + (variation / 0.045) ** 3),
