@@ -30,7 +30,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
   const screens: OnboardingQuestionScreen[] = [
     screen('goal-choice', 'goal', 'What are you working toward?', 'Choose the distance that matters most right now.', 1, ['goal']),
     screen('goal-intent', 'goal', 'What is your objective?', 'Choose whether you want to finish or improve performance.', 1, ['training_objective']),
-    screen('goal-dates', 'goal', 'When do you want to begin?', 'Choose a start date.\nAdd an event date if you have one.', 3, ['plan_start_date', 'goal_date']),
+    screen('goal-dates', 'goal', 'When do you want to begin?', 'Choose the date you want training to start.', draft.goalDateFixed ? 2 : 1, draft.goalDateFixed ? ['plan_start_date', 'goal_date'] : ['plan_start_date']),
   ];
   screens.push(screen('running-context', 'running', 'Your running today', 'Tell us whether you run now, are returning, or are just starting.', 3, ['current_training_context']));
   if (requiresEstablishedRunningEvidence(draft)) {
@@ -41,7 +41,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
     );
   }
   screens.push(
-    screen('running-interruption', 'running', 'Any recent interruption?', 'An honest answer helps preserve the right safety checks.', 2, ['recent_interruption']),
+    screen('running-interruption', 'running', 'Any recent interruption?', 'A break can change the training you’re ready for today.', 2, ['recent_interruption']),
     screen('availability-frequency', 'availability', 'How often would you prefer to train?', 'Finish plans schedule 2 sessions per week. Performance plans require 3.', 1, ['preferred_training_frequency']),
     screen('availability-days', 'availability', 'Which days can you train?', 'Choose every day that is genuinely available to you.', 1, ['training_days']),
   );

@@ -34,6 +34,12 @@ it('keeps fixed event date and training objective focused routes', () => {
   expect(partForOnboardingFocus('goal-date')).toBe('goal-dates');
   expect(partForOnboardingFocus('training-objective')).toBe('goal-intent');
   const screens = activeOnboardingQuestionScreens(draft, false);
+  expect(screens.find((screen) => screen.id === 'goal-dates')?.requirements).toEqual(['plan_start_date', 'goal_date']);
+  const flexibleScreens = activeOnboardingQuestionScreens({ ...draft, goalDateFixed: false }, false);
+  expect(flexibleScreens.find((screen) => screen.id === 'goal-dates')).toMatchObject({
+    questionCount: 1,
+    requirements: ['plan_start_date'],
+  });
   expect(resolveOnboardingQuestionScreen(screens, 'goal', 'goal-intent').id).toBe('goal-intent');
 });
 

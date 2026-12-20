@@ -87,15 +87,19 @@ function Goal({ draft, update, focus, part, fieldError = () => null }: Onboardin
         onChange={(planStartDate) => { void update({ planStartDate }); }}
         error={fieldError('plan_start_date')}
       />
-      <Toggle label="I have a fixed event date" selected={draft.goalDateFixed} onPress={() => { void update({ goalDateFixed: !draft.goalDateFixed }); }} />
-      {draft.goalDateFixed && <OnboardingDateInput
-        accessibilityHint="Choose the required fixed event date."
-        label="Event date (required)"
-        placeholder="Choose an event date"
-        value={draft.goalDate}
-        onChange={(goalDate) => { void update({ goalDate }); }}
-        error={fieldError('goal_date')}
-      />}
+      {draft.goalDateFixed && (
+        <>
+          <OnboardingDateInput
+            accessibilityHint="Opens the calendar for the saved event date."
+            label="Event date"
+            placeholder="Choose an event date"
+            value={draft.goalDate}
+            onChange={(goalDate) => { void update({ goalDate }); }}
+            error={fieldError('goal_date')}
+          />
+          <Button label="Use a flexible schedule" tone="secondary" onPress={() => { void update({ goalDateFixed: false }); }} />
+        </>
+      )}
     </Card>
   );
   if (part === 'goal-preferences') return <Card><Choice label="Display units" options={['metric', 'imperial'] as const} selected={draft.units} onSelect={(units) => { void update({ units }); }} /><Field label="Training timezone" value={draft.timezone} onChangeText={(timezone) => { void update({ timezone }); }} /></Card>;
