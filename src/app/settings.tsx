@@ -4,7 +4,9 @@ import { AppText, Button, Card, PageHeader, Screen, SectionHeader } from '@/desi
 import { deleteLocalData } from '@/application/dataControls';
 import { expoLocalNotifications } from '@/services/reminders/expoNotifications';
 import { ReminderSettingsCard } from '@/features/reminders/ReminderSettingsCard';
+import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
+import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
 import { colors, spacing } from '@/design/tokens';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { requestAccountDeletion } from '@/services/account/deleteAccount';
@@ -62,6 +64,13 @@ export default function SettingsScreen() {
       {developerTrainingLabEnabled && <Card><View style={styles.cardHeading}><AppText variant="title">Developer tools</AppText><AppText variant="meta">DEVELOPMENT ONLY</AppText></View><AppText style={styles.description}>Internal audio and research experiments. These tools do not write training plans or user records.</AppText><Button label="Open Talking Jett Lab" tone="secondary" onPress={() => router.push('/developer/talking-jett-lab' as Href)} /></Card>}
       {internalGpsDiagnosticsEnabled && <Card><View style={styles.cardHeading}><AppText variant="title">GPS diagnostics</AppText><AppText variant="meta">INTERNAL BUILD</AppText></View><AppText style={styles.description}>Opt-in, local diagnostic evidence for measured GPS field tests. Coordinates are excluded.</AppText><Button label={gpsDiagnosticsOn ? 'Turn GPS diagnostics off' : 'Turn GPS diagnostics on'} tone="secondary" onPress={() => { void toggleGpsDiagnostics(); }} /><Button label="Export current GPS diagnostics" tone="secondary" onPress={() => { void exportGps(); }} /></Card>}
       {status && <Card><AppText accessibilityLiveRegion="polite">{status}</AppText></Card>}
+      <Card>
+        <AppText variant="title">App version</AppText>
+        <AppText>{Constants.expoConfig?.version ?? 'Unavailable'}</AppText>
+        {channel && <AppText style={styles.description}>Update channel: {channel}</AppText>}
+        <AppText variant="label">Running update</AppText>
+        <AppText selectable variant="meta">{isEmbeddedLaunch ? 'Included with the app install' : updateId ?? 'Unavailable'}</AppText>
+      </Card>
     </Screen>
   );
 }
