@@ -2,9 +2,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { GPS_FILTER } from '@/domain/tracking/metrics';
+import { isAndroidEmulator } from '@/application/trackerLocationSource';
 import { createMapLocationEstimate, type MapLocationEstimate } from './mapLocationEstimate';
 
-type Status = 'checking' | 'permission' | 'settings' | 'precise' | 'services' | 'acquiring' | 'ready' | 'lost' | 'weak' | 'mock' | 'unavailable';
+type Status = 'checking' | 'permission' | 'settings' | 'precise' | 'services' | 'acquiring' | 'ready' | 'lost' | 'weak' | 'mock' | 'emulator' | 'unavailable';
 type MapLocation = Location.LocationObject & {
   directGps?: boolean;
   emulatedGps?: boolean;
@@ -52,7 +53,7 @@ export function useCurrentMapLocation(enabled: boolean) {
     let hasLostFix = false;
     const estimate = createMapLocationEstimate();
 
-    const loseFix = (reason: 'weak' | 'lost' | 'mock' | 'unavailable') => {
+    const loseFix = (reason: 'weak' | 'lost' | 'mock' | 'emulator' | 'unavailable') => {
       clearTimeout(expiry);
       estimate.clear();
       displayingFix = false;
@@ -68,6 +69,10 @@ export function useCurrentMapLocation(enabled: boolean) {
     };
 
     async function observe() {
+      if (isAndroidEmulator()) {
+        loseFix('emulator');
+        return;
+      }
       const permission = await Location.getForegroundPermissionsAsync();
       if (!observing) return;
       if (!permission.granted) {
@@ -105,8 +110,8 @@ export function useCurrentMapLocation(enabled: boolean) {
           const age = android ? 0 : Math.max(0, Date.now() - timestamp);
           if (android ? !directGps : timestamp < requestedAt || age >= MAX_FIX_AGE_MS) return;
           lastTimestamp = observationTime;
-          if (mocked && !emulatedGps) {
-            loseFix('mock');
+          if (mocked || emulatedGps) {
+            loseFix(emulatedGps ? 'emulator' : 'mock');
             return;
           }
           const accuracy = coords.accuracy;

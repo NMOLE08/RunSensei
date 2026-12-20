@@ -25,7 +25,7 @@ export type AndroidLocationPrecision = 'precise' | 'approximate' | 'unknown';
 export type GpsDiagnosticEvent = Readonly<{
   atMs: number; kind: 'location' | 'refresh' | 'permission' | 'pace'; sessionStartedAtMs?: number;
   observationTimestampMs?: number; processingTimestampMs?: number; deliveryIntervalMs?: number | null; processingDelayMs?: number | null;
-  accuracyMeters?: number | null; speedMetersPerSecond?: number | null; speedAccuracyMetersPerSecond?: number | null; headingDegrees?: number | null; hasSpeed?: boolean; hasHeading?: boolean; mocked?: boolean | null;
+  accuracyMeters?: number | null; speedMetersPerSecond?: number | null; headingDegrees?: number | null; hasSpeed?: boolean; hasHeading?: boolean; mocked?: boolean | null;
   distanceMethod?: 'native_speed' | 'coordinate'; accepted?: boolean; rejectionReason?: string | null; rawDisplacementMeters?: number | null; acceptanceThresholdMeters?: number | null; committedDistanceIncrementMeters?: number | null; cumulativeDistanceMeters?: number | null; gap?: boolean;
   refreshStatus?: string; refreshStage?: string | null; refreshErrorCode?: string | null; refreshDurationMs?: number | null; snapshotAgeMs?: number | null; gpsQualityState?: string;
   permissionPrecision?: AndroidLocationPrecision; rollingWindowStartTimestampMs?: number | null; rollingWindowEndTimestampMs?: number | null; rollingWindowElapsedMs?: number | null; rollingWindowDistanceMeters?: number | null; rollingPaceSecPerKm?: number | null; rollingPaceUnavailableReason?: string | null;

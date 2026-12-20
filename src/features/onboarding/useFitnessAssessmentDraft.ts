@@ -5,7 +5,7 @@ import type { CoachId, FitnessAssessmentDraft, FitnessAssessmentResult } from '@
 import { saveRemoteOnboardingProgress } from '@/services/account/onboardingProgress';
 import { completeCoachOnboarding } from '@/application/completeCoachOnboarding';
 
-export function useFitnessAssessmentDraft() {
+export function useFitnessAssessmentDraft(autosave = true) {
   const [draft, setDraft] = useState<FitnessAssessmentDraft | null>(null); const [repository, setRepository] = useState<FitnessAssessmentRepository | null>(null); const [error, setError] = useState<string | null>(null); const [attempt, setAttempt] = useState(0);
   const latestDraft = useRef<FitnessAssessmentDraft | null>(null);
   const localSaveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -28,10 +28,11 @@ export function useFitnessAssessmentDraft() {
     const invalidatesWeeklyConfirmation = Object.keys(change).some((field) => weeklyEvidenceFields.has(field as keyof FitnessAssessmentDraft));
     const next = { ...base, ...change, ...(invalidatesWeeklyConfirmation && !('weeklyEvidenceConfirmedAt' in change) ? { weeklyEvidenceConfirmedAt: '', currentCapabilityConfirmedAt: '', foundationEvidenceConfirmedAt: '', foundationPostBreakConfirmed: false } : {}), updatedAt: new Date().toISOString() };
     latestDraft.current = next; setDraft(next);
+    if (!autosave) return Promise.resolve();
     const saved = queueLocalSave(next, repository);
     void saved.catch(() => setError('Your latest change could not be saved.'));
     return saved;
-  }, [draft, repository, queueLocalSave]);
+  }, [autosave, draft, repository, queueLocalSave]);
   const assess = useCallback(async (): Promise<FitnessAssessmentResult | null> => { if (!repository) return null; try { await localSaveQueue.current; const current = latestDraft.current; if (!current) return null; const assessed = await persistAndCreateFitnessAssessment(repository, current); latestDraft.current = assessed.draft; setDraft(assessed.draft); return assessed.result; } catch (reason) { setError(reason instanceof Error ? reason.message : 'The assessment could not be saved.'); return null; } }, [repository]);
   // Callers that advance onboarding must know whether the remote write succeeded.
   // A failed sync leaves the local draft intact but must not be treated as saved.

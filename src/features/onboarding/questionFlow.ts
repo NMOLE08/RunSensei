@@ -1,3 +1,4 @@
+import { hasPerformanceDetails } from './trainingProfileValidation';
 import type { FitnessAssessmentDraft } from '@/domain/assessment/types';
 import { requiresCurrentCapacityConfirmation, requiresEstablishedRunningEvidence, type OnboardingRequirement, type OnboardingStep } from '@/domain/assessment/onboardingRequirements';
 
@@ -29,7 +30,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
   const screens: OnboardingQuestionScreen[] = [
     screen('goal-choice', 'goal', 'What are you working toward?', 'Choose the distance that matters most right now.', 1, ['goal']),
     screen('goal-intent', 'goal', 'What is your objective?', 'Choose whether you want to finish or improve performance.', 1, ['training_objective']),
-    screen('goal-dates', 'goal', 'When do you want to begin?', 'Use your local calendar dates.\nA fixed event date is optional.', 3, ['plan_start_date', 'goal_date']),
+    screen('goal-dates', 'goal', 'When do you want to begin?', 'Choose a start date.\nAdd an event date if you have one.', 3, ['plan_start_date', 'goal_date']),
   ];
   screens.push(screen('running-context', 'running', 'Your running today', 'Tell us whether you run now, are returning, or are just starting.', 3, ['current_training_context']));
   if (requiresEstablishedRunningEvidence(draft)) {
@@ -41,7 +42,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
   }
   screens.push(
     screen('running-interruption', 'running', 'Any recent interruption?', 'An honest answer helps preserve the right safety checks.', 2, ['recent_interruption']),
-    screen('availability-frequency', 'availability', 'How often would you prefer to train?', 'This preference does not make a programme eligible.', 1),
+    screen('availability-frequency', 'availability', 'How often would you prefer to train?', 'Finish plans schedule 2 sessions per week. Performance plans require 3.', 1, ['preferred_training_frequency']),
     screen('availability-days', 'availability', 'Which days can you train?', 'Choose every day that is genuinely available to you.', 1, ['training_days']),
   );
   if (requiresCurrentCapacityConfirmation(draft)) screens.push(screen('running-evidence', 'running', 'Confirm your current evidence', 'Confirm only facts that describe what you can repeat today.', 1, ['current_capacity_confirmation']));
@@ -62,7 +63,7 @@ export function trainingProfileQuestionScreens(draft: FitnessAssessmentDraft, ex
     screen('running-profile-capacity', 'running', 'Distance context', 'Optional distance evidence can improve pace estimates.', 2),
     screen('running-effort', 'running', 'How your runs feel', 'Optional effort details support future guidance.', 3),
     screen('performance-details', 'performance', 'A recent result, if you have one', 'Record a completed effort, not a goal.', 3),
-    screen('performance-context', 'performance', 'About that effort', 'Optional context helps us interpret the result.', 3),
+    ...(hasPerformanceDetails(draft) ? [screen('performance-context', 'performance', 'About that effort', 'Describe the completed effort so we can interpret the result.', 3)] : []),
     screen('availability-preferred', 'availability', 'Which day suits your longest workout?', 'We will try to use it while preserving recovery between sessions.', 1),
     screen('availability-unavailable', 'availability', 'Dates to avoid', 'Add known exceptions if you have them.', 1),
   ];
@@ -70,8 +71,13 @@ export function trainingProfileQuestionScreens(draft: FitnessAssessmentDraft, ex
   return screens;
 }
 
-export function onboardingQuestionScreens(draft: FitnessAssessmentDraft, mode: OnboardingFlowMode, experimental5kPreviewEnabled: boolean): readonly OnboardingQuestionScreen[] {
-  return mode === 'training_profile' ? trainingProfileQuestionScreens(draft, experimental5kPreviewEnabled) : initialOnboardingQuestionScreens(draft);
+export function onboardingQuestionScreens(draft: FitnessAssessmentDraft, mode: OnboardingFlowMode, experimental5kPreviewEnabled: boolean, focus?: string): readonly OnboardingQuestionScreen[] {
+  if (mode === 'training_profile') return trainingProfileQuestionScreens(draft, experimental5kPreviewEnabled);
+  const screens = initialOnboardingQuestionScreens(draft);
+  const part = partForOnboardingFocus(focus);
+  if (part === 'running-evidence') return [...screens, screen(part, 'running', 'Confirm your current evidence', 'Confirm only facts that describe what you can repeat today.', 1)];
+  if (part === 'first5-check') return [...screens, screen(part, 'running', 'First 5K pathway check', 'Review the answers that describe your current experience.', 3)];
+  return screens;
 }
 
 /** Backward-compatible initial-flow API for existing callers and focused blocker routes. */
@@ -109,7 +115,7 @@ export function partForOnboardingFocus(focus?: string): OnboardingQuestionPart |
     'adult-confirmation': 'first5-check', 'walking-comfort': 'first5-check', 'first-5k-experience': 'first5-check',
     goal: 'goal-choice', 'training-objective': 'goal-intent', 'plan-start-date': 'goal-dates', 'goal-date': 'goal-dates',
     'foundation-frequency': 'foundation-settings', 'preferred-training-frequency': 'availability-frequency', 'training-days': 'availability-days', 'available-minutes': 'availability-preferred', 'available-minutes-confirmation': 'availability-preferred',
-    'coach-selection': 'coach', 'coach-introduction': 'coach',
+    'unavailable-dates': 'availability-unavailable', 'coach-selection': 'coach', 'coach-introduction': 'coach',
   };
   return focus ? map[focus] ?? null : null;
 }

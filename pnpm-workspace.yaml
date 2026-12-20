@@ -1,5 +1,6 @@
 allowBuilds:
   '@parcel/watcher': true
+  '@sentry/cli': false
   unrs-resolver: true
 minimumReleaseAgeExclude:
   - '@expo/env@2.5.3'
@@ -26,6 +27,9 @@ minimumReleaseAgeExclude:
   - expo@58.0.17
   - jest-expo@58.0.12
   - expo-sharing@58.0.22
+  - '@posthog/core@1.73.8'
+  - '@posthog/types@1.430.1'
+  - posthog-react-native@5.4.5
 
 nodeLinker: hoisted
 

@@ -1,6 +1,11 @@
-const { getDefaultConfig } = require('expo/metro-config');
+const { getSentryExpoConfig } = require('@sentry/react-native/metro');
 
-const config = getDefaultConfig(__dirname);
+const config = getSentryExpoConfig(__dirname);
 config.resolver.assetExts.push('riv');
+const defaults = config.resolver.blockList;
+config.resolver.blockList = [
+  ...(Array.isArray(defaults) ? defaults : defaults ? [defaults] : []),
+  /(?:^|[/\\])\.env(?:\.[^/\\]+)?$/,
+];
 
 module.exports = config;

@@ -11,9 +11,9 @@ describe('onboarding navigation', () => {
   });
 
   it('opens Training Profile at its first optional section and returns to the caller', () => {
-    expect(trainingProfileEntryPath()).toBe('/onboarding/goal?mode=training_profile&part=goal-target&returnTo=/profile');
-    expect(trainingProfileEntryPath('/plan')).toBe('/onboarding/goal?mode=training_profile&part=goal-target&returnTo=/plan');
-    expect(trainingProfileEntryPath('/onboarding/assessment')).toBe('/onboarding/goal?mode=training_profile&part=goal-target&returnTo=/onboarding/assessment');
+    expect(trainingProfileEntryPath()).toBe('/onboarding/running?mode=training_profile&part=running-history&returnTo=/profile');
+    expect(trainingProfileEntryPath('/plan')).toBe('/onboarding/running?mode=training_profile&part=running-history&returnTo=/plan');
+    expect(trainingProfileEntryPath('/onboarding/assessment')).toBe('/onboarding/running?mode=training_profile&part=running-history&returnTo=/onboarding/assessment');
     expect(trainingProfileExitTarget(null)).toBe('/profile');
     expect(trainingProfileExitTarget('/plan')).toBe('/plan');
     expect(trainingProfileExitTarget('/profile')).toBe('/profile');

@@ -6,6 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { AppText } from '@/design/components';
 import { trackerColors as colors } from './trackerTheme';
 import { useCurrentMapLocation } from './useCurrentMapLocation';
+import { physicalGpsRequired } from '@/application/trackerLocationSource';
 
 export type TortoCoordinate = { latitude: number; longitude: number };
 
@@ -29,6 +30,7 @@ const LOCATION_COPY = {
   lost: 'Waiting for GPS. Retry',
   weak: 'GPS accuracy is low. Waiting for a better fix…',
   mock: 'Device reported a mock location. Waiting for GPS…',
+  emulator: physicalGpsRequired,
   unavailable: 'Could not find your location. Retry',
 } as const;
 
@@ -132,10 +134,10 @@ function ConfiguredRouteMap({ segments, showUserLocation, style, routeColor }: R
 const styles = StyleSheet.create({
   unconfigured: { alignItems: 'center', justifyContent: 'center' },
   container: { width: '100%', height: '100%', overflow: 'hidden', backgroundColor: colors.surface },
-  status: { position: 'absolute', bottom: 12, left: 12, alignItems: 'flex-start', maxWidth: '80%', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.background },
-  statusAction: { position: 'absolute', bottom: 12, left: 12, maxWidth: '85%', borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.background },
+  status: { position: 'absolute', bottom: 32, left: 12, alignItems: 'flex-start', maxWidth: '80%', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.background },
+  statusAction: { position: 'absolute', bottom: 32, left: 12, maxWidth: '85%', borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.background },
   statusText: { color: colors.text, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  control: { position: 'absolute', right: 12, bottom: 12, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: '#fff', elevation: 4 },
+  control: { position: 'absolute', right: 12, bottom: 32, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: '#fff', elevation: 4 },
   controlActive: { backgroundColor: '#d8e6ff' },
   recenterDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: '#215ac3' },
   locationDot: { width: 21, height: 21, borderRadius: 11, borderWidth: 3, borderColor: '#fff', backgroundColor: '#2f6fed', elevation: 2 },

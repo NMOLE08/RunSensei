@@ -1,4 +1,3 @@
-import { TortoRouteMap } from './TortoRouteMap';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +7,7 @@ import { colors, glass, spacing } from '@/design/tokens';
 import type { UnitSystem } from '@/domain/training/entities';
 import { distanceUnit, formatTrackerDistance, formatTrackerPace, formatTrackerTime, paceUnit } from './trackerFormatting';
 import { trackerColors as t } from './trackerTheme';
+import { TortoRouteMap } from './TortoRouteMap';
 
 export interface TrackerWeekSummary {
   distanceMeters: number;
@@ -33,10 +33,7 @@ export interface TrackerHomeViewProps {
 
 /** Presentation only. All weekly facts come from saved, owner-scoped activities. */
 export function TrackerHomeView({ summary, summaryStatus, units = 'metric', mode, onModeChange, onStart, starting, startError, onHistory, onRetry, children }: TrackerHomeViewProps) {
-  const { width, height } = useWindowDimensions();
-  // Explicit equal dimensions avoid percentage/aspect-ratio distortion in a scroll container.
-  const orbitSize = Math.min(252, width - 64, Math.max(208, height * .28));
-  const buttonSize = Math.round(orbitSize * .72);
+  const { height } = useWindowDimensions();
   const ready = summaryStatus === 'ready';
   const totalActivities = summary.runs + summary.walks;
   return <SafeAreaView edges={['left', 'right']} style={styles.safe}>
@@ -44,23 +41,14 @@ export function TrackerHomeView({ summary, summaryStatus, units = 'metric', mode
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
       <View style={styles.content}>
         <View style={styles.topline}><View style={styles.brand}><View style={styles.brandMark} /><AppText style={styles.brandText}>TORTO</AppText></View><AppText style={styles.topMeta}>OUTDOOR TRACKER</AppText></View>
-        <View style={styles.heading}><AppText style={styles.title}>Ready when{`\n`}you are.</AppText><AppText style={styles.subtitle}>A little further. At your own pace.</AppText></View>
-        <View style={styles.routeMap}>
-          <TortoRouteMap showUserLocation />
+        <View style={[styles.readyMap, { height: Math.max(220, Math.min(360, height * .38)) }]}>
+          <TortoRouteMap showUserLocation style={StyleSheet.absoluteFill} />
         </View>
+        <View style={styles.readyHeading}><View><AppText style={styles.readyTitle}>Ready when you are.</AppText><AppText style={styles.subtitle}>A little further. At your own pace.</AppText></View></View>
         <View style={styles.modes} accessibilityRole="radiogroup" accessibilityLabel="Activity type">
           {(['run', 'walk'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={value === 'run' ? 'Run' : 'Walk'} accessibilityState={{ selected: mode === value, disabled: starting }} disabled={starting} onPress={() => onModeChange(value)} style={[styles.mode, mode === value && styles.modeSelected]}><AppText style={[styles.modeText, mode === value && styles.modeSelectedText]}>{value === 'run' ? 'Run' : 'Walk'}</AppText></Pressable>)}
         </View>
-        <View style={[styles.startArea, { width: orbitSize, height: orbitSize }]}>
-          <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.outerOrbit} />
-          <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.innerOrbit} />
-          <Pressable accessibilityRole="button" accessibilityLabel={starting ? 'Finding GPS signal' : `Start a ${mode}`} accessibilityHint="Starts the selected activity when GPS is ready." accessibilityState={{ disabled: starting, busy: starting }} disabled={starting} onPress={onStart} style={({ pressed }) => [styles.startButton, { width: buttonSize, height: buttonSize }, pressed && styles.startPressed]}>
-            <AppText style={styles.startEyebrow}>LET’S GO OUTSIDE</AppText>
-            <AppText adjustsFontSizeToFit numberOfLines={1} style={styles.startText}>{starting ? 'GPS…' : 'START'}</AppText>
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.play} />
-            <AppText style={styles.startCaption}>OUTDOOR {mode.toUpperCase()}</AppText>
-          </Pressable>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={starting ? 'Finding GPS signal' : `Start a ${mode}`} accessibilityHint="Starts the selected activity when GPS is ready." accessibilityState={{ disabled: starting, busy: starting }} disabled={starting} onPress={onStart} style={({ pressed }) => [styles.readyStart, pressed && styles.startPressed]}><AppText style={styles.readyStartText}>{starting ? 'Finding GPS…' : `Start ${mode}`}</AppText><AppText style={styles.readyArrow}>→</AppText></Pressable>
         <AppText accessibilityLiveRegion="polite" style={styles.gpsNote}>{starting ? 'Finding a reliable GPS signal. Your timer has not started yet.' : 'Your timer starts when GPS is ready.'}</AppText>
         {startError && <View accessibilityRole="alert" style={styles.notice}><AppText style={styles.noticeText}>{startError}</AppText></View>}
         <View style={styles.weekHeader}><AppText style={styles.sectionLabel}>THIS WEEK</AppText><AppText style={styles.weekCount}>{ready ? `${totalActivities} ${totalActivities === 1 ? 'activity' : 'activities'}` : 'Saved activities'}</AppText></View>
@@ -82,7 +70,7 @@ function Metric({ value, label, detail, accent = false }: { value: string; label
 }
 
 const styles = StyleSheet.create({
-  routeMap: { height: 220, borderRadius: 22, overflow: 'hidden' },
+  readyMap: { overflow: 'hidden', borderRadius: 22, backgroundColor: t.surface, marginTop: 8 }, readyHeading: { paddingTop: 6 }, readyTitle: { color: t.text, fontSize: 26, fontWeight: '800', letterSpacing: -.8 }, readyStart: { minHeight: 58, borderRadius: 30, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 12 }, readyStartText: { color: t.background, fontSize: 18, fontWeight: '800' }, readyArrow: { color: t.background, fontSize: 24, fontWeight: '700' },
   safe: { backgroundColor: t.background, backgroundImage: glass.gradient, flex: 1 }, scroll: { flexGrow: 1 }, content: { alignSelf: 'center', width: '100%', maxWidth: 650, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
   topline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }, brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, brandMark: { width: 9, height: 9, borderRadius: 3, backgroundColor: t.accent }, brandText: { color: t.text, fontSize: 13, fontWeight: '800', letterSpacing: 3 }, topMeta: { color: t.muted, fontSize: 9, fontWeight: '600', letterSpacing: 1.4, flexShrink: 1 },
   heading: { gap: 6, paddingTop: spacing.xs }, title: { color: t.text, fontSize: 38, lineHeight: 41, letterSpacing: -1.8, fontWeight: '800' }, subtitle: { color: t.muted, fontSize: 14, lineHeight: 21 },

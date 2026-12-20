@@ -1,16 +1,29 @@
 import { assessFitness } from '@/domain/assessment/assessFitness';
 import { evaluatePlanAvailability } from '@/domain/assessment/planAvailability';
 import { emptyFitnessAssessmentDraft } from '@/domain/assessment/types';
-import { consumerStatusForPlanAvailability, presentPlanAvailability } from '@/features/execution/planAvailabilityPresentation';
+import { consumerStatusForPlanAvailability, planAvailabilityRecoveryPath, presentPlanAvailability } from '@/features/execution/planAvailabilityPresentation';
 
 const draft = (overrides = {}) => ({ ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'), weeklyMinutes: '90', longestSessionMinutes: '30', longestSessionDate: '2026-11-01', comfortableRunMinutes: '25', interruption: 'none' as const, adultAgeConfirmed: true, canWalk30MinutesComfortably: true, first5kExperience: 'substantial' as const, planStartDate: '2026-11-10', trainingDays: [1, 3, 6], minuteLimits: { 1: '60', 3: '60', 6: '60' }, ...overrides });
-const availability = (value: ReturnType<typeof draft>) => evaluatePlanAvailability({ draft: value, assessment: assessFitness(value, '2026-11-03T00:00:00.000Z'), activeSnapshot: null });
+const availability = (value: ReturnType<typeof draft>, legacyCode?: ReturnType<typeof assessFitness>['code']) => {
+  const assessment = assessFitness(value, '2026-11-03T00:00:00.000Z');
+  return evaluatePlanAvailability({ draft: value, assessment: legacyCode ? { ...assessment, code: legacyCode } : assessment, activeSnapshot: null });
+};
 
 describe('Plan availability explanations', () => {
   it('uses the authenticated publication status and its exact field recovery', () => {
     const publicationStatus = { code: 'more_information_needed' as const, title: 'Missing answer', message: 'Add your answer', nextAction: { destination: '/onboarding/running?part=first5-check' }, diagnostics: { reasonCodes: ['missing_adult_age_confirmed'] }, activePlan: false, recovery: { field: 'adultAgeConfirmed', destination: '/onboarding/running?part=first5-check' } };
     expect(consumerStatusForPlanAvailability({ ...availability(draft()), consumerStatus: publicationStatus })).toBe(publicationStatus);
   });
+  it('lets a runner review the habit goal from Plan when no programme supports it', () => {
+    const value = availability(draft({ goal: 'habit' }));
+    expect(value.reasons).toContain('unsupported_goal_or_pathway');
+    const status = consumerStatusForPlanAvailability(value);
+    const recovery = presentPlanAvailability(value);
+    expect(status.nextAction.destination).toBe('/plan');
+    expect(recovery.actionLabel).toBe('Review your goal');
+    expect(planAvailabilityRecoveryPath(value, status, recovery)).toBe('/onboarding/goal?returnTo=%2Fplan&focus=goal');
+  });
+
   it('maps structured availability into a consumer status without treating draft content as an active plan', () => {
     const status = consumerStatusForPlanAvailability(availability(draft()));
     expect(status).toMatchObject({ code: 'policy_approval_pending', activePlan: false });
@@ -23,15 +36,16 @@ describe('Plan availability explanations', () => {
     const result = evaluatePlanAvailability({ draft: draft(), assessment: assessFitness(draft(), '2026-11-03T00:00:00.000Z'), activeSnapshot: { plan: active, revision, assignments: [] } });
     expect(consumerStatusForPlanAvailability(result)).toMatchObject({ code: 'plan_ready', activePlan: true });
   });
-  it('explains a long interruption and opens the focused interruption question', () => {
-    const view = presentPlanAvailability(availability(draft({ interruption: 'over_four_weeks' as const })));
+  it('explains a saved reassessment hold and opens the focused interruption question', () => {
+    const view = presentPlanAvailability(availability(draft({ interruption: 'over_four_weeks' as const }), 'needs_reassessment'));
     expect(view).toMatchObject({ title: 'Update your running baseline', actionPath: expect.stringContaining('focus=recent-interruption') });
   });
 
   it('explains the existing base-running hold without changing its decision', () => {
     const value = draft({ comfortableRunMinutes: '15' });
-    expect(availability(value).reasons).toEqual(['assessment_needs_reassessment']);
-    expect(presentPlanAvailability(availability(value)).title).toBe('Build your running foundation');
+    const held = availability(value, 'needs_base_build');
+    expect(held.reasons).toEqual(['assessment_needs_reassessment']);
+    expect(presentPlanAvailability(held).title).toBe('Build your running foundation');
   });
 
   it('directs missing information to the existing focused onboarding field', () => {

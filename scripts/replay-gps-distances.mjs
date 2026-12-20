@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { acceptTrackPoint, emptyTrack } from '../src/domain/tracking/metrics.ts';
 import { estimateGpsDistance as defaultEstimator, calibratedRecordedIncrements } from '../src/domain/tracking/distanceCalibration.ts';
 
-import { advanceGnssCalibration, emptyGnssCalibration, finalizeGnssIncrements, gnssCalibrationDue, GNSS_CALIBRATION_LOOKBACK_MS } from '../src/domain/tracking/gnssDistance.ts';
+import { replayAndroidFixes } from './replay-android-fixes.mjs';
 import { advanceWgs84 as project, wgs84Distance as chord } from './wgs84.mjs';
 
 const { values } = parseArgs({ options: {
@@ -16,6 +16,9 @@ const { values } = parseArgs({ options: {
   'direct-gnss': { type: 'boolean' },
   'app-estimator': { type: 'boolean' },
   'gnss-estimator': { type: 'boolean' },
+  'coordinate-estimator': { type: 'boolean' },
+  'hybrid-estimator': { type: 'boolean' },
+  'motion-challenge': { type: 'boolean' },
   'direct-estimator': { type: 'boolean' },
   'short-route': { type: 'boolean' },
   distances: { type: 'string' },
@@ -26,10 +29,11 @@ const toleranceMeters = Number(values['max-error']);
 if (!values['max-error'].trim() || !Number.isFinite(toleranceMeters) || toleranceMeters < 0) {
   throw new Error('--max-error must be a non-negative distance in meters');
 }
-if ([values.estimator, values['app-estimator'], values['direct-estimator'], values['gnss-estimator']].filter(Boolean).length > 1) {
+if ([values.estimator, values['app-estimator'], values['direct-estimator'], values['gnss-estimator'], values['coordinate-estimator'], values['hybrid-estimator']].filter(Boolean).length > 1) {
   throw new Error('Choose one estimator');
 }
-const estimateGpsDistance = values['gnss-estimator'] ? gnssDistance : values['direct-estimator'] ? directDistance : values['app-estimator'] ? appDistance : values.estimator
+const androidVersion = values['hybrid-estimator'] ? 11 : values['coordinate-estimator'] ? 10 : values['gnss-estimator'] ? 9 : null;
+const estimateGpsDistance = androidVersion ? (points) => gnssDistance(points, androidVersion) : values['direct-estimator'] ? directDistance : values['app-estimator'] ? appDistance : values.estimator
   ? (await import(pathToFileURL(resolve(values.estimator)).href)).estimateGpsDistance
   : defaultEstimator;
 if (typeof estimateGpsDistance !== 'function') throw new Error('Custom module must export estimateGpsDistance');
@@ -151,48 +155,13 @@ function androidFix(point) {
     // Separate clock origins model the two timestamps supplied by Android.
     elapsedRealtimeMs: 120000 + point.timestampMs,
     timestampMs: 1700000000000 + point.timestampMs,
-    speedAccuracyMetersPerSecond: point.accuracyMeters > 10 ? 0.5 : 0.2,
+    speedAccuracyMetersPerSecond: point.speedAccuracyMetersPerSecond ?? (point.accuracyMeters > 10 ? 0.5 : 0.2),
   };
 }
 
-function gnssDistance(points) {
-  const samples = [];
-  let state = emptyTrack();
-  let calibration = emptyGnssCalibration(0);
-  let liveDistance = 0;
-  let firstRecent = 0;
-  for (const point of points) {
-    const fix = androidFix(point);
-    if (!fix) continue;
-    const previous = state.lastPoint;
-    const result = acceptTrackPoint(state, fix, fix.timestampMs, 9);
-    state = result.state;
-    if (!result.accepted) continue;
-    let recent = null;
-    if (result.distanceMethod === 'native_speed' && result.distanceIncrementMeters > 0 && gnssCalibrationDue(calibration, fix.timestampMs)) {
-      while (firstRecent < samples.length && samples[firstRecent].timestampMs < fix.timestampMs - GNSS_CALIBRATION_LOOKBACK_MS) firstRecent += 1;
-      recent = [...samples.slice(Math.max(firstRecent, samples.length - 350)), fix];
-    }
-    const update = advanceGnssCalibration(calibration, result.reason === 'accepted' ? previous : null, fix, result.distanceIncrementMeters, liveDistance, recent);
-    calibration = update.calibration;
-    liveDistance += update.increment;
-    samples.push({
-      ...fix,
-      segment: 0,
-      kind: result.reason === 'first' ? 'anchor' : result.reason === 'gap' ? 'gap' : 'movement',
-      distanceIncrementMeters: update.increment,
-    });
-  }
-  const increments = finalizeGnssIncrements(samples);
-  const saved = increments.reduce((total, increment) => total + increment, 0);
-  const finish = androidFix(points.at(-1));
-  return {
-    live: liveDistance,
-    saved,
-    recordedFixes: samples.length,
-    finalizedFixes: increments.length,
-    reachedFinish: !!finish && samples.at(-1)?.timestampMs === finish.timestampMs,
-  };
+function gnssDistance(points, version) {
+  const result = replayAndroidFixes(points.map(androidFix).filter(Boolean), version);
+  return { ...result, reachedFinish: result.reachedFinish && !!androidFix(points.at(-1)) };
 }
 
 function directDistance(points) {
@@ -207,6 +176,18 @@ function currentDistance(points) {
 }
 
 const round = value => Number(value.toFixed(2));
+if (values['motion-challenge']) {
+  if (!androidVersion || values.distances || values['short-route'] || values.curves || values.holdout) {
+    throw new Error('--motion-challenge requires an Android estimator and uses its own routes');
+  }
+  const cases = motionChallenge();
+  const passed = cases.filter(row => Math.abs(row.savedError) <= toleranceMeters && Math.abs(row.liveError) <= toleranceMeters);
+  if (values.json) console.log(JSON.stringify({ version: androidVersion, toleranceMeters, cases }));
+  else console.table(cases.map(row => ({ ...row, savedError: round(row.savedError), liveError: round(row.liveError) })));
+  if (values.strict && passed.length !== cases.length) process.exitCode = 1;
+  await new Promise(resolve => process.stdout.write('', resolve));
+  process.exit(process.exitCode ?? 0);
+}
 const results = [];
 let failedPrototypeTrials = 0;
 let failedLiveTrials = 0;
@@ -220,7 +201,7 @@ for (const original of selectedCourses) {
       const measured = estimateGpsDistance(points, chord);
       const { user, system } = process.cpuUsage(cpuStart);
       const result = typeof measured === 'number' ? { saved: measured } : measured;
-      if (values['gnss-estimator']) {
+      if (androidVersion) {
         if (!Number.isFinite(result.saved) || !Number.isFinite(result.live)) {
           throw new Error(`Non-finite distance for ${course.name}, ${scenario}, seed ${seed + firstSeed}`);
         }
@@ -262,7 +243,7 @@ for (const original of selectedCourses) {
       currentPasses: `${trials.filter(trial => Math.abs(trial.current) <= toleranceMeters).length}/${count}`,
       prototypePasses: `${prototypePasses}/${count}`,
       prototypeWorst: round(Math.max(...trials.map(trial => Math.abs(trial.prototype)))),
-      ...(values['gnss-estimator'] ? {
+      ...(androidVersion ? {
         saved: summarize('prototype'),
         live: summarize('live'),
         completed: trials.filter(trial => trial.throughFinish).length,
@@ -281,14 +262,14 @@ for (const original of selectedCourses) {
 }
 if (values.json) {
   console.log(JSON.stringify({
-    estimator: values['gnss-estimator'] ? 'android-v9' : values['direct-estimator'] ? 'android-v8' : values['app-estimator'] ? 'app-v7' : values.estimator ?? 'coordinate-calibration',
+    estimator: androidVersion ? `android-v${androidVersion}` : values['direct-estimator'] ? 'android-v8' : values['app-estimator'] ? 'app-v7' : values.estimator ?? 'coordinate-calibration',
     provider: values['direct-gnss'] ? 'direct-gnss' : 'fused-simulation',
     holdout: !!values.holdout,
     curves: !!values.curves,
     toleranceMeters,
     results,
   }));
-} else if (values['gnss-estimator']) {
+} else if (androidVersion) {
   const expanded = results.flatMap(({ km, scenario, saved, live }) => [
     { km, scenario, phase: 'saved', ...saved },
     { km, scenario, phase: 'live', ...live },
@@ -299,4 +280,71 @@ if (values.strict && (failedPrototypeTrials || failedLiveTrials)) {
   if (failedPrototypeTrials) console.error(`${failedPrototypeTrials} saved replays exceeded ${toleranceMeters} m absolute error.`);
   if (failedLiveTrials) console.error(`${failedLiveTrials} live replays exceeded ${toleranceMeters} m absolute error.`);
   process.exitCode = 1;
+}
+
+
+/** This suite varies speed independently of distance and exercises complete stops.
+ * Distances derive from the generated course. They are not measured field results.
+ * Run: node scripts/replay-gps-distances.mjs --hybrid-estimator --motion-challenge --max-error 2
+ */
+function motionChallenge() {
+  const results = [];
+  for (const [activity, meters, speed] of [['run', 1010, 2.9], ['walk', 840, 1.2]]) {
+    for (const route of ['straight', 'blocks', 'reversal and stop']) {
+      for (const receiver of ['nominal', '10% slow', 'missing speed']) {
+        for (const quality of ['clean', 'mixed']) {
+          const headings = route === 'straight' ? [12]
+            : route === 'blocks' ? [0, 90, 0, 90, 0, 90, 0, 90] : [38, 218];
+          let position = { latitude: 19.04, longitude: 73.01 };
+          let time = 0;
+          const points = [];
+          const observe = (trueSpeed) => {
+            const obstructed = quality === 'mixed' && Math.floor(time / 7) % 2 === 0;
+            const noise = quality === 'clean' ? 0 : obstructed ? 2.8 : 1.2;
+            const noisy = project(project(position, noise * Math.sin(time * 0.415), 0), noise * Math.sin(time * 0.292), 90);
+            const receiverSpeed = trueSpeed * (receiver === '10% slow' ? 0.9 : 1);
+            points.push({
+              ...noisy, directLatitude: noisy.latitude, directLongitude: noisy.longitude,
+              timestampMs: Math.round(time * 1000), accuracyMeters: obstructed ? 14 : 4,
+              speedMetersPerSecond: receiver === 'missing speed' ? null
+                : Math.max(0, receiverSpeed + (noise ? 0.08 * Math.sin(time * 0.35) : 0)),
+              speedAccuracyMetersPerSecond: 0.25,
+            });
+          };
+          observe(speed);
+          for (const [index, heading] of headings.entries()) {
+            if (index === 1 && route === 'reversal and stop') {
+              for (let second = 0; second < 18; second++) { time++; observe(0); }
+            }
+            const length = meters / headings.length;
+            const steps = Math.ceil(length / speed);
+            for (let step = 0; step < steps; step++) {
+              position = project(position, length / steps, heading);
+              time += length / speed / steps;
+              observe(speed);
+            }
+          }
+          const { saved, live } = gnssDistance(points, androidVersion);
+          results.push({ activity, meters, route, receiver, quality, savedError: saved - meters, liveError: live - meters });
+        }
+      }
+    }
+  }
+  for (const scenario of ['stationary jitter', 'isolated 50 m jump', 'repeated fix with stale speed']) {
+    const origin = { latitude: 19.04, longitude: 73.01 };
+    const points = Array.from({ length: 121 }, (_, i) => {
+      const meters = scenario === 'stationary jitter' ? 1.5 * Math.sin(i * 0.415)
+        : scenario === 'isolated 50 m jump' && i === 60 ? 50 : 0;
+      const point = project(origin, meters, 22);
+      return {
+        ...point, directLatitude: point.latitude, directLongitude: point.longitude,
+        timestampMs: i * 1000, accuracyMeters: 4,
+        speedMetersPerSecond: scenario === 'repeated fix with stale speed' ? 1.2 : 0,
+        speedAccuracyMetersPerSecond: 0.25,
+      };
+    });
+    const { saved, live } = gnssDistance(points, androidVersion);
+    results.push({ activity: 'stationary', meters: 0, route: scenario, savedError: saved, liveError: live });
+  }
+  return results;
 }

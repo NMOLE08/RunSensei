@@ -9,7 +9,7 @@ export function normalizeOnboardingReturnTo(value?: string | null): OnboardingRe
 
 /** Training Profile always opens at its first optional section. */
 export function trainingProfileEntryPath(returnTo: OnboardingReturnTarget = '/profile'): string {
-  return `/onboarding/goal?mode=training_profile&part=goal-target&returnTo=${returnTo}`;
+  return `/onboarding/running?mode=training_profile&part=running-history&returnTo=${returnTo}`;
 }
 
 /** Backing out of the first Profile screen or saving its final screen returns to the caller. */

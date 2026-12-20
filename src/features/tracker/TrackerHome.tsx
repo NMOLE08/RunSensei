@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useRouter, useFocusEffect, type Href } from 'expo-router';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/design/components';
 import { useTrackerHistory } from '@/features/tracker/useTrackerHistory';

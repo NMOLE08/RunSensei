@@ -1,3 +1,4 @@
+import { formatPaceRange } from '@/features/execution/pacePresentation';
 import { getAuthenticatedAccountId } from '@/application/localAccount';
 import { listArchivedActivities } from '@/services/account/accountActivityArchive';
 import { getTrackerUnits } from '@/application/trackerPreferences';
@@ -10,6 +11,8 @@ import { activeSeconds, type RecordingSegment } from '@/domain/tracking/session'
 import { currentResearchOutcomes, type ResearchOutcome } from '@/domain/planning/researchFoundation';
 import { buildChatEvidence, CHAT_LIMITS, localChatDate, type ChatActivity, type ChatContext, type ChatEvidence } from '../../../supabase/functions/_shared/coachChat';
 import { ChatRepository } from './chatRepository';
+import { localDateOnly, sessionsForDate } from '@/features/execution/viewModel';
+import { displayStepName, presentAuthoredTimeline, presentAuthoredWorkout } from '@/features/execution/workoutPresentation';
 import { buildSeededChatEvidence } from '../../../supabase/functions/_shared/coachChatSeed';
 
 export const seededChatAnalytics = process.env.EXPO_PUBLIC_CHAT_SEEDED_ANALYTICS === 'true';
@@ -39,7 +42,10 @@ export async function loadChatEvidence(ownerId: string, { recordedOnly = false }
   const nativeIds = new Set(rows.map(row => row.id));
   const nativePlanIds = new Set(rows.map(row => row.planned_session_id).filter(Boolean));
   for (let offset = 0; offset < CHAT_LIMITS.activities; offset += 100) {
-    const page = await listArchivedActivities(ownerId, offset, 100);
+    // The Planner and recent activities are local. A cloud history outage
+    // should leave that evidence available to both coach transports.
+    const page = await listArchivedActivities(ownerId, offset, 100).catch(() => null);
+    if (!page) break;
     for (const item of page) {
       const row = item.summary?.session;
       if (item.summary?.schemaVersion !== 1 || row?.owner_id !== ownerId || row.id !== item.activity_id || row.state !== 'saved') throw new Error('Cloud activity belongs to another account or is invalid.');
@@ -73,21 +79,50 @@ export async function loadChatEvidence(ownerId: string, { recordedOnly = false }
     const id = `manual_${index}`; sourceRoutes[`run:${id}`] = '/history';
     activities.push({ id, mode: row.outcome_kind === 'different_activity' ? 'other' : 'run', origin: 'manual', recordedDate: row.actual_date, startedAtMs: Math.min(nowMs, Date.parse(`${row.actual_date}T12:00:00Z`)), activeSeconds: row.duration_seconds, distanceMeters: row.distance_meters, distanceQuality: row.distance_meters === null ? 'unknown' : 'reported', splits: [], feedback: null });
   });
-  const today = localChatDate(nowMs, timezone);
+  const today = localDateOnly(new Date(nowMs));
   const adherence = { completed: 0, partial: 0, skipped: 0, unreported: 0, different: 0 };
   if (execution) for (const a of execution.snapshot.assignments.filter(a => a.plannedDate < today)) {
     const outcome = execution.resolutions.filter(r => r.sessionId === a.logicalSessionId).sort((a,b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (!outcome) adherence.unreported++; else if (outcome.kind === 'completed') adherence.completed++; else if (outcome.kind === 'skipped') adherence.skipped++; else if (outcome.kind === 'partial') adherence.partial++; else adherence.different++;
   }
   const context: ChatContext = { coach: draft?.coachId ?? 'moss', units, timezone, goal: draft?.goal ?? null, goalDate: draft?.goalDate || null, targetTimeSeconds: draft?.targetTimeSeconds && Number(draft.targetTimeSeconds) > 0 ? Number(draft.targetTimeSeconds) : null, healthConcern: !!draft?.healthConcern || execution?.snapshot.plan.recommendationState === 'health_hold',
-    plan: execution ? { title: `${execution.snapshot.plan.mode === 'demo' ? 'Demo' : 'Authored'} training plan`, state: execution.snapshot.plan.recommendationState, adherence, sessions: execution.snapshot.assignments.filter(a => a.plannedDate >= today && !execution.resolutions.some(r => r.sessionId === a.logicalSessionId)).slice(0, 14).map((a, index) => {
-      const id = `session_${index}`; sourceRoutes[`workout:${id}`] = `/workout/${encodeURIComponent(a.logicalSessionId)}`;
-      let p: { target?: { durationSeconds?: number; distanceMeters?: number }; purpose?: string; effortCue?: string; steps?: { instruction?: string }[] } = {};
-      try { p = JSON.parse(a.prescriptionJson) ?? {}; } catch { /* Unknown authored details remain unknown. */ }
-      const positive = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
-      const guidance = [p.purpose, p.effortCue, ...(Array.isArray(p.steps) ? p.steps.map(s => s?.instruction) : [])].filter((v): v is string => typeof v === 'string').join(' · ').slice(0, 800) || null;
-      return { id, date: a.plannedDate, title: a.role.slice(0, 120), durationSeconds: positive(p.target?.durationSeconds), distanceMeters: positive(p.target?.distanceMeters), guidance };
-    }) } : null };
+    plan: execution ? {
+      title: `${execution.snapshot.plan.mode === 'demo' ? 'Demo' : 'Authored'} training plan`,
+      state: execution.snapshot.plan.recommendationState,
+      adherence,
+      sessions: execution.snapshot.plan.recommendationState === 'active'
+        ? execution.snapshot.assignments
+          .filter(assignment => assignment.plannedDate >= today)
+          .sort((a, b) => a.plannedDate.localeCompare(b.plannedDate) || a.id.localeCompare(b.id))
+          .flatMap(assignment => {
+            if (execution.resolutions.some(resolution => resolution.sessionId === assignment.logicalSessionId)) return [];
+            return sessionsForDate([assignment], execution.resolutions, assignment.plannedDate, today);
+          })
+          .slice(0, 14)
+          .map(({ assignment, prescription }, index) => {
+            const id = `session_${index}`;
+            sourceRoutes[`workout:${id}`] = `/workout/${encodeURIComponent(assignment.id)}`;
+            const positive = (value: unknown, max: number): number | null =>
+              typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max ? value : null;
+            const timeline = presentAuthoredTimeline(prescription.steps, execution.units ?? units);
+            const prescribedPaces = [...new Set(prescription.steps.flatMap(step =>
+              step.paceRange ? [`${displayStepName(step)} ${formatPaceRange(step.paceRange)}`] : [],
+            ))];
+            const paceGuidance = prescribedPaces.length
+              ? `Prescribed pace by step: ${prescribedPaces.join('; ')}`
+              : 'No numeric pace is prescribed for this session.';
+            const guidance = [paceGuidance, prescription.purpose, prescription.effortCue, ...timeline.flatMap(section =>
+              section.rows.map(row => [row.primary, row.secondary].filter(Boolean).join(' · ')),
+            )].filter(Boolean).join(' · ').slice(0, 800) || null;
+            return {
+              id, date: assignment.plannedDate, title: presentAuthoredWorkout(prescription, assignment.role, execution.units ?? units).title,
+              durationSeconds: positive(prescription.target.durationSeconds, 86400),
+              distanceMeters: positive(prescription.target.distanceMeters, 1000000),
+              guidance,
+            };
+          })
+        : [],
+    } : null };
   if (await getAuthenticatedAccountId() !== ownerId) throw new Error('Your account changed. Reopen Chat.');
   const evidence = buildChatEvidence(activities.sort((a,b) => b.startedAtMs-a.startedAtMs).slice(0, CHAT_LIMITS.activities), context, nowMs);
   return { evidence, sourceRoutes };

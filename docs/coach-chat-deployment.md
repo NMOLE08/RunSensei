@@ -1,34 +1,26 @@
+For the latest first-text investigation, rejected prompt experiment and standard-billing constraint, see [chat-first-text-study.md](chat-first-text-study.md).
+
+For the measured thinking/model/streaming experiments and current Preview access limitation, see [chat-latency-benchmark.md](chat-latency-benchmark.md).
+
 # Chat deployment handoff for nmole
 
-## Chat-only latency port · streamed text and Flash-Lite
+## Pending deployment · combined GPS and streamed-chat build, 8 December 2026
 
-This port is limited to the approved chat changes: provisional streamed paragraph text, the exact next-workout shortcut, the shared Vertex transport, and the Flash-Lite default. It does not include GPS, motion, reminder, on-device-AI, measurement-fixture or other unrelated branch changes. No deployment, production secret change, commit or database migration was performed here.
+The combined branch includes coach/GPS commit `0907d93`, nmole's Redis/Expo changes at `8179b94`, and streamed chat. Chat now defaults to **gemini-3.5-flash-lite** in both server adapters. **No backend deployment or production secret change was performed here.**
 
-**Default and override.** Both chat adapters — the Expo Preview API and the Supabase `coach-chat` function — resolve a blank or missing `VERTEX_CHAT_MODEL` to `gemini-3.5-flash-lite`. Set `VERTEX_CHAT_MODEL=gemini-3.5-flash-lite` in both environments, or remove an old override so the code default applies. An existing explicit value such as `gemini-3.8-flash` still overrides the default. This changes Chat only, not weekly-plan generation.
+For nmole:
 
-**Thinking.** Flash-Lite is explicitly pinned to `MINIMAL` thinking in the shared transport. Remove a stale `VERTEX_CHAT_THINKING_LEVEL=low`; it is ignored for Flash-Lite and only requests `LOW` for `gemini-3.8-flash`. Keep every key server-only.
+1. Merge this combined branch. It retains the coach animations/reminder overlay, direct Home run/walk starts, GPS v5 and SQLite lock fixes, and removes on-device AI.
+2. In Expo Preview **and** Supabase chat secrets, set `VERTEX_CHAT_MODEL=gemini-3.5-flash-lite` or remove the old override so the new code default applies. An existing explicit `gemini-3.8-flash` value still overrides the default. Remove `VERTEX_CHAT_THINKING_LEVEL=low`; The code explicitly pins Flash-Lite to MINIMAL thinking. Keep all keys server-only. This changes Chat only, not weekly-plan generation.
+3. Deploy the Preview API from this merged commit using the commands below. Confirm streamed text and final fact cards on a signed-in app pointed at that Preview alias. Check both coach voices, pain, missing GPS data, exact next-workout lookup and cancellation. Preserve Redis/auth/quota/deletion behavior.
+4. Deploy `coach-chat` to Supabase only when ready. The normal APK's empty endpoint override uses this function; rebuilding the app alone does not update its backend. Keep JWT verification enabled. No database migration is introduced by this chat-default/streaming change.
+5. Repeat warm/cold Preview timings and inspect slow/error samples before production promotion. Expo account `adityaaa0986` still lacks project access, so local real-Gemini/native checks are not a hosted Preview claim.
 
-**Existing Expo Preview Redis.** Keep the existing `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `CHAT_REDIS_ENABLED` values already configured for Expo Preview. The port preserves owner-scoped history caching, cache invalidation on save/delete and database fallback; no new Redis credential or cache migration is required. Do not place Redis credentials in `EXPO_PUBLIC_*` variables.
-
-**Streaming contract.** Early paragraph text is provisional UI only. It is never saved as an assistant answer, and numerical prose is suppressed. Fact/source cards appear only after the full JSON answer passes validation and is saved successfully. SSE responses set `Cache-Control: no-store, no-transform` and disable intermediary buffering where supported. Requests without `Accept: text/event-stream` still receive the previous JSON shape, and older JSON deployments remain compatible with the updated client.
-
-**Both deployments.** From a checkout containing these chat changes, deploy the Expo Preview API with the commands below and deploy the Supabase `coach-chat` function when ready. Both adapters use the same transport. An empty `EXPO_PUBLIC_COACH_CHAT_URL` keeps the app on the Supabase function, and rebuilding the app alone does not update that backend. Keep JWT verification enabled and preserve authentication, replay, quota, deletion and Redis behavior. No database migration is introduced by this update; if chat is already deployed, do not rerun existing migrations for it.
-
-**Verification.** On a signed-in build pointed at the intended Preview alias:
-
-1. Send “Review my last run”. Confirm provisional prose appears first, then the validated paragraph and fact cards; numbers must appear only in cards.
-2. Ask exactly “What's my next workout?” and confirm the saved workout lookup returns the authored cards without a model call. Ask “Explain my next workout” to exercise the model path. Check a health hold, a paused plan and missing saved-plan data.
-3. Repeat with both coach voices, a pain/health question and missing GPS data.
-4. Cancel a reply mid-stream, confirm no assistant answer is saved, then restart and reopen the conversation. Check retry/check-saved-reply behavior.
-5. Compare warm and cold Redis requests, inspect cache hit/miss and `Server-Timing`, and review slow/error samples. Do not log messages or credentials.
-6. Confirm conversation deletion, account-scoped isolation and unauthenticated 401 responses still hold.
-7. Point an older JSON-only client at the same backend to confirm non-SSE compatibility.
-
-The local first-text study found variable provider/network delay and did not establish a causal speedup or a fixed 200–300 ms end-to-end target. Flash-Lite and streaming are not latency guarantees; re-measure in the actual Preview region/network before making performance claims.
+Early text is provisional and never saved as an assistant answer. Fact/source cards appear only after full JSON validation and successful save. Older JSON responses remain compatible. Simple saved-workout queries bypass Gemini; interpretation still uses the model.
 
 ## Coach prompt and Expo preview
 
-The short reply prompt and the Moss and Jett voices live in `supabase/functions/_shared/coachChat.ts`. JWT verification remains enabled. New replies default to one or two sentences and retain the verified fact cards.
+The short reply prompt and the Moss and Jett voices in `supabase/functions/_shared/coachChat.ts` are live on the RunSensei `coach-chat` Edge Function as version 3. JWT verification remains enabled. New replies default to one or two sentences and retain the verified fact cards.
 
 The Expo Hosting preview uses the same prompt and request validation. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VERTEX_API_KEY` and `VERTEX_CHAT_MODEL` in the Expo project's Preview environment. Set the two privileged keys as Sensitive. Run these commands from a checkout without local dotenv files so Hosting receives only the intended Preview variables:
 
@@ -45,7 +37,7 @@ To redeploy only the chat function to the existing Torto project:
 npx supabase functions deploy coach-chat --project-ref simzbjtoyxvdswasccid --use-api
 ```
 
-Keep JWT verification enabled. This streaming/model-default update needs no schema migration. Update the model override only if needed; if chat is already deployed, do not rerun existing migrations for this update. Verify with a new “Review my last run” request: expect provisional prose, then a brief paragraph plus the existing metric boxes. Previously saved chat replies keep their original text.
+Keep JWT verification enabled. This prompt-only update needs no schema migration or secret changes. Verify with a new “Review my last run” request: expect a brief paragraph plus the existing metric boxes. Previously saved chat replies keep their original text.
 
 
 Deploy the migration and `coach-chat` Edge Function to Torto's Supabase project after integrating the chat feature. The production app uses Supabase Auth and Supabase Postgres for server chat records, quotas, request replay and deletion. Chat combines recent offline phone records with bounded owner-scoped Supabase archive summaries, deduplicates copies, and sends bounded analytics snapshots with each question. Existing archive summaries lack full GPS-edge quality, so their distance is marked as partial coverage and excluded from trustworthy pace/change comparisons; missing quality is never invented.
@@ -86,7 +78,7 @@ Supabase injects `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_
 
 ## 3. Apply schema, secrets and function
 
-These are first-time setup steps for a new chat deployment; they are not required again for the chat-only latency update. Run from the repository root using an account with deployment access to the Torto Supabase project. Substitute another project ref consistently if deploying elsewhere.
+Run from the repository root using an account with deployment access to the Torto Supabase project. Substitute another project ref consistently if deploying elsewhere.
 
 ```sh
 pnpm install --frozen-lockfile

@@ -32,6 +32,8 @@ export function ActivitySummary({ activity, units = 'metric' }: { activity: Trac
     })().catch(() => undefined);
     return () => { cancelled = true; };
   }, [activity.id, user]);
+  const showMilestone = milestone?.owner === user?.id && milestone?.activity === activity.id;
+  const summaryMotion = showMilestone ? 'milestone' : 'takingNotes';
   const { fontScale } = useWindowDimensions();
   const columnSize = { width: 44 * Math.min(fontScale, 2) };
   const pace = activity.distanceMeters !== null && activity.distanceMeters > 0 && activity.activeSeconds > 0
@@ -46,8 +48,8 @@ export function ActivitySummary({ activity, units = 'metric' }: { activity: Trac
       <AppText style={styles.eyebrow}>{activity.mode === 'run' ? 'RUN SUMMARY' : 'WALK SUMMARY'}</AppText>
       <AppText style={styles.date}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(activity.startedAtMs))}</AppText>
     </View>
-    {milestone?.owner === user?.id && milestone?.activity === activity.id && <AppText style={styles.achievement}>FIRST 5K COMPLETE</AppText>}
-    {coach && <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation key={activity.id} coach={coach} kind="milestone" playOnce active={focused} /></View>}
+    {showMilestone && <AppText style={styles.achievement}>FIRST 5K COMPLETE</AppText>}
+    {coach && <View pointerEvents="none" style={styles.coach}><CoachRiveAnimation key={`${activity.id}:${coach}:${summaryMotion}`} coach={coach} kind={summaryMotion} playOnce active={focused} /></View>}
     <View style={styles.hero} accessibilityLabel={activity.distanceMeters === null || !Number.isFinite(activity.distanceMeters) || activity.distanceMeters < 0 ? 'Distance unavailable' : `Distance ${formatTrackerDistance(activity.distanceMeters, units)} ${distanceUnit(units)}`}>
       <AppText adjustsFontSizeToFit numberOfLines={1} style={styles.distance}>{formatTrackerDistance(activity.distanceMeters, units)}</AppText>
       <AppText style={styles.distanceLabel}>{activity.distanceMeters === null ? 'DISTANCE UNAVAILABLE' : `${distanceUnit(units).toUpperCase()} COMPLETED`}</AppText>

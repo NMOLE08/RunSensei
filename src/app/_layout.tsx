@@ -1,3 +1,6 @@
+import * as Sentry from '@sentry/react-native';
+import { sentryEnabled } from '@/services/telemetry/initialize';
+import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
 import { Directory, Paths } from 'expo-file-system';
 import { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -8,11 +11,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { ReminderLifecycle } from '@/features/reminders/ReminderLifecycle';
 import { AuthBoundary } from '@/features/auth/AuthBoundary';
+import { AppUpdatePrompt } from '@/features/updates/AppUpdatePrompt';
 import { colors, fontFamily, glass } from '@/design/tokens';
 import '@/application/backgroundGpsTask';
 
-export default function RootLayout() {
+function RootLayout() {
   useEffect(() => {
+    if (channel === 'tester') console.info('Torto tester update', isEmbeddedLaunch ? 'embedded' : updateId);
     try {
       const oldModels = new Directory(Paths.document, 'ai-models');
       if (oldModels.exists) oldModels.delete();
@@ -46,9 +51,12 @@ export default function RootLayout() {
         <Stack.Screen name="developer/plan-generation-lab" options={{ title: 'Plan Generation Lab' }} />
         <Stack.Screen name="developer/talking-jett-lab" options={{ title: 'Talking Jett Lab' }} />
       </Stack></AuthBoundary></AuthProvider>
+      <AppUpdatePrompt />
       <StatusBar style="light" />
     </SafeAreaProvider>
   );
 }
+
+export default sentryEnabled ? Sentry.wrap(RootLayout) : RootLayout;
 
 const styles = StyleSheet.create({ header: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient } });

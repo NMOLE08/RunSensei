@@ -73,9 +73,9 @@ export function presentPlanAvailability(value: PlanAvailability): PlanAvailabili
     actionLabel: null, actionPath: null,
   };
   if (value.reasons.includes('unsupported_goal_or_pathway')) return {
-    title: 'No supported draft pathway',
-    explanation: 'Your goal and running information are saved, but no bundled draft pathway matches them. Torto will not invent a workout programme.',
-    actionLabel: 'Review your goal', actionPath: '/onboarding/goal?returnTo=/plan&focus=goal',
+    title: 'No training plan for this goal yet',
+    explanation: 'Your goal and running information are saved. You can track runs at your own pace or review your goal to check for a training plan.',
+    actionLabel: 'Review your goal', actionPath: editPathForRequirement('goal'),
   };
   if (value.reasons.includes('draft_policy_not_release_ready')) return {
     title: 'Draft coaching content is blocked',
@@ -85,4 +85,13 @@ export function presentPlanAvailability(value: PlanAvailability): PlanAvailabili
   if (value.state === 'assessment_pending') return { title: 'Review your starting point', explanation: 'Your profile is saved. Record a current assessment before plan availability can be considered.', actionLabel: 'Review starting point', actionPath: '/onboarding/assessment?returnTo=/plan' };
   if (value.state === 'onboarding_incomplete') return { title: 'Complete your runner profile', explanation: 'Finish your saved runner information before Torto can assess plan availability.', actionLabel: 'Continue onboarding', actionPath: '/onboarding/running' };
   return { title: 'A training plan is not available yet', explanation: 'No active authorized training plan has been created for this account.', actionLabel: 'Review starting point', actionPath: '/onboarding/assessment?returnTo=/plan' };
+}
+
+export function planAvailabilityRecoveryPath(
+  value: PlanAvailability,
+  status: ReturnType<typeof consumerStatusForPlanAvailability>,
+  recovery: PlanAvailabilityPresentation,
+): string | null {
+  const destination = value.consumerStatus ? status.nextAction.destination : recovery.actionPath ?? status.nextAction.destination;
+  return destination === '/plan' ? null : destination;
 }

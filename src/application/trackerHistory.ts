@@ -6,8 +6,9 @@ import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
 import { currentResearchOutcomes, type ResearchOutcome } from '@/domain/planning/researchFoundation';
 import { loadKmSplits } from '@/data/trackingMetricsRepository';
 import type { CompletedKmSplit } from '@/domain/tracking/liveRunMetrics';
-import { deleteArchivedActivity, listArchivedActivities, readArchivedActivity, type ActivityArchiveMetadata } from '@/services/account/accountActivityArchive';
+import { deleteArchivedActivity, deleteArchivedActivityLegacy, isArchiveDeleteRpcUnavailable, listArchivedActivities, readArchivedActivity, type ActivityArchiveMetadata } from '@/services/account/accountActivityArchive';
 import { syncAccountData } from '@/services/account/accountCloudBackup';
+import { deleteOwnedSavedActivity, listTrackingActivityDeletions, markActivityArchiveDeleted, markActivityDeletionSynced } from '@/data/trackingActivityDeletionRepository';
 
 type SavedTrackerRow = {
   id: string;
@@ -38,6 +39,7 @@ export interface TrackerHistoryItem {
 export type PendingResearchCheckin = { activityId: string; blockId: string; assignmentId: string; plannedDate: string };
 
 async function database() { const db = await openAppDatabase(); await migrate(db, new Date().toISOString()); return db; }
+const deletionCleanupByOwner = new Map<string, Promise<void>>();
 
 function mapRow(row: SavedTrackerRow): TrackerHistoryItem {
   const segments = JSON.parse(row.segments_json) as RecordingSegment[];
@@ -78,11 +80,47 @@ async function cloudHistory(ownerId: string): Promise<TrackerHistoryItem[]> {
   return result;
 }
 
+/** Queue remote cleanup without making history reads wait on network calls. */
+function scheduleActivityDeletionCleanup(ownerId: string, db: Awaited<ReturnType<typeof database>>): void {
+  if (deletionCleanupByOwner.has(ownerId)) return;
+  const task = (async () => {
+    const pending = await listTrackingActivityDeletions(db, ownerId);
+    let backupSynced = pending.every(item => item.backup_synced_at !== null);
+    if (pending.some(item => item.backup_synced_at === null)) {
+      try {
+        await syncAccountData(ownerId, true);
+        backupSynced = true;
+        const syncedAt = new Date().toISOString();
+        for (const item of pending) if (item.backup_synced_at === null) await markActivityDeletionSynced(db, ownerId, item.activity_id, syncedAt);
+      } catch { /* Keep these operations pending for the next foreground retry. */ }
+    }
+    for (const item of pending) {
+      if (item.archive_deleted_at === null && backupSynced) {
+        try {
+          try { await deleteArchivedActivity(ownerId, item.activity_id); }
+          catch (error) {
+            // Older deployed projects may not have the atomic RPC yet. The
+            // backup tombstone is already published, and these owner filters
+            // retain the previous authenticated-user RLS boundary.
+            if (!isArchiveDeleteRpcUnavailable(error)) throw error;
+            await deleteArchivedActivityLegacy(ownerId, item.activity_id);
+          }
+          await markActivityArchiveDeleted(db, ownerId, item.activity_id, new Date().toISOString());
+        } catch { /* Keep this operation pending for the next foreground retry. */ }
+      }
+    }
+  })().finally(() => { if (deletionCleanupByOwner.get(ownerId) === task) deletionCleanupByOwner.delete(ownerId); });
+  deletionCleanupByOwner.set(ownerId, task);
+  void task.catch(() => undefined);
+}
+
 export async function openTrackerHistory(includeCloud = true): Promise<TrackerHistoryItem[]> {
   const ownerId = await getTrackerOwnerId(); const db = await database();
+  scheduleActivityDeletionCleanup(ownerId, db);
+  const deletionIds = new Set((await listTrackingActivityDeletions(db, ownerId)).map(item => item.activity_id));
   const rows = await db.getAll<SavedTrackerRow>("SELECT id, mode, started_at_ms, ended_at_ms, checkpoint_at_ms, segments_json, distance_meters, status_reason, metric_version FROM tracking_sessions WHERE owner_id = ? AND state = 'saved' ORDER BY started_at_ms DESC", [ownerId]);
-  const recent = await Promise.all(rows.map(async row => ({ ...mapRow(row), completedKmSplits: row.metric_version >= 2 ? await loadKmSplits(db, ownerId, row.id) : null })));
-  const archived = includeCloud ? await cloudHistory(ownerId) : [];
+  const recent = await Promise.all(rows.filter(row => !deletionIds.has(row.id)).map(async row => ({ ...mapRow(row), completedKmSplits: row.metric_version >= 2 ? await loadKmSplits(db, ownerId, row.id) : null })));
+  const archived = includeCloud ? (await cloudHistory(ownerId)).filter(item => !deletionIds.has(item.id)) : [];
   const ids = new Set(recent.map((item) => item.id));
   const items = [...recent, ...archived.filter((item) => !ids.has(item.id))].sort((a, b) => b.startedAtMs - a.startedAtMs);
   if (!experimental5kPreviewEnabled) return items;
@@ -109,6 +147,7 @@ export async function openTrackerHistoryItem(id: string): Promise<TrackerHistory
   if (experimental5kPreviewEnabled) return (await openTrackerHistory()).find((item) => item.id === id) ?? null;
   const ownerId = await getTrackerOwnerId();
   const db = await database();
+  if (await db.getFirst('SELECT activity_id FROM tracking_activity_deletions WHERE owner_id = ? AND activity_id = ?', [ownerId, id])) return null;
   const local = await db.getFirst<SavedTrackerRow>("SELECT id, mode, started_at_ms, ended_at_ms, checkpoint_at_ms, segments_json, distance_meters, status_reason, metric_version FROM tracking_sessions WHERE id = ? AND owner_id = ? AND state = 'saved'", [id, ownerId]);
   if (local) return { ...mapRow(local), completedKmSplits: local.metric_version >= 2 ? await loadKmSplits(db, ownerId, id) : null };
   const archived = await readArchivedActivity(ownerId, id);
@@ -137,22 +176,10 @@ export async function openPendingResearchCheckins(): Promise<PendingResearchChec
 
 export async function deleteTrackerHistoryItem(id: string): Promise<void> {
   const ownerId = await getTrackerOwnerId(); const db = await database();
-  await db.transaction(async () => {
-    const owned = await db.getFirst<{ id: string }>('SELECT id FROM tracking_sessions WHERE id = ? AND owner_id = ?', [id, ownerId]);
-    if (!owned) return;
-    await db.run('DELETE FROM research_pending_checkins WHERE activity_id = ? AND owner_id = ?', [id, ownerId]);
-    await db.run('DELETE FROM tracking_km_splits WHERE session_id = ? AND owner_id = ?', [id, ownerId]);
-    await db.run('DELETE FROM tracking_metric_edges WHERE session_id = ? AND owner_id = ?', [id, ownerId]);
-    await db.run('DELETE FROM tracking_gps_state WHERE session_id = ? AND owner_id = ?', [id, ownerId]);
-    await db.run('DELETE FROM tracking_gps_diagnostic_events WHERE session_id = ? AND owner_id = ?', [id, ownerId]);
-    await db.run('DELETE FROM tracking_gps_diagnostic_sessions WHERE session_id = ? AND owner_id = ?', [id, ownerId]);
-    await db.run('DELETE FROM tracking_points WHERE session_id = ?', [id]);
-    await db.run('DELETE FROM tracking_sessions WHERE id = ? AND owner_id = ?', [id, ownerId]);
-  });
-  // Publish the local deletion before removing the independent archive. An
-  // older account backup must not bring the deleted activity back on reinstall.
-  await syncAccountData(ownerId, true);
-  await deleteArchivedActivity(ownerId, id);
+  await deleteOwnedSavedActivity(db, ownerId, id, new Date().toISOString());
+  // Local removal is complete. Remote publication/deletion proceeds in the
+  // background and remains durably queued after any network failure.
+  scheduleActivityDeletionCleanup(ownerId, db);
 }
 
 export async function exportGuestTrackerData(): Promise<string> {

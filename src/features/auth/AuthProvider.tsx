@@ -7,7 +7,7 @@ import { bootstrapAccount, type RemoteOnboardingProgress } from '@/services/acco
 import { cacheOnboardingState, readCachedOnboardingState } from '@/services/account/accountStateCache';
 import { completeAuthRedirect, supabase } from '@/services/auth/supabase';
 import { pendingTrackerAccountTransitionOwner, prepareTrackerForAccountExit } from '@/application/workoutTracker';
-import { hasLocalBackupMarker, syncAccountData } from '@/services/account/accountCloudBackup';
+import { initializeAccountBackup, syncAccountData } from '@/services/account/accountCloudBackup';
 import { archiveOldActivities } from '@/services/account/accountActivityRetention';
 
 export type AuthStatus = 'initializing' | 'signed_out' | 'ready' | 'network_error' | 'account_transition_blocked';
@@ -91,10 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const remote = await bootstrapAccount(currentUser);
         await cacheOnboardingState(currentUser.id, remote);
-        // A fresh installation must restore its cloud copy before opening the
-        // account. Returning installations can upload changes in the background.
-        if (!(await hasLocalBackupMarker(currentUser.id))) await syncAccountData(currentUser.id);
-        setCloudBackupError(null);
+        // An empty phone still restores its backup on startup. When both
+        // copies exist, leave sync paused and open the authenticated account.
+        setCloudBackupError(await initializeAccountBackup(currentUser.id));
         setOnboarding(remote); setStatus('ready');
       } catch (remoteError) {
         const cached = await readCachedOnboardingState(currentUser.id);

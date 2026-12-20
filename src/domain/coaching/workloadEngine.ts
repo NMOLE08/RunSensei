@@ -11,6 +11,12 @@ export type WorkloadGoalFamily = '5k' | '10k' | 'half_marathon' | 'marathon';
 export type WorkloadObjective = 'finish' | 'improve_performance';
 export type WorkloadRunnerBand = 'true_beginner' | 'established';
 
+export const MAX_ACTIVATABLE_PLAN_WEEKS = 104;
+
+export function requiredDynamicTrainingDays(objective: WorkloadObjective): number {
+  return objective === 'finish' ? 2 : 3;
+}
+
 export type WorkloadBlockerCode =
   | 'invalid_goal'
   | 'invalid_objective'
@@ -22,7 +28,8 @@ export type WorkloadBlockerCode =
   | 'insufficient_preferred_frequency'
   | 'invalid_start_date'
   | 'invalid_fixed_event_date'
-  | 'insufficient_lead_time';
+  | 'insufficient_lead_time'
+  | 'fixed_event_beyond_planning_horizon';
 
 export type WorkloadBlocker = Readonly<{
   code: WorkloadBlockerCode;
@@ -77,6 +84,10 @@ function calendarDaysBetween(start: DateOnly, end: DateOnly): number {
   return Math.round((endMs - startMs) / (24 * 60 * 60 * 1000));
 }
 
+export function inclusivePlanWeeks(startDate: DateOnly, eventDate: DateOnly): number {
+  return Math.floor(calendarDaysBetween(startDate, eventDate) / 7) + 1;
+}
+
 function minimumDays(goalFamily: WorkloadGoalFamily, objective: WorkloadObjective): number {
   if (objective === 'improve_performance') return 3;
   if (goalFamily === 'marathon') return 3;
@@ -113,7 +124,10 @@ function selectDuration(
       return { weeks: null, blocker: { code: 'insufficient_lead_time', message: 'A valid projected duration is required.' } };
     }
     if (fixedEventDate === null) return { weeks: projectedWeeks!, blocker: null };
-    const leadWeeks = Math.floor(calendarDaysBetween(startDate, fixedEventDate) / 7) + 1;
+    const leadWeeks = inclusivePlanWeeks(startDate, fixedEventDate);
+    if (leadWeeks > MAX_ACTIVATABLE_PLAN_WEEKS) {
+      return { weeks: null, blocker: { code: 'fixed_event_beyond_planning_horizon', message: 'The fixed event date is beyond the supported planning horizon.' } };
+    }
     if (leadWeeks < projectedWeeks!) {
       return { weeks: null, blocker: { code: 'insufficient_lead_time', message: 'Fixed event date is too soon for the projected preparation period.' } };
     }
@@ -292,7 +306,7 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
 
   // Minimum days check (only if basic inputs valid).
   if (goalFamily && objective) {
-    const minDays = input.dynamicDistance ? objective === 'finish' ? 2 : 3 : minimumDays(goalFamily, objective);
+    const minDays = input.dynamicDistance ? requiredDynamicTrainingDays(objective) : minimumDays(goalFamily, objective);
     if (availableDaysCount < minDays) {
       blockers.push({
         code: 'insufficient_available_days',
@@ -304,7 +318,7 @@ export function selectWorkloadPlan(input: WorkloadPlanInput): WorkloadPlan & {
   // Preferred frequency check for required sessions.
   if (goalFamily && objective) {
     const requiredCount = input.dynamicDistance
-      ? objective === 'finish' ? 2 : 3
+      ? requiredDynamicTrainingDays(objective)
       : requiredRoleNames(goalFamily, objective).length;
     if (preferredFrequency !== null && preferredFrequency > 0 && preferredFrequency < requiredCount) {
       blockers.push({

@@ -3,7 +3,7 @@ import { router, type Href } from 'expo-router';
 import { AppText, Button, Card } from '@/design/components';
 import type { EventDistanceCandidate } from '@/application/eventDistanceCandidate';
 import { ResearchPlanJourney } from './ResearchPlanJourney';
-import { planBlockerExplanation, primaryPlanBlockerFor } from './planBlockerRouting';
+import { planBlockerExplanation, reviewActionsForPlanBlockers } from './planBlockerRouting';
 import { presentPolicyResearchPlan } from './researchPlanPresentation';
 
 const reasonCopy: Record<string, string> = {
@@ -43,11 +43,15 @@ function Calendar({ value, selectedWeek, onSelectedWeekChange, leading, primaryA
 }
 
 function Blocked({ value, onRegenerate }: { value: Extract<EventDistanceCandidate, { kind: 'blocked' }>; onRegenerate: () => void }) {
-  const primary = primaryPlanBlockerFor(value.reasonCodes);
-  const fallbackRoute = value.reasonCodes.some((reason) => reason.includes('health'))
-    ? '/onboarding/running?returnTo=/plan&focus=recent-interruption'
-    : value.reasonCodes.includes('current_training_required')
-      ? '/onboarding/running?returnTo=/plan&focus=current-training-context&part=running-context'
-      : '/onboarding/running?returnTo=/plan&focus=running-evidence-confirmation';
-  return <Card><AppText variant="meta">TRAINING PLAN · ACTION REQUIRED</AppText><AppText variant="title">Review your current running profile</AppText>{value.reasonCodes.map((reason) => <AppText key={reason}>{planBlockerExplanation(reason, value.goalFamily) ?? reasonCopy[reason] ?? reason.replaceAll('_', ' ')}</AppText>)}<Button label={primary?.actionLabel ?? 'Review the relevant answers'} tone="secondary" onPress={() => router.push((primary?.path ?? fallbackRoute) as Href)} /><Button label="Check plan again" tone="secondary" onPress={onRegenerate} /></Card>;
+  const actions = reviewActionsForPlanBlockers(value.reasonCodes);
+  const explanations = [...new Set(value.reasonCodes.map(reason => planBlockerExplanation(reason, value.goalFamily) ?? reasonCopy[reason]).filter(Boolean))];
+  return <Card>
+    <AppText variant="meta">TRAINING PLAN</AppText>
+    <AppText variant="title">Your plan isn’t ready yet</AppText>
+    {explanations.length
+      ? explanations.map(explanation => <AppText key={explanation}>{explanation}</AppText>)
+      : <AppText>Torto couldn’t prepare your calendar. Your answers are saved. Try checking the plan again.</AppText>}
+    {actions.map(action => <Button key={action.path} label={action.actionLabel} tone="secondary" onPress={() => router.push(action.path as Href)} />)}
+    <Button label="Check plan again" tone="secondary" onPress={onRegenerate} />
+  </Card>;
 }

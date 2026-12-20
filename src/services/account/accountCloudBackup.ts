@@ -13,6 +13,25 @@ const CHUNK_MAX_CHARS = 160_000;
 const inFlight = new Map<string, Promise<void>>();
 const lastUploadedMutation = new Map<string, number>();
 
+class CloudBackupConflictError extends Error {
+  constructor() {
+    super('Cloud backup differs from this phone. Backup is paused and both copies were kept.');
+    this.name = 'CloudBackupConflictError';
+  }
+}
+
+/** Restore a fresh account when possible. A conflict leaves the phone usable. */
+export async function initializeAccountBackup(ownerId: string): Promise<string | null> {
+  if (await hasLocalBackupMarker(ownerId)) return null;
+  try {
+    await syncAccountData(ownerId);
+    return null;
+  } catch (error) {
+    if (error instanceof CloudBackupConflictError) return error.message;
+    throw error;
+  }
+}
+
 export async function hasLocalBackupMarker(ownerId: string): Promise<boolean> {
   const db = await openAppDatabase();
   await migrate(db, new Date().toISOString());
@@ -60,6 +79,29 @@ async function download(ownerId: string, manifest: BackupManifest): Promise<Acco
       }
     }
   }
+  // Activity archive tombstones live outside the account-backup generation.
+  // Merge them before restore so an old backup cannot resurrect a cloud-only
+  // activity or any local evidence associated with it.
+  const deletionRows: { activity_id: string; deleted_at: string }[] = [];
+  let deletionError: { code?: string; message?: string } | null = null;
+  for (let offset = 0; ; offset += 500) {
+    const result = await supabase.from('account_activity_archive_deletions')
+      .select('activity_id,deleted_at').eq('user_id', ownerId)
+      .order('activity_id', { ascending: true }).range(offset, offset + 499);
+    if (result.error) { deletionError = result.error; break; }
+    deletionRows.push(...(result.data ?? []));
+    if (!result.data || result.data.length < 500) break;
+  }
+  // A project that has not deployed the archive-tombstone migration yet can
+  // still restore safely from account-backup tombstones. Unknown/network errors
+  // fail closed instead of restoring a snapshot without deletion filtering.
+  const missingDeletionTable = deletionError && ['PGRST205', '42P01'].includes(deletionError.code ?? '');
+  if (deletionError && !missingDeletionTable) throw deletionError;
+  const localDeletions = tables.tracking_activity_deletions ??= [];
+  const known = new Set(localDeletions.map(row => String(row.activity_id)));
+  for (const row of deletionRows) if (!known.has(String(row.activity_id))) {
+    localDeletions.push({ owner_id: ownerId, activity_id: String(row.activity_id), deleted_at: String(row.deleted_at), backup_synced_at: null, archive_deleted_at: String(row.deleted_at) });
+  }
   return { schemaVersion: 1, ownerId, tables };
 }
 
@@ -69,16 +111,18 @@ async function runSync(ownerId: string): Promise<void> {
   const remote = await manifestFor(ownerId);
   const localMarker = await db.getFirst<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', [`cloud_backup_id:${ownerId}`]);
   if (remote && localMarker?.value === remote.backup_id && lastUploadedMutation.get(ownerId) === localMutationVersion()) return;
+  // Record the mutation generation before reading the snapshot. A delete that
+  // commits during capture must remain pending for the catch-up publication.
+  const mutationAtCapture = localMutationVersion();
   const snapshot = await captureAccountSnapshot(db, ownerId);
   if (remote && localMarker?.value !== remote.backup_id) {
-    if (snapshotHasTrainingData(snapshot)) throw new Error('Cloud backup differs from this phone. Keep both copies and resolve before syncing.');
+    if (snapshotHasTrainingData(snapshot)) throw new CloudBackupConflictError();
     await restoreAccountSnapshot(db, await download(ownerId, remote), ownerId);
     await db.run('INSERT OR REPLACE INTO app_settings (key,value) VALUES (?,?)', [`cloud_backup_id:${ownerId}`, remote.backup_id]);
     lastUploadedMutation.set(ownerId, localMutationVersion());
     return;
   }
   if (!snapshotHasTrainingData(snapshot)) return;
-  const mutationAtCapture = localMutationVersion();
   if (remote && lastUploadedMutation.get(ownerId) === mutationAtCapture) return;
   const backupId = `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
   const chunks = chunksFor(snapshot);

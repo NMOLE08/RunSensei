@@ -1,3 +1,4 @@
+import { MAX_ACTIVATABLE_PLAN_WEEKS } from '../coaching/workloadEngine';
 import type { GoalFamily, ScheduledPolicyWorkout } from './multiDistancePolicy';
 import type { LogicalSession, SessionAssignment } from '../training/entities';
 
@@ -20,7 +21,7 @@ export function matchesApprovedDynamicRelease(row: DynamicReleaseRow, goal: Goal
 }
 
 export function validateApprovedCalendar(calendar: ApprovedCalendar, objective: string): boolean {
-  if (!calendar.weeks.length || calendar.weeks.length > 104 || (calendar.policyVersion !== '4.1.0-draft' && calendar.policyVersion !== '4.2.0-draft')) return false;
+  if (!calendar.weeks.length || calendar.weeks.length > MAX_ACTIVATABLE_PLAN_WEEKS || (calendar.policyVersion !== '4.1.0-draft' && calendar.policyVersion !== '4.2.0-draft')) return false;
   const expectedRoles = objective === 'finish' ? ['easy', 'long'] : objective === 'improve_performance' ? ['easy', 'quality', 'long'] : null;
   if (!expectedRoles) return false;
   const seen = new Set<string>();

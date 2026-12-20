@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { AppText, Button, Card, Disclosure } from '@/design/components';
 import type { PlanAvailability } from '@/domain/assessment/planAvailability';
-import { consumerStatusForPlanAvailability, presentPlanAvailability } from './planAvailabilityPresentation';
+import { consumerStatusForPlanAvailability, planAvailabilityRecoveryPath, presentPlanAvailability } from './planAvailabilityPresentation';
 
 export function PlanAvailabilityCard({ value }: { value: PlanAvailability }) {
   const status = consumerStatusForPlanAvailability(value);
@@ -11,11 +11,12 @@ export function PlanAvailabilityCard({ value }: { value: PlanAvailability }) {
   // unsupported marathon does not look like a missing runner answer.
   const presentation = value.consumerStatus ? { title: status.title, message: status.message } : { title: recovery.title, message: recovery.explanation };
   const actionLabel = value.consumerStatus ? status.recovery?.actionLabel ?? categoryActionLabel(status.code) : recovery.actionLabel ?? categoryActionLabel(status.code);
+  const actionPath = planAvailabilityRecoveryPath(value, status, recovery);
   return <Card>
     <AppText variant="meta">TRAINING PLAN</AppText>
     <AppText variant="title">{presentation.title}</AppText>
     <AppText>{presentation.message}</AppText>
-    {status.nextAction.destination !== '/plan' && <Button label={actionLabel} tone="secondary" onPress={() => router.push((value.consumerStatus ? status.nextAction.destination : recovery.actionPath ?? status.nextAction.destination) as Href)} />}
+    {actionPath && <Button label={actionLabel} tone="secondary" onPress={() => router.push(actionPath as Href)} />}
     {__DEV__ && status.diagnostics.reasonCodes.length > 0 && <Disclosure title="Technical details" summary="Developer-only reason codes"><AppText variant="meta">{status.diagnostics.reasonCodes.join(' · ')}</AppText></Disclosure>}
     <Button label="Start a run" onPress={() => router.push('/run?mode=run' as Href)} />
   </Card>;

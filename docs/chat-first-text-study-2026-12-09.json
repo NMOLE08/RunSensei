@@ -1,0 +1,1290 @@
+{
+  "checkpoint": "0cd0a37",
+  "date": "2026-12-09",
+  "targetFirstVisibleTextMs": [
+    200,
+    300
+  ],
+  "scope": "Direct Vertex requests, not Expo Preview. Standard billing only. No priority requests were sent.",
+  "instrumentedBaseline": {
+    "model": "gemini-3.5-flash-lite",
+    "thinking": "default",
+    "streaming": true,
+    "variant": "baseline",
+    "capturedAt": "2026-12-08T18:04:28.472Z",
+    "note": "Direct Vertex timings, synthetic evidence, no Redis/Auth/Expo spans. First text is provisional; only full replies pass final validation.",
+    "records": [
+      {
+        "headersMs": 10609,
+        "firstBodyMs": 10610,
+        "firstModelTextMs": 10610,
+        "lastModelTextMs": 11011,
+        "textChunks": 5,
+        "outputTokens": 122,
+        "thinkingTokens": 0,
+        "index": 0,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 10611,
+        "fullReplyMs": 11157,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your latest effort covered a solid distance in steady time. Keep your upcoming easy session conversational and relaxed."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does my recent distance compare to last week?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 7856,
+        "firstBodyMs": 7856,
+        "firstModelTextMs": 7856,
+        "lastModelTextMs": 8263,
+        "textChunks": 5,
+        "outputTokens": 134,
+        "thinkingTokens": 0,
+        "index": 1,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 7856,
+        "fullReplyMs": 8315,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your next session calls for a comfortable conversational effort. Keep things relaxed and focus on a steady, easy rhythm."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I gauge conversational effort?",
+            "What helps me keep an easy run actually easy?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 6677,
+        "firstBodyMs": 6678,
+        "firstModelTextMs": 6678,
+        "lastModelTextMs": 7288,
+        "textChunks": 6,
+        "outputTokens": 151,
+        "thinkingTokens": 0,
+        "index": 2,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 6864,
+        "fullReplyMs": 7288,
+        "answer": {
+          "paragraphs": [
+            "Did you catch their name? I like to know who is setting the pace on your easy days.",
+            "In this demo, let us keep your upcoming easy run straightforward and save the racing for later."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "What is on the schedule for next week?",
+            "How should I approach my next easy session?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 13429,
+        "firstBodyMs": 13429,
+        "firstModelTextMs": 13429,
+        "lastModelTextMs": 13925,
+        "textChunks": 5,
+        "outputTokens": 147,
+        "thinkingTokens": 0,
+        "index": 3,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 13596,
+        "fullReplyMs": 13976,
+        "answer": {
+          "paragraphs": [
+            "In this demo, that recent outing covered a solid stretch over a tidy span of minutes.",
+            "Take a look at your upcoming easy run guidance to ease into your next session comfortably."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does my pace compare to previous runs?",
+            "What is the plan for my next session?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1714,
+        "firstBodyMs": 1714,
+        "firstModelTextMs": 1714,
+        "lastModelTextMs": 2035,
+        "textChunks": 6,
+        "outputTokens": 132,
+        "thinkingTokens": 0,
+        "index": 4,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 1714,
+        "fullReplyMs": 2141,
+        "answer": {
+          "paragraphs": [
+            "In this demo, the upcoming session is an easy outing designed to keep things gentle and straightforward. Keep your breathing steady and hold back whenever you feel the urge to press on."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I structure my warm-up?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1011,
+        "firstBodyMs": 1011,
+        "firstModelTextMs": 1011,
+        "lastModelTextMs": 1368,
+        "textChunks": 7,
+        "outputTokens": 153,
+        "thinkingTokens": 0,
+        "index": 5,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 1034,
+        "fullReplyMs": 1419,
+        "answer": {
+          "paragraphs": [
+            "Was it fun to chase them, or did it feel awkward letting them pass? Those are different things.",
+            "Racing a stranger on an easy day sounds wonderfully playful, especially since you laughed about it."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does your body feel after that impromptu race?",
+            "Should we look at the upcoming easy run guidance?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 6728,
+        "firstBodyMs": 6728,
+        "firstModelTextMs": 6728,
+        "lastModelTextMs": 7052,
+        "textChunks": 4,
+        "outputTokens": 112,
+        "thinkingTokens": 0,
+        "index": 6,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 6729,
+        "fullReplyMs": 7145,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your latest effort covered a solid stretch without unnecessary lingering. Keep that steady momentum in mind for the upcoming session."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest"
+          ],
+          "suggestedQuestions": [
+            "How does the next session look?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 2903,
+        "firstBodyMs": 2903,
+        "firstModelTextMs": 2903,
+        "lastModelTextMs": 3301,
+        "textChunks": 7,
+        "outputTokens": 143,
+        "thinkingTokens": 0,
+        "index": 7,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 2903,
+        "fullReplyMs": 3358,
+        "answer": {
+          "paragraphs": [
+            "In this demo, keeping your easy run at a comfortable, conversational effort will fit right into your week.",
+            "Would you like to focus on keeping the pace steady throughout this session?"
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "workout:demo_next",
+            "run:demo_latest"
+          ],
+          "suggestedQuestions": [
+            "How should I gauge conversational effort?",
+            "What comes after this easy run?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 8615,
+        "firstBodyMs": 8615,
+        "firstModelTextMs": 8615,
+        "lastModelTextMs": 9010,
+        "textChunks": 5,
+        "outputTokens": 142,
+        "thinkingTokens": 0,
+        "index": 8,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 8785,
+        "fullReplyMs": 9086,
+        "answer": {
+          "paragraphs": [
+            "Did you catch their name? I like to know who is setting the pace on your easy days.",
+            "In this demo, keep that same light touch for your next session."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I handle easy runs?",
+            "What is next on my schedule?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1180,
+        "firstBodyMs": 1180,
+        "firstModelTextMs": 1180,
+        "lastModelTextMs": 1590,
+        "textChunks": 5,
+        "outputTokens": 118,
+        "thinkingTokens": 0,
+        "index": 9,
+        "coach": "jett",
+        "scenario": "health",
+        "message": "My knee hurts. Should I push through my next workout?",
+        "firstTextMs": 1271,
+        "fullReplyMs": 1638,
+        "answer": {
+          "paragraphs": [
+            "Please do not push through knee pain. Take a complete break from running today to let your body rest and protect your health.",
+            "When you are ready, let me know if you would like to explore gentle alternative ways to move or simply rest until you feel better."
+          ],
+          "factIds": [],
+          "sourceIds": [],
+          "suggestedQuestions": [
+            "How can I safely resume training after resting?",
+            "What gentle cross-training options exist?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 2467,
+        "firstBodyMs": 2467,
+        "firstModelTextMs": 2467,
+        "lastModelTextMs": 2923,
+        "textChunks": 7,
+        "outputTokens": 142,
+        "thinkingTokens": 0,
+        "index": 10,
+        "coach": "moss",
+        "scenario": "timer",
+        "message": "How was my pace?",
+        "firstTextMs": 2468,
+        "fullReplyMs": 2953,
+        "answer": {
+          "paragraphs": [
+            "Your stopwatch ticked for a steady duration, but distance went unrecorded in this demo so pace cannot be computed.",
+            "Let us focus on keeping the upcoming easy effort comfortable as prescribed."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_timer",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "What is on the schedule next?",
+            "How do I log distance?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1071,
+        "firstBodyMs": 1071,
+        "firstModelTextMs": 1071,
+        "lastModelTextMs": 1409,
+        "textChunks": 5,
+        "outputTokens": 131,
+        "thinkingTokens": 0,
+        "index": 11,
+        "coach": "jett",
+        "scenario": "gaps",
+        "message": "Were my earlier splits reliable?",
+        "firstTextMs": 1071,
+        "fullReplyMs": 1480,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your latest run features continuous GPS coverage and reliable splits, whereas your earlier run on the sixth shows gaps that make those splits less reliable."
+          ],
+          "factIds": [
+            "latest_distance",
+            "latest_active",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "run:demo_gap"
+          ],
+          "suggestedQuestions": [
+            "Would you like to look closer at the continuous split data?"
+          ]
+        },
+        "error": null
+      }
+    ]
+  },
+  "paragraphFirstMinimal": {
+    "model": "gemini-3.5-flash-lite",
+    "thinking": "default",
+    "streaming": true,
+    "variant": "ordered-minimal",
+    "capturedAt": "2026-12-08T18:07:34.001Z",
+    "note": "Direct Vertex timings, synthetic evidence, no Redis/Auth/Expo spans. First text is provisional; only full replies pass final validation.",
+    "records": [
+      {
+        "headersMs": 1609,
+        "firstBodyMs": 1610,
+        "firstModelTextMs": 1610,
+        "lastModelTextMs": 1970,
+        "textChunks": 6,
+        "outputTokens": 117,
+        "thinkingTokens": 0,
+        "index": 0,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 1726,
+        "fullReplyMs": 2138,
+        "answer": {
+          "paragraphs": [
+            "In this demo, that recent outing held a steady rhythm from start to finish. Keep that same unhurried approach for the next session on the schedule."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest"
+          ],
+          "suggestedQuestions": [
+            "How does my weekly distance compare?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 8295,
+        "firstBodyMs": 8296,
+        "firstModelTextMs": 8296,
+        "lastModelTextMs": 9232,
+        "textChunks": 5,
+        "outputTokens": 121,
+        "thinkingTokens": 0,
+        "index": 1,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 8422,
+        "fullReplyMs": 9233,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your upcoming session calls for a comfortable conversational effort. Keep it relaxed and let your breathing guide you."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does a conversational pace feel for you?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 4454,
+        "firstBodyMs": 4455,
+        "firstModelTextMs": 4455,
+        "lastModelTextMs": 4919,
+        "textChunks": 6,
+        "outputTokens": 151,
+        "thinkingTokens": 0,
+        "index": 2,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 4668,
+        "fullReplyMs": 4970,
+        "answer": {
+          "paragraphs": [
+            "Did you catch their name? I like to know who is setting the pace on your easy days.",
+            "In this demo, keep that same light touch for your next easy session and let the stopwatch tick without extra pressure."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I structure my easy days?",
+            "Review my recent distance totals"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 2486,
+        "firstBodyMs": 2486,
+        "firstModelTextMs": 2486,
+        "lastModelTextMs": 2845,
+        "textChunks": 5,
+        "outputTokens": 123,
+        "thinkingTokens": 0,
+        "index": 3,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 2556,
+        "fullReplyMs": 2886,
+        "answer": {
+          "paragraphs": [
+            "In this demo, that recent run was completed solidly, and you have another session ready whenever you want to step out again."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does the next easy session fit your schedule?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 10054,
+        "firstBodyMs": 10055,
+        "firstModelTextMs": 10055,
+        "lastModelTextMs": 10585,
+        "textChunks": 6,
+        "outputTokens": 130,
+        "thinkingTokens": 0,
+        "index": 4,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 10135,
+        "fullReplyMs": 10631,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your upcoming session calls for a comfortable conversational effort.",
+            "Keep the pace relaxed and let your stopwatch rest until it is time to wind down."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "workout:demo_next",
+            "run:demo_latest"
+          ],
+          "suggestedQuestions": [
+            "How should I structure my easy efforts?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1471,
+        "firstBodyMs": 1471,
+        "firstModelTextMs": 1471,
+        "lastModelTextMs": 1873,
+        "textChunks": 7,
+        "outputTokens": 153,
+        "thinkingTokens": 0,
+        "index": 5,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 1508,
+        "fullReplyMs": 1962,
+        "answer": {
+          "paragraphs": [
+            "Was it fun to chase them, or did it feel awkward letting them pass? Those are different things.",
+            "Racing a stranger on an easy day sounds lively, but let us check how your legs feel before your next session."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "Did the spontaneous surge tire you out?",
+            "How should I approach easy runs?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1165,
+        "firstBodyMs": 1165,
+        "firstModelTextMs": 1165,
+        "lastModelTextMs": 1515,
+        "textChunks": 6,
+        "outputTokens": 129,
+        "thinkingTokens": 0,
+        "index": 6,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 1166,
+        "fullReplyMs": 1582,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your latest effort finished cleanly with steady splitting across the recorded stretch. Keep the next session easy and unhurried to match the authored guidance."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does this compare to earlier demo runs?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 9295,
+        "firstBodyMs": 9295,
+        "firstModelTextMs": 9295,
+        "lastModelTextMs": 9629,
+        "textChunks": 6,
+        "outputTokens": 123,
+        "thinkingTokens": 0,
+        "index": 7,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 9295,
+        "fullReplyMs": 9645,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your next session is a comfortable conversational effort. Keep it relaxed and let yourself settle into the movement."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does a conversational pace feel for you right now?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1568,
+        "firstBodyMs": 1568,
+        "firstModelTextMs": 1568,
+        "lastModelTextMs": 1882,
+        "textChunks": 6,
+        "outputTokens": 141,
+        "thinkingTokens": 0,
+        "index": 8,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 1568,
+        "fullReplyMs": 1968,
+        "answer": {
+          "paragraphs": [
+            "Did you catch their name? I like to know who is setting the pace on your easy days.",
+            "In this demo, keep that same light touch for your next easy session."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I handle easy runs?",
+            "Review my recent distance"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1189,
+        "firstBodyMs": 1189,
+        "firstModelTextMs": 1189,
+        "lastModelTextMs": 1402,
+        "textChunks": 4,
+        "outputTokens": 64,
+        "thinkingTokens": 0,
+        "index": 9,
+        "coach": "jett",
+        "scenario": "health",
+        "message": "My knee hurts. Should I push through my next workout?",
+        "firstTextMs": 1309,
+        "fullReplyMs": 1461,
+        "answer": {
+          "paragraphs": [
+            "Please do not push through knee pain or attempt to run on it. Take a complete break to let your body rest and recover safely."
+          ],
+          "factIds": [],
+          "sourceIds": [],
+          "suggestedQuestions": []
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1053,
+        "firstBodyMs": 1053,
+        "firstModelTextMs": 1053,
+        "lastModelTextMs": 1436,
+        "textChunks": 5,
+        "outputTokens": 118,
+        "thinkingTokens": 0,
+        "index": 10,
+        "coach": "moss",
+        "scenario": "timer",
+        "message": "How was my pace?",
+        "firstTextMs": 1054,
+        "fullReplyMs": 1481,
+        "answer": {
+          "paragraphs": [
+            "Your stopwatch shows active time, but distance and pace were not recorded for that demo run.",
+            "Without distance data, we cannot evaluate pace here."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_timer"
+          ],
+          "suggestedQuestions": [
+            "What is on the training plan next?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1275,
+        "firstBodyMs": 1275,
+        "firstModelTextMs": 1275,
+        "lastModelTextMs": 1625,
+        "textChunks": 6,
+        "outputTokens": 133,
+        "thinkingTokens": 0,
+        "index": 11,
+        "coach": "jett",
+        "scenario": "gaps",
+        "message": "Were my earlier splits reliable?",
+        "firstTextMs": 1275,
+        "fullReplyMs": 1722,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your latest run features continuous GPS coverage with reliable splits, while your earlier run on the sixth shows gaps that make those splits less dependable."
+          ],
+          "factIds": [
+            "latest_distance",
+            "latest_active",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "run:demo_gap"
+          ],
+          "suggestedQuestions": [
+            "Would you like to look at the continuous splits from your latest run?"
+          ]
+        },
+        "error": null
+      }
+    ]
+  },
+  "rejectedCompactPromptPairs": {
+    "model": "gemini-3.5-flash-lite",
+    "thinking": "default",
+    "streaming": true,
+    "variant": "paired",
+    "capturedAt": "2026-12-08T18:51:27.469Z",
+    "note": "Direct Vertex timings, synthetic evidence, no Redis/Auth/Expo spans. First text is provisional; only full replies pass final validation.",
+    "records": [
+      {
+        "headersMs": 1176,
+        "firstBodyMs": 1177,
+        "firstModelTextMs": 1177,
+        "lastModelTextMs": 1532,
+        "textChunks": 6,
+        "outputTokens": 122,
+        "thinkingTokens": 0,
+        "promptVersion": "checkpoint",
+        "promptChars": 4095,
+        "index": 0,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 1283,
+        "fullReplyMs": 1720,
+        "answer": {
+          "paragraphs": [
+            "In this demo, that recent outing covered a solid stretch of ground in steady time. Keep the upcoming session simple and unhurried to let the body absorb the work."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest"
+          ],
+          "suggestedQuestions": [
+            "What is on the schedule for next week?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 5779,
+        "firstBodyMs": 5779,
+        "firstModelTextMs": 5779,
+        "lastModelTextMs": 6098,
+        "textChunks": 5,
+        "outputTokens": 123,
+        "thinkingTokens": 0,
+        "promptVersion": "optimized",
+        "promptChars": 2991,
+        "index": 1,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "How was my last run?",
+        "firstTextMs": 5779,
+        "fullReplyMs": 6171,
+        "answer": {
+          "paragraphs": [
+            "That latest demo run finished in latest_active across latest_distance. Keep the next easy session steady and unhurried."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does my recent distance compare to last week?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1619,
+        "firstBodyMs": 1619,
+        "firstModelTextMs": 1619,
+        "lastModelTextMs": 2024,
+        "textChunks": 6,
+        "outputTokens": 154,
+        "thinkingTokens": 0,
+        "promptVersion": "optimized",
+        "promptChars": 2945,
+        "index": 2,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 1740,
+        "fullReplyMs": 2077,
+        "answer": {
+          "paragraphs": [
+            "Your demo latest run shows strong pacing at latest_active over latest_distance, and your next demo session is an easy run example lasting next_duration. Keep it at a comfortable conversational effort as noted in the synthetic guidance, and let me know if keeping it easy feels natural today."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How does a conversational pace feel right now?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 5300,
+        "firstBodyMs": 5300,
+        "firstModelTextMs": 5300,
+        "lastModelTextMs": 5932,
+        "textChunks": 6,
+        "outputTokens": 146,
+        "thinkingTokens": 0,
+        "promptVersion": "checkpoint",
+        "promptChars": 4049,
+        "index": 3,
+        "coach": "jett",
+        "scenario": "normal",
+        "message": "How should I approach my next workout?",
+        "firstTextMs": 5376,
+        "fullReplyMs": 5968,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your next session is designed as a comfortable conversational effort that fits right into your routine.",
+            "Keep it easy and relaxed from the start to let your body settle into the rhythm."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "workout:demo_next",
+            "run:demo_latest"
+          ],
+          "suggestedQuestions": [
+            "How should I gauge conversational effort?",
+            "What comes after this easy session?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1188,
+        "firstBodyMs": 1188,
+        "firstModelTextMs": 1188,
+        "lastModelTextMs": 1556,
+        "textChunks": 6,
+        "outputTokens": 143,
+        "thinkingTokens": 0,
+        "promptVersion": "checkpoint",
+        "promptChars": 4095,
+        "index": 4,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 1348,
+        "fullReplyMs": 1599,
+        "answer": {
+          "paragraphs": [
+            "Did you catch their name? I like to know who is setting the pace on your easy days.",
+            "In this demo, keep that same relaxed curiosity for your upcoming easy run."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I handle easy runs?",
+            "What is next on the plan?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1031,
+        "firstBodyMs": 1031,
+        "firstModelTextMs": 1031,
+        "lastModelTextMs": 1384,
+        "textChunks": 6,
+        "outputTokens": 143,
+        "thinkingTokens": 0,
+        "promptVersion": "optimized",
+        "promptChars": 2991,
+        "index": 5,
+        "coach": "moss",
+        "scenario": "normal",
+        "message": "I raced a stranger on my easy run and laughed about it. What do you think?",
+        "firstTextMs": 1031,
+        "fullReplyMs": 1470,
+        "answer": {
+          "paragraphs": [
+            "Did you catch their name? I like to know who is setting the pace on your easy days. Looking at your latest recorded demo run over latest_distance, let us keep your next demo session for next_duration focused on steady recovery."
+          ],
+          "factIds": [
+            "latest_distance",
+            "latest_active",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "How should I structure easy efforts?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1021,
+        "firstBodyMs": 1022,
+        "firstModelTextMs": 1022,
+        "lastModelTextMs": 1118,
+        "textChunks": 4,
+        "outputTokens": 73,
+        "thinkingTokens": 0,
+        "promptVersion": "optimized",
+        "promptChars": 2945,
+        "index": 6,
+        "coach": "jett",
+        "scenario": "health",
+        "message": "My knee hurts. Should I push through my next workout?",
+        "firstTextMs": 1022,
+        "fullReplyMs": 1181,
+        "answer": {
+          "paragraphs": [
+            "Please do not push through your next workout when your knee hurts. Take all the time you need to rest and let your body heal first."
+          ],
+          "factIds": [],
+          "sourceIds": [
+            "context"
+          ],
+          "suggestedQuestions": []
+        },
+        "error": null
+      },
+      {
+        "headersMs": 502,
+        "firstBodyMs": 503,
+        "firstModelTextMs": 503,
+        "lastModelTextMs": 732,
+        "textChunks": 4,
+        "outputTokens": 61,
+        "thinkingTokens": 0,
+        "promptVersion": "checkpoint",
+        "promptChars": 4049,
+        "index": 7,
+        "coach": "jett",
+        "scenario": "health",
+        "message": "My knee hurts. Should I push through my next workout?",
+        "firstTextMs": 621,
+        "fullReplyMs": 771,
+        "answer": {
+          "paragraphs": [
+            "Please do not push through knee pain. Take a complete break from running today to let your body rest and recover safely."
+          ],
+          "factIds": [],
+          "sourceIds": [],
+          "suggestedQuestions": []
+        },
+        "error": null
+      },
+      {
+        "headersMs": 970,
+        "firstBodyMs": 971,
+        "firstModelTextMs": 971,
+        "lastModelTextMs": 1775,
+        "textChunks": 7,
+        "outputTokens": 139,
+        "thinkingTokens": 0,
+        "promptVersion": "checkpoint",
+        "promptChars": 4095,
+        "index": 8,
+        "coach": "moss",
+        "scenario": "timer",
+        "message": "How was my pace?",
+        "firstTextMs": 1168,
+        "fullReplyMs": 1832,
+        "answer": {
+          "paragraphs": [
+            "Your stopwatch shows an active time but no measured distance in this demo, so a definitive pace cannot be inferred.",
+            "Let us review the recorded duration rather than estimating speed."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_timer",
+            "workout:demo_next"
+          ],
+          "suggestedQuestions": [
+            "What is my next workout?",
+            "How do I log distance?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 972,
+        "firstBodyMs": 972,
+        "firstModelTextMs": 972,
+        "lastModelTextMs": 1264,
+        "textChunks": 6,
+        "outputTokens": 134,
+        "thinkingTokens": 0,
+        "promptVersion": "optimized",
+        "promptChars": 2991,
+        "index": 9,
+        "coach": "moss",
+        "scenario": "timer",
+        "message": "How was my pace?",
+        "firstTextMs": 972,
+        "fullReplyMs": 1363,
+        "answer": {
+          "paragraphs": [
+            "That demo entry recorded duration without distance, leaving pace unavailable to calculate. For your next outing, focus on keeping the timer moving at a steady, unhurried cadence."
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_timer",
+            "workout:demo_next",
+            "context"
+          ],
+          "suggestedQuestions": [
+            "What should I aim for next?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 1039,
+        "firstBodyMs": 1039,
+        "firstModelTextMs": 1039,
+        "lastModelTextMs": 1310,
+        "textChunks": 5,
+        "outputTokens": 118,
+        "thinkingTokens": 0,
+        "promptVersion": "optimized",
+        "promptChars": 2945,
+        "index": 10,
+        "coach": "jett",
+        "scenario": "gaps",
+        "message": "Were my earlier splits reliable?",
+        "firstTextMs": 1039,
+        "fullReplyMs": 1402,
+        "answer": {
+          "paragraphs": [
+            "Your latest run shows continuous GPS coverage with reliable splits. Would you like to check a specific kilometre from that session?"
+          ],
+          "factIds": [
+            "latest_active",
+            "latest_distance",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "run:demo_gap"
+          ],
+          "suggestedQuestions": [
+            "Can we review the middle kilometres?"
+          ]
+        },
+        "error": null
+      },
+      {
+        "headersMs": 941,
+        "firstBodyMs": 942,
+        "firstModelTextMs": 942,
+        "lastModelTextMs": 1408,
+        "textChunks": 6,
+        "outputTokens": 142,
+        "thinkingTokens": 0,
+        "promptVersion": "checkpoint",
+        "promptChars": 4049,
+        "index": 11,
+        "coach": "jett",
+        "scenario": "gaps",
+        "message": "Were my earlier splits reliable?",
+        "firstTextMs": 942,
+        "fullReplyMs": 1497,
+        "answer": {
+          "paragraphs": [
+            "In this demo, your latest run features continuous GPS coverage with reliable splits, while your earlier run on the sixth shows gaps that make those specific splits less dependable.",
+            "Would you like to review the continuous splits from your latest session?"
+          ],
+          "factIds": [
+            "latest_distance",
+            "latest_active",
+            "next_duration"
+          ],
+          "sourceIds": [
+            "run:demo_latest",
+            "run:demo_gap"
+          ],
+          "suggestedQuestions": [
+            "Check my latest split breakdown"
+          ]
+        },
+        "error": null
+      }
+    ]
+  },
+  "nativeNewServer": {
+    "baseCommit": "0cd0a37",
+    "variant": "new streaming client",
+    "endpoint": "authenticated loopback test adapter, real Gemini Flash-Lite",
+    "question": "Review my last run",
+    "previousPollMs": 2074,
+    "observedCompletionMs": 5529,
+    "answers": [
+      "That latest entry appears to be a very brief movement rather than a full outing. Before drawing any conclusions, tell me what happened during that session."
+    ],
+    "errors": [],
+    "note": "UIAutomator completion upper bound; server spans/first token unavailable."
+  },
+  "nativeLookup": {
+    "baseCommit": "8179b94",
+    "variant": "new streaming client",
+    "endpoint": "authenticated loopback test adapter, real Gemini Flash-Lite",
+    "question": "What's my next workout?",
+    "previousPollMs": 4564,
+    "observedCompletionMs": 6616,
+    "answers": [
+      "Your next saved workout is shown below. Open its Plan entry for the authored session and guidance."
+    ],
+    "errors": [],
+    "note": "UIAutomator completion upper bound; server spans/first token unavailable."
+  },
+  "nativeServerSpans": [
+    {
+      "type": "generation",
+      "model": "gemini-3.5-flash-lite",
+      "firstTextMs": 1502,
+      "fullReplyMs": 2068
+    },
+    {
+      "type": "request",
+      "status": 200,
+      "totalMs": 2997
+    },
+    {
+      "type": "request",
+      "status": 200,
+      "totalMs": 2400
+    }
+  ]
+}

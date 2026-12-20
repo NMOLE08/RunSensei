@@ -11,7 +11,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { loadChatEvidence } from '@/features/chat/chatEvidence';
 import ChatScreen from '@/features/chat/ChatScreen';
 import { resolveCoachLiveUrl } from '@/config/coachLive';
-import { recoverTracker, startTracker } from '@/application/workoutTracker';
+import { requestCoachRun } from '@/application/coachRunIntent';
 import { supabase } from '@/services/auth/supabase';
 import { CoachHomeView, type CoachHomeHandle } from './CoachHomeView';
 
@@ -24,7 +24,7 @@ const liveUrl = resolveCoachLiveUrl(process.env.EXPO_PUBLIC_COACH_LIVE_URL, __DE
 async function allowLiveCoach(owner: string) {
   const key = 'torto.liveCoachConsent.' + owner;
   if (await getItemAsync(key) === 'yes') return true;
-  const approved = await new Promise<boolean>(resolve => Alert.alert('Talk to your coach', 'Your messages, microphone audio when enabled, and recent run summaries are sent to Google Cloud during the live session.', [
+  const approved = await new Promise<boolean>(resolve => Alert.alert('Talk to your coach', 'Your messages, microphone audio when enabled, your current plan, and recent run summaries are sent to Google Cloud during the live session.', [
     { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
     { text: 'Continue', onPress: () => resolve(true) },
   ], { cancelable: true, onDismiss: () => resolve(false) }));
@@ -41,8 +41,6 @@ export function RunHome() {
   const transport = useRef<Transport | null>(null);
   const active = useRef(false);
   const microphonePending = useRef(false);
-  const starting = useRef(false);
-  const [startingWorkout, setStartingWorkout] = useState(false);
   const [chatOwner, setChatOwner] = useState<string | null>(null);
   const textChatOpen = !!owner && owner === chatOwner;
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
@@ -71,24 +69,13 @@ export function RunHome() {
     };
   }, [focused, foreground, owner, coach, textChatOpen]);
 
-  async function start(mode: StartMode) {
-    if (!active.current || starting.current) return;
-    starting.current = true;
-    setStartingWorkout(true);
+  function start(mode: StartMode) {
+    if (!active.current) return;
+    if (!owner) { router.push('/auth'); return; }
+    active.current = false;
     disconnect();
-    try {
-      if (!await recoverTracker()) await startTracker({ mode, timerOnly: false });
-      if (!await recoverTracker()) throw new Error('The workout could not be opened. Please try again.');
-      if (active.current) router.push({ pathname: '/run', params: { direct: '1' } });
-    } catch (error) {
-      if (!active.current) return;
-      const message = error instanceof Error ? error.message : 'The workout could not start. Please try again.';
-      if (view.current) deliver({ type: 'workout-error', message });
-      else Alert.alert('Workout could not start', message);
-    } finally {
-      starting.current = false;
-      setStartingWorkout(false);
-    }
+    requestCoachRun(mode);
+    router.push({ pathname: '/run', params: { mode, autostart: '1' } });
   }
 
   async function open(id: number) {
@@ -143,7 +130,7 @@ export function RunHome() {
     let packet: Message;
     try { packet = JSON.parse(raw); } catch { return; }
     if (packet.type === 'workout' && (packet.mode === 'run' || packet.mode === 'walk')) {
-      void start(packet.mode);
+      start(packet.mode);
     } else if (packet.type === 'text-chat' && owner) {
       disconnect();
       setChatOwner(owner);
@@ -195,9 +182,8 @@ export function RunHome() {
     {!owner && <Button label="Sign in" onPress={() => router.push('/auth')} />}
     {owner && !coach && <AppText>Your coach appears here when your onboarding choice is available.</AppText>}
     {owner && coach && <Button label="Message your coach" onPress={() => setChatOwner(owner)} />}
-    <Button label="Start a run" disabled={startingWorkout} onPress={() => { void start('run'); }} />
-    <Button label="Start a walk" disabled={startingWorkout} tone="secondary" onPress={() => { void start('walk'); }} />
-    {startingWorkout && <AppText accessibilityLiveRegion="polite">Opening your workout…</AppText>}
+    <Button label="Start a run" onPress={() => start('run')} />
+    <Button label="Start a walk" tone="secondary" onPress={() => start('walk')} />
     <Button label="Profile" tone="quiet" onPress={() => router.push('/profile')} />
     <Button label="Settings" tone="quiet" onPress={() => router.push('/settings')} />
   </Card>{chat}</Screen>;

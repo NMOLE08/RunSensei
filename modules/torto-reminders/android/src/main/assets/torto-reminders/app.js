@@ -17,9 +17,11 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let timer;
   let finished = false;
-  const duration = payload.coach === 'jett' ? 9999 : 5999;
+  // Durations of the bundled one-shot wave and the optional wrist gesture.
+  const duration = { moss: 3800, moss_wrist: 5999, jett: 3200 }[asset];
   const play = () => {
     clearTimeout(timer);
+    image.onload = null;
     if (reduced.matches || document.hidden) { image.src = asset + '-first.webp'; return; }
     if (finished) { image.src = asset + '-last.webp'; return; }
     image.onload = () => {
@@ -42,7 +44,7 @@
     stopAudio();
     if (window.TortoReminder) window.TortoReminder.action(action);
   });
-  play();
+  image.src = asset + '-first.webp';
   try {
     const lines = await fetch('lines.json').then(response => response.json());
     const coachLines = lines[payload.coach];
@@ -50,6 +52,21 @@
     if (dismissed || document.hidden) return;
     $('prompt').textContent = coachLines[index];
     audio = new Audio(payload.coach + '-' + index + '.mp3');
-    await audio.play();
+    // Signal readiness after the visible copy and still have loaded. Android
+    // acknowledges the rendered WebView before we animate and speak.
+    await image.decode().catch(() => {});
+    if (dismissed || document.hidden) return;
+    window.tortoReminderPresented = () => {
+      delete window.tortoReminderPresented;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        // Give the overlaid or waking window a beat to settle after its first draw.
+        setTimeout(() => {
+          if (dismissed || document.hidden) return;
+          play();
+          void audio.play().catch(() => {});
+        }, 250);
+      }));
+    };
+    window.TortoReminder?.ready();
   } catch { /* The reminder and workout actions remain available. */ }
 })().catch(() => { document.getElementById('prompt').textContent = 'Close this reminder and return to Torto.'; });

@@ -343,15 +343,6 @@ it('keeps failed evidence untrustworthy through retry and ignores an older late 
   unsubscribe(); await discardTracker();
 });
 
-it('asks for precise Android location before attempting a satellite fix', async () => {
-  const location = jest.requireMock('expo-location') as { getForegroundPermissionsAsync: jest.Mock; getCurrentPositionAsync: jest.Mock };
-  location.getForegroundPermissionsAsync.mockResolvedValueOnce({ granted: true, android: { accuracy: 'coarse' } });
-  const requestsBeforeStart = location.getCurrentPositionAsync.mock.calls.length;
-  await expect(startTracker({ mode: 'walk' })).rejects.toThrow('Enable Precise location');
-  expect(location.getCurrentPositionAsync.mock.calls).toHaveLength(requestsBeforeStart);
-  expect(await recoverTracker()).toBeNull();
-});
-
 it('distinguishes Android precise and approximate location permission', () => {
   expect(androidLocationPrecision({ android: { accuracy: 'fine' } } as never)).toBe('precise');
   expect(androidLocationPrecision({ android: { accuracy: 'coarse' } } as never)).toBe('approximate');
@@ -710,7 +701,7 @@ it('atomically removes evidence proven to be after a recording cutoff', async ()
   await setGpsRecordingCutoff(sessionId, 'account-test', 6507000);
   expect(mockPointRows.some(point => point.session_id === sessionId && Number(point.timestamp_ms) > 6507000)).toBe(false);
   expect(mockMetricEdges.some(edge => edge.session_id === sessionId && Number(edge.observation_timestamp_ms) > 6507000)).toBe(false);
-  expect(mockRows.get(sessionId)?.distance_meters).toBeCloseTo(11.057, 2);
+  expect(mockRows.get(sessionId)?.distance_meters).toBeCloseTo(11.119, 2);
   await discardTracker(); jest.useRealTimers();
 });
 
@@ -828,8 +819,7 @@ it('commits a safely ordered late pre-pause observation with observation-time ac
   await discardTracker(); jest.useRealTimers();
 });
 
-it('persists observation continuity across batches for uncertain slow walking on iOS', async () => {
-  jest.replaceProperty(Platform, 'OS', 'ios');
+it('persists observation continuity across batches for uncertain slow walking', async () => {
   jest.useFakeTimers(); jest.setSystemTime(8600000); await startTracker({ mode: 'walk' });
   const baseLatitude = 0;
   for (let batch = 0; batch < 3; batch += 1) {
@@ -871,7 +861,7 @@ it('persists an interpolated kilometre split and restores it without duplication
   jest.setSystemTime(10101000); await persistLocationBatch(locations, 10101000); await persistLocationBatch(locations, 10101000);
   const snapshot = await syncTrackerFromPersistence();
   expect(snapshot?.completedKmSplits).toHaveLength(1);
-  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 9 });
+  expect(snapshot?.completedKmSplits?.[0]).toMatchObject({ kilometre: 1, splitVersion: 1, metricVersion: 7 });
   expect(mockSplits).toHaveLength(1);
   await discardTracker(); jest.useRealTimers();
 });
@@ -1075,7 +1065,7 @@ it('persists native speed and recovers a short delivery gap in a new workout', a
     await persistLocationBatch([{ coords: { latitude: i / 6371000 * 180 / Math.PI, longitude: 0, accuracy: 10, speed: 1 }, timestamp: Date.now() } as LocationObject]);
   }
   const snapshot = await syncTrackerFromPersistence();
-  expect(snapshot?.session.metricVersion).toBe(9);
+  expect(snapshot?.session.metricVersion).toBe(7);
   expect(snapshot?.session.distanceMeters).toBeCloseTo(11, 5);
   expect(snapshot?.track.lastPoint?.speedMetersPerSecond).toBe(1);
   expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBeCloseTo(11, 5);

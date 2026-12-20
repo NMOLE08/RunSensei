@@ -1,6 +1,8 @@
+import { hybridDistanceEdge, hybridWindow } from './hybridDistance.ts';
 import type { TrackingMetricVersion } from './session';
 import { gnssDistanceEdge, gnssElapsedMs } from './gnssDistance.ts';
 import { wgs84Distance } from './wgs84.ts';
+import { coordinateDistanceEdge, smoothCoordinateFix } from './coordinateDistance.ts';
 
 /** GPS processing thresholds are engineering filters, not training policy. */
 export const GPS_FILTER = {
@@ -41,16 +43,17 @@ export interface TrackState {
   recent: { timestampMs: number; distanceMeters: number }[];
   acceptedPoints: number;
   rejectedPoints: number;
+  coordinateWindow?: readonly TrackPoint[];
 }
 export type PointResult = { distanceMethod?: 'native_speed' | 'coordinate'; state: TrackState; accepted: boolean; reason: 'first' | 'accepted' | 'stale' | 'out_of_order' | 'accuracy' | 'invalid' | 'gap' | 'jitter' | 'jump'; distanceIncrementMeters: number };
 export const emptyTrack = (): TrackState => ({ distanceMeters: 0, lastPoint: null, lastValidObservationTimestampMs: null, recent: [], acceptedPoints: 0, rejectedPoints: 0 });
 
 /** Pauses, background interruptions and recovery must begin a new segment. */
-export function breakTrackSegment(state: TrackState): TrackState { return { ...state, lastPoint: null, lastValidObservationTimestampMs: null, recent: [] }; }
+export function breakTrackSegment(state: TrackState): TrackState { return { ...state, lastPoint: null, lastValidObservationTimestampMs: null, recent: [], coordinateWindow: undefined }; }
 
 export function movementAcceptanceThresholdMeters(previousAccuracyMeters: number | null, currentAccuracyMeters: number | null, metricVersion: TrackingMetricVersion): number | null {
   if (currentAccuracyMeters === null || !Number.isFinite(currentAccuracyMeters)) return null;
-  if (metricVersion === 9) return Math.max(3, Math.hypot(currentAccuracyMeters, previousAccuracyMeters ?? 0));
+  if (metricVersion >= 9) return Math.max(3, Math.hypot(currentAccuracyMeters, previousAccuracyMeters ?? 0));
   return metricVersion === 1
     ? Math.max(GPS_FILTER.minDisplacementMeters, Math.min(currentAccuracyMeters, previousAccuracyMeters ?? 0))
     : Math.max(GPS_FILTER.minDisplacementMeters, GPS_FILTER.displacementConfidenceMultiplier * Math.hypot(currentAccuracyMeters, previousAccuracyMeters ?? currentAccuracyMeters));
@@ -86,16 +89,40 @@ function directGnssEdge(previous: TrackPoint, point: TrackPoint): Pick<PointResu
 export function acceptTrackPoint(state: TrackState, point: TrackPoint, processingTimestampMs: number, metricVersion: TrackingMetricVersion = 1): PointResult {
   const rejected = (reason: PointResult['reason']): PointResult => ({ state: { ...state, rejectedPoints: state.rejectedPoints + 1 }, accepted: false, reason, distanceIncrementMeters: 0 });
   if (![point.latitude, point.longitude, point.timestampMs, processingTimestampMs].every(Number.isFinite) || Math.abs(point.latitude) > 90 || Math.abs(point.longitude) > 180 || point.timestampMs > processingTimestampMs + GPS_FILTER.futureTimestampToleranceMs) return rejected('invalid');
-  if (point.accuracyMeters === null || !Number.isFinite(point.accuracyMeters) || point.accuracyMeters < 0 || point.accuracyMeters > GPS_FILTER.maxAccuracyMeters) return rejected('accuracy');
+  const pointAccuracy = point.accuracyMeters;
+  if (pointAccuracy === null || !Number.isFinite(pointAccuracy) || pointAccuracy < 0 || pointAccuracy > GPS_FILTER.maxAccuracyMeters) return rejected('accuracy');
   if (metricVersion === 1 && processingTimestampMs - point.timestampMs > GPS_FILTER.maxGapMs) return rejected('stale');
   if (state.lastValidObservationTimestampMs !== null && point.timestampMs <= state.lastValidObservationTimestampMs) return rejected(metricVersion === 1 ? 'stale' : 'out_of_order');
+  let trendSpeed: number | null = null;
+  const previousObservation = metricVersion === 11 ? state.coordinateWindow?.at(-1) ?? state.lastPoint : null;
+  if (previousObservation) {
+    const intervalMs = gnssElapsedMs(previousObservation, point);
+    const positionUncertainty = Math.hypot(previousObservation.accuracyMeters ?? 0, pointAccuracy);
+    if (intervalMs > 0 && intervalMs <= 4000 &&
+      wgs84Distance(previousObservation, point) > GPS_FILTER.maxSpeedMetersPerSecond * intervalMs / 1000 + positionUncertainty) {
+      return rejected('jump');
+    }
+  }
+  if (metricVersion === 11) {
+    state = { ...state, coordinateWindow: hybridWindow(state.coordinateWindow ?? [], point) };
+  }
+  if (metricVersion === 10) {
+    const smoothed = smoothCoordinateFix(state.coordinateWindow ?? [], point);
+    if (smoothed.jump) return rejected('jump');
+    point = smoothed.point;
+    state = { ...state, coordinateWindow: smoothed.window };
+    trendSpeed = smoothed.trendSpeed;
+  }
   const observationGap = state.lastValidObservationTimestampMs !== null && point.timestampMs - state.lastValidObservationTimestampMs > GPS_FILTER.maxGapMs;
   if (!state.lastPoint || observationGap) return { state: { ...state, lastPoint: point, lastValidObservationTimestampMs: point.timestampMs, recent: [{ timestampMs: point.timestampMs, distanceMeters: state.distanceMeters }], acceptedPoints: state.acceptedPoints + 1 }, accepted: true, reason: observationGap ? 'gap' : 'first', distanceIncrementMeters: 0 };
-  if (metricVersion === 8 || metricVersion === 9) {
+  if (metricVersion >= 8) {
     const observedIntervalMs = state.lastPoint.timestampMs === state.lastValidObservationTimestampMs
       ? gnssElapsedMs(state.lastPoint, point)
       : point.timestampMs - (state.lastValidObservationTimestampMs ?? state.lastPoint.timestampMs);
-    const edge = metricVersion === 9 ? gnssDistanceEdge(state.lastPoint, point, observedIntervalMs) : directGnssEdge(state.lastPoint, point);
+    const edge = metricVersion === 10 ? coordinateDistanceEdge(state.lastPoint, point, observedIntervalMs, trendSpeed)
+      : metricVersion === 11 ? hybridDistanceEdge(state.lastPoint, point, observedIntervalMs, state.coordinateWindow ?? [])
+      : metricVersion === 9 ? gnssDistanceEdge(state.lastPoint, point, observedIntervalMs)
+        : directGnssEdge(state.lastPoint, point);
     if (edge.reason === 'jump' || edge.reason === 'jitter') {
       return { ...rejected(edge.reason), state: { ...state, lastValidObservationTimestampMs: point.timestampMs, rejectedPoints: state.rejectedPoints + 1 } };
     }
@@ -115,7 +142,7 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
   const currentSpeed = point.speedMetersPerSecond;
   const validNativeSpeedPair = metricVersion >= 5
     && state.lastPoint.accuracyMeters !== null && state.lastPoint.accuracyMeters <= GPS_SPEED_FILTER.maxAccuracyMeters
-    && point.accuracyMeters <= GPS_SPEED_FILTER.maxAccuracyMeters
+    && pointAccuracy <= GPS_SPEED_FILTER.maxAccuracyMeters
     && typeof previousSpeed === 'number' && Number.isFinite(previousSpeed) && previousSpeed >= 0 && previousSpeed <= GPS_FILTER.maxSpeedMetersPerSecond
     && typeof currentSpeed === 'number' && Number.isFinite(currentSpeed) && currentSpeed >= 0 && currentSpeed <= GPS_FILTER.maxSpeedMetersPerSecond;
   // A rejected interval cannot be integrated; resume from a fresh verified anchor.

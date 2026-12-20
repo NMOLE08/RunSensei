@@ -1,7 +1,7 @@
 import { emptyFitnessAssessmentDraft } from '@/domain/assessment/types';
 import type { OnboardingStep } from '@/domain/assessment/onboardingRequirements';
 import { onboardingQuestionScreens, partForOnboardingFocus, resolveOnboardingQuestionScreen } from '@/features/onboarding/questionFlow';
-import { planBlockerExplanation, planBlockerForReasonCode, primaryPlanBlockerFor } from '@/features/execution/planBlockerRouting';
+import { planBlockerExplanation, planBlockerForReasonCode, primaryPlanBlockerFor, reviewActionsForPlanBlockers } from '@/features/execution/planBlockerRouting';
 
 const draft = () => ({
   ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'),
@@ -79,7 +79,7 @@ describe('plan blocker routing', () => {
       expect(blocker).not.toBeNull();
       if (!blocker) continue;
       const value = blocker.part === 'foundation-settings' ? { ...draft(), goal: '5k' as const } : draft();
-      const screens = onboardingQuestionScreens(value, blocker.mode ?? 'initial', true);
+      const screens = onboardingQuestionScreens(value, blocker.mode ?? 'initial', true, blocker.focus);
       const step = blocker.route.replace('/onboarding/', '') as OnboardingStep;
       expect(partForOnboardingFocus(blocker.focus)).toBe(blocker.part);
       expect(resolveOnboardingQuestionScreen(screens, step, blocker.part).id).toBe(blocker.part);
@@ -102,6 +102,23 @@ describe('plan blocker routing', () => {
       expect(blocker?.route).toBe('/onboarding/running');
       expect(blocker?.path).not.toContain('mode=training_profile');
     }
+  });
+
+  it('gives each editable blocker a distinct review button and skips duplicate destinations', () => {
+    const actions = reviewActionsForPlanBlockers(['insufficient_available_days', 'missing_availability', 'insufficient_preferred_frequency']);
+    expect(actions.map(action => action.actionLabel)).toEqual(['Review training days', 'Review preferred frequency']);
+    expect(actions.map(action => action.path)).toEqual([
+      '/onboarding/availability?returnTo=/plan&part=availability-days&focus=training-days',
+      '/onboarding/availability?returnTo=/plan&part=availability-frequency&focus=preferred-training-frequency',
+    ]);
+    expect(reviewActionsForPlanBlockers(['candidate_persistence_failed'])).toEqual([]);
+  });
+
+  it('lets runners resolve a fixed-date placement conflict by reviewing dates or weekdays', () => {
+    expect(reviewActionsForPlanBlockers(['fixed_goal_date_conflict']).map(action => action.actionLabel))
+      .toEqual(['Review goal date', 'Review training days']);
+    expect(planBlockerForReasonCode('fixed_event_beyond_planning_horizon')?.part).toBe('goal-dates');
+    expect(planBlockerForReasonCode('onboarding_or_assessment_missing')?.part).toBe('assessment');
   });
 
   it('selects one primary actionable route without dropping the other explanations', () => {

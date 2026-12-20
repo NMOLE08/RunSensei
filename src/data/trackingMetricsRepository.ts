@@ -29,6 +29,7 @@ export type GpsStateRow = {
   last_received_timestamp_ms: number | null;
   last_accepted_timestamp_ms: number | null;
   last_valid_observation_timestamp_ms?: number | null;
+  coordinate_window_json?: string | null;
   accuracy_meters: number | null;
   quality_state: GpsQualityState;
   reason_codes_json: string;
@@ -135,6 +136,9 @@ export function qualityFromRow(row: GpsStateRow | null, timerOnly: boolean): Per
 
 export async function saveGpsState(database: SqlDatabase, row: GpsStateRow): Promise<void> {
   await database.run('INSERT INTO tracking_gps_state (session_id, owner_id, last_received_timestamp_ms, last_accepted_timestamp_ms, last_valid_observation_timestamp_ms, accuracy_meters, quality_state, reason_codes_json, task_error_code, task_error_count, accept_until_ms, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(session_id) DO UPDATE SET last_received_timestamp_ms = excluded.last_received_timestamp_ms, last_accepted_timestamp_ms = excluded.last_accepted_timestamp_ms, last_valid_observation_timestamp_ms = excluded.last_valid_observation_timestamp_ms, accuracy_meters = excluded.accuracy_meters, quality_state = excluded.quality_state, reason_codes_json = excluded.reason_codes_json, task_error_code = excluded.task_error_code, task_error_count = excluded.task_error_count, accept_until_ms = excluded.accept_until_ms, updated_at_ms = excluded.updated_at_ms WHERE tracking_gps_state.owner_id = excluded.owner_id', [row.session_id, row.owner_id, row.last_received_timestamp_ms, row.last_accepted_timestamp_ms, row.last_valid_observation_timestamp_ms ?? row.last_accepted_timestamp_ms, row.accuracy_meters, row.quality_state, row.reason_codes_json, row.task_error_code, row.task_error_count, row.accept_until_ms, row.updated_at_ms]);
+  if (row.coordinate_window_json !== undefined) {
+    await database.run('UPDATE tracking_gps_state SET coordinate_window_json = ? WHERE session_id = ? AND owner_id = ?', [row.coordinate_window_json, row.session_id, row.owner_id]);
+  }
 }
 
 /** Snapshots need rolling pace and a gap marker; split derivation needs the full partial kilometre. */

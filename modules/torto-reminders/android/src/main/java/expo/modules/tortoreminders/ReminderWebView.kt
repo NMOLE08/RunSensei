@@ -2,6 +2,7 @@ package expo.modules.tortoreminders
 
 import android.content.Context
 import android.graphics.Color
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -26,7 +27,21 @@ internal object ReminderWebView {
       settings.mediaPlaybackRequiresUserGesture = false
       isLongClickable = false
       setOnLongClickListener { true }
-      addJavascriptInterface(ReminderWebActions(action), "TortoReminder")
+      var presentationRequested = false
+      addJavascriptInterface(ReminderWebActions(action) {
+        post {
+          if (!presentationRequested && isAttachedToWindow && payload() != null) {
+            presentationRequested = true
+            postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+              override fun onComplete(requestId: Long) {
+                if (isAttachedToWindow && isShown && windowVisibility == View.VISIBLE && payload() != null) {
+                  evaluateJavascript("window.tortoReminderPresented?.()", null)
+                }
+              }
+            })
+          }
+        }
+      }, "TortoReminder")
       webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
@@ -57,7 +72,8 @@ internal object ReminderWebView {
   private fun blocked() = WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 }
 
-internal class ReminderWebActions(private val perform: (String) -> Unit) {
+internal class ReminderWebActions(private val perform: (String) -> Unit, private val presented: () -> Unit) {
+  @JavascriptInterface fun ready() = presented()
   @JavascriptInterface fun action(action: String) {
     if (action in setOf("open", "snooze", "dismiss")) perform(action)
   }

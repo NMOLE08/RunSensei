@@ -3,3 +3,13 @@
 html.overlay,html.overlay body{background:transparent}.overlay .notification{position:absolute;inset:146px 11px 24px;height:auto;min-height:0;width:auto;max-width:none;margin:0;border-radius:32px;padding:26px 18px 25px;background:#1a211c;border:1px solid #465140;box-shadow:0 22px 60px #0007}.overlay .alarm-time{font-size:55px;margin-top:13px}.overlay .alarm-title{font-size:27px;margin-top:18px}.overlay .coach-stage{height:258px;min-height:130px}.overlay .coach-image{max-height:260px}.overlay .coach-prompt{margin-bottom:18px}@media(max-height:650px){.overlay .notification{inset:48px 8px 16px;padding:16px 18px;min-height:0}.overlay .alarm-title{margin-top:14px}.overlay .coach-prompt{margin-bottom:14px}.overlay .coach-image{max-height:220px}}
 
 .app-symbol svg{height:14px;width:14px}
+
+:root { --gold:#dfeca7; --coral:#dfeca7; }
+body { background:radial-gradient(ellipse at 50% 45%,#85836a,#394738 52%,#192a20 100%); }
+.overlay .notification { background:radial-gradient(ellipse at 50% 45%,#747c61,#364937 58%,#243629 100%); border-color:#ffffff40; }
+.coach-static { background:center / contain no-repeat url('/art/moss.jpg'); mask:url('/art/moss-matte.png') center / contain no-repeat; mask-mode:luminance; width:100%; }
+html[data-coach=jett] .coach-static { background-image:url('/art/jett-portrait.png'); mask:none; }
+[hidden] { display:none!important; }
+.primary { background:linear-gradient(160deg,#f1f8cb,#c8dd91); border:1px solid #f7ffe788; }
+.secondary { background:linear-gradient(160deg,#ffffff22,#20352599); border-color:#ffffff49; }
+.coach-prompt { color:#f6f3e3; font-size:13px; }
