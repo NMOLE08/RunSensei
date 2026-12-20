@@ -4,7 +4,6 @@ import { AppText, Button, Card, PageHeader, Screen, SectionHeader } from '@/desi
 import { deleteLocalData } from '@/application/dataControls';
 import { expoLocalNotifications } from '@/services/reminders/expoNotifications';
 import { ReminderSettingsCard } from '@/features/reminders/ReminderSettingsCard';
-import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
 import { colors, spacing } from '@/design/tokens';
@@ -17,7 +16,7 @@ import { internalGpsDiagnosticsEnabled } from '@/config/internalGpsDiagnostics';
 import { exportGpsDiagnostics, gpsDiagnosticsEnabled, setGpsDiagnosticsEnabled } from '@/application/gpsDiagnostics';
 import { loadLatestTrackerSnapshot } from '@/application/workoutTracker';
 import { useTrackerUnits } from '@/features/tracker/useTrackerUnits';
-import { TORTO_NAME } from '@/config/productIdentity';
+import { TORTO_NAME, TORTO_VERSION } from '@/config/productIdentity';
 import { useSoundEffectsPreference } from '@/services/audio/useAppAudioPlayer';
 
 export default function SettingsScreen() {
@@ -75,7 +74,7 @@ export default function SettingsScreen() {
       {status && <Card><AppText accessibilityLiveRegion="polite">{status}</AppText></Card>}
       <Card>
         <AppText variant="title">App version</AppText>
-        <AppText>{Constants.expoConfig?.version ?? 'Unavailable'}</AppText>
+        <AppText>{TORTO_VERSION}</AppText>
         {channel && <AppText style={styles.description}>Update channel: {channel}</AppText>}
         <AppText variant="label">Running update</AppText>
         <AppText selectable variant="meta">{isEmbeddedLaunch ? 'Included with the app install' : updateId ?? 'Unavailable'}</AppText>
