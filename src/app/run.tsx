@@ -55,11 +55,11 @@ export default function RunScreen() {
       ? researchWorkoutReturnRoute({ ...checkIn, trackingSessionId: saved.session.id }) as Href
       : `/activity/${encodeURIComponent(saved.session.id)}` as Href);
   }, 'finishing');
-  const discard = () => Alert.alert('Discard this recording?', 'The run will not appear in local History.', [{ text: 'Keep recording', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { void run(async () => { await discardTracker(); router.replace('/'); }, 'discarding'); } }]);
+  const discard = () => Alert.alert('Discard this recording?', 'This activity won’t appear in History.', [{ text: 'Keep recording', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { void run(async () => { await discardTracker(); router.replace('/'); }, 'discarding'); } }]);
   const route = useLiveRoute(tracker && !tracker.timerOnly ? tracker.session : null, focused);
   const metrics = tracker ? liveRunMetrics(tracker, now) : null;
   if (tracker && metrics) {
-    return <MapWorkout key={tracker.session.id} metrics={metrics} units={units} timerOnly={tracker.timerOnly} operation={workingAction} segments={route} message={tracker.message} error={error}
+    return <MapWorkout key={tracker.session.id} mode={tracker.session.mode} metrics={metrics} units={units} timerOnly={tracker.timerOnly} operation={workingAction} segments={route} message={tracker.message} error={error}
       onPause={() => { void run(pauseTracker, 'pausing'); }} onResume={() => { void run(resumeTracker, 'resuming'); }} onFinish={() => { void finish(); }} onDiscard={discard} />;
   }
   if (params.direct === '1') {

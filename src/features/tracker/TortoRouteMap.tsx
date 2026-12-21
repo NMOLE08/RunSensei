@@ -1,7 +1,8 @@
+import { workoutMapStyle } from './workoutMapStyle';
 import Constants from 'expo-constants';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
+import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { useIsFocused } from 'expo-router';
 import { AppText } from '@/design/components';
 import { trackerColors as colors } from './trackerTheme';
@@ -16,6 +17,7 @@ export type TortoRouteMapProps = {
   light?: boolean;
   style?: StyleProp<ViewStyle>;
   routeColor?: string;
+  viewport?: { top: number; bottom: number; left: number; right: number; expanded: boolean };
 };
 
 const EMPTY_ROUTE: readonly (readonly TortoCoordinate[])[] = [];
@@ -40,16 +42,22 @@ function validPoint(point: TortoCoordinate): boolean {
     && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
 }
 
-export function TortoRouteMap({ segments = EMPTY_ROUTE, showUserLocation = false, light = false, style, routeColor = colors.accent }: TortoRouteMapProps) {
+export function TortoRouteMap({ segments = EMPTY_ROUTE, showUserLocation = false, light = false, viewport, style, routeColor = colors.accent }: TortoRouteMapProps) {
   if (Platform.OS === 'android' && !Constants.expoConfig?.extra?.androidMapsConfigured) {
-    return <View style={[styles.container, light && styles.paper, styles.unconfigured, style]}>
+    return <View style={[styles.container, light && styles.paper, styles.unconfigured, style, viewport && { paddingTop: viewport.top, paddingBottom: viewport.bottom }]}>
       <AppText style={[styles.statusText, light && styles.ink]}>Map unavailable in this Android build</AppText>
     </View>;
   }
-  return <ConfiguredRouteMap light={light} segments={segments} showUserLocation={showUserLocation} style={style} routeColor={routeColor} />;
+  return <ConfiguredRouteMap viewport={viewport} light={light} segments={segments} showUserLocation={showUserLocation} style={style} routeColor={routeColor} />;
 }
 
-function ConfiguredRouteMap({ light, segments, showUserLocation, style, routeColor }: Required<Pick<TortoRouteMapProps, 'light' | 'segments' | 'showUserLocation' | 'routeColor'>> & Pick<TortoRouteMapProps, 'style'>) {
+function ConfiguredRouteMap({ viewport, light, segments, showUserLocation, style, routeColor }: Required<Pick<TortoRouteMapProps, 'light' | 'segments' | 'showUserLocation' | 'routeColor'>> & Pick<TortoRouteMapProps, 'style' | 'viewport'>) {
+  const padding = useMemo(() => {
+    if (!viewport) return undefined;
+    const { top, bottom, left, right } = viewport;
+    return { top, bottom, left, right };
+  }, [viewport]);
+  const chipPosition = viewport && { top: viewport.top + 6, left: viewport.left + 12 };
   const focused = useIsFocused();
   const device = useCurrentMapLocation(showUserLocation && focused);
   const location = device.fix;
@@ -96,6 +104,9 @@ function ConfiguredRouteMap({ light, segments, showUserLocation, style, routeCol
     <View style={[styles.container, light && styles.paper, style]} onLayout={({ nativeEvent }) => setLaidOut(nativeEvent.layout.width > 0 && nativeEvent.layout.height > 0)}>
       <MapView
         ref={map}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+        customMapStyle={viewport ? workoutMapStyle : undefined}
+        mapPadding={padding}
         style={StyleSheet.absoluteFill}
         initialRegion={initialCenter ? { ...initialCenter, ...LOCATION_ZOOM } : WORLD_REGION}
         onMapReady={() => setMapReady(true)}
@@ -109,9 +120,14 @@ function ConfiguredRouteMap({ light, segments, showUserLocation, style, routeCol
         pitchEnabled={false}
       >
         {paths.map((coordinates, index) => coordinates.length > 1 && <Fragment key={index}>
-          <Polyline coordinates={coordinates} strokeColor="#242621" strokeWidth={9} lineCap="round" lineJoin="round" zIndex={1} />
+          <Polyline coordinates={coordinates} strokeColor={light ? '#FFFFFF' : '#242621'} strokeWidth={9} lineCap="round" lineJoin="round" zIndex={1} />
           <Polyline coordinates={coordinates} strokeColor={routeColor} strokeWidth={5} lineCap="round" lineJoin="round" zIndex={2} />
         </Fragment>)}
+        {viewport && firstPoint && (
+          <Marker coordinate={firstPoint} title="Start" anchor={{ x: 0.5, y: 0.5 }}>
+            <View style={styles.startDot} />
+          </Marker>
+        )}
         {location && <>
           <Circle center={location} radius={location.radiusMeters} strokeColor="#2f6fed99" strokeWidth={1} fillColor="#2f6fed30" />
           <Marker coordinate={location} title={locationLabel} anchor={{ x: 0.5, y: 0.5 }} zIndex={3}>
@@ -119,15 +135,15 @@ function ConfiguredRouteMap({ light, segments, showUserLocation, style, routeCol
           </Marker>
         </>}
       </MapView>
-      {showUserLocation && status !== 'ready' && (statusAction ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={status === 'services' ? 'Check device location again' : undefined} onPress={statusAction} disabled={device.permissionBusy} style={[styles.statusAction, light && styles.chip]}>
+      {!viewport?.expanded && showUserLocation && status !== 'ready' && (statusAction ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={status === 'services' ? 'Check device location again' : undefined} onPress={statusAction} disabled={device.permissionBusy} style={[styles.statusAction, light && styles.chip, chipPosition]}>
           <AppText style={[styles.statusText, light && styles.ink]}>{LOCATION_COPY[status]}</AppText>
         </Pressable>
-      ) : <View style={[styles.status, light && styles.chip]}><AppText accessibilityLiveRegion="polite" style={[styles.statusText, light && styles.ink]}>{LOCATION_COPY[status]}</AppText></View>)}
-      {location && (!light || status === 'ready') && <View pointerEvents="none" style={[styles.status, light && styles.chip]}>
+      ) : <View style={[styles.status, light && styles.chip, chipPosition]}><AppText accessibilityLiveRegion="polite" style={[styles.statusText, light && styles.ink]}>{LOCATION_COPY[status]}</AppText></View>)}
+      {!viewport?.expanded && location && (!viewport || location.emulated) && (!light || status === 'ready') && <View pointerEvents="none" style={[styles.status, light && styles.chip, chipPosition]}>
         <AppText style={[styles.statusText, light && styles.ink]}>{locationLabel} · ±{location.radiusMeters} m</AppText>
       </View>}
-      {location && <Pressable accessibilityRole="button" accessibilityLabel="Recenter map on current location" accessibilityHint="Keeps the map centered until you pan it" onPress={() => { centerOnLocation(location, 300); setFollowing(true); }} style={[styles.control, following && (light ? styles.tracking : styles.controlActive)]}>
+      {!viewport?.expanded && location && <Pressable accessibilityRole="button" accessibilityLabel="Recenter map on current location" accessibilityHint="Keeps the map centered until you pan it" onPress={() => { centerOnLocation(location, 300); setFollowing(true); }} style={[styles.control, viewport ? { bottom: viewport.bottom + 8, right: viewport.right + 16 } : following && (light ? styles.tracking : styles.controlActive)]}>
         <View style={[styles.recenterDot, light && styles.target]} />
       </Pressable>}
     </View>
@@ -135,6 +151,7 @@ function ConfiguredRouteMap({ light, segments, showUserLocation, style, routeCol
 }
 
 const styles = StyleSheet.create({
+  startDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#221F1C', borderWidth: 2, borderColor: '#FFFFFF' },
   paper: { backgroundColor: '#F6F2EC' },
   ink: { color: '#241F1B', fontWeight: '600' },
   chip: { backgroundColor: '#FFFFFF', top: 12, bottom: undefined, elevation: 3 },

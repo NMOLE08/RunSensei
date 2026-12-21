@@ -16,12 +16,14 @@ type SplitSlot = {
   distanceMeters?: number;
 };
 
-export const WorkoutSplitStrip = memo(function WorkoutSplitStrip({ metrics, timerOnly, updating, units }: {
+export const WorkoutSplitStrip = memo(function WorkoutSplitStrip({ metrics, timerOnly, updating, units, light = false }: {
+  light?: boolean;
   metrics: LiveRunMetrics;
   timerOnly: boolean;
   updating: boolean;
   units: UnitSystem;
 }) {
+  const styles = light ? lightStyles : defaultStyles;
   if (timerOnly) return null;
   const completed = recentCompletedSplits(metrics.completedKmSplits);
   if (completed === null) return null;
@@ -30,15 +32,15 @@ export const WorkoutSplitStrip = memo(function WorkoutSplitStrip({ metrics, time
   const currentKm = partial?.kilometre ?? (completed.at(-1)?.kilometre ?? 0) + 1;
   const currentPace = updating ? null : currentSplitPaceSecondsPerKm(metrics);
   const slots: SplitSlot[] = [
-    ...completed.slice(-2).map((split): SplitSlot => ({
+    ...completed.slice(light ? -3 : -2).map((split): SplitSlot => ({
       kilometre: split.kilometre,
       kind: 'complete',
       pace: split.paceSecPerKm,
       hasGap: split.gpsCoverage === 'gaps',
     })),
     { kilometre: currentKm, kind: 'current', pace: currentPace, distanceMeters: partial?.distanceMeters, hasGap: partial?.gpsCoverage === 'gaps' },
-    { kilometre: currentKm + 1, kind: 'next', pace: null },
   ];
+  if (!light || completed.length === 0) slots.push({ kilometre: currentKm + 1, kind: 'next', pace: null });
   if (completed.length === 0) slots.push({ kilometre: currentKm + 2, kind: 'next', pace: null });
   const fastest = Math.min(...slots.map(slot => slot.pace ?? Infinity));
 
@@ -51,7 +53,7 @@ export const WorkoutSplitStrip = memo(function WorkoutSplitStrip({ metrics, time
       {slots.map(slot => {
         const current = slot.kind === 'current';
         const pace = formatTrackerPace(slot.pace, units);
-        const height = slot.pace === null ? 9 : Math.max(16, Math.round(56 * fastest / slot.pace));
+        const height = slot.pace === null ? 9 : Math.max(16, Math.round((light ? 84 : 56) * fastest / slot.pace));
         const progress = Math.round(Math.max(0, Math.min(1000, slot.distanceMeters ?? 0)));
         const label = `Kilometre ${slot.kilometre}, ${slot.kind === 'next' ? 'upcoming' : current ? `in progress, ${progress} metres recorded` : 'completed'}, ${slot.pace === null ? 'pace unavailable' : `${pace} ${paceUnit(units)}`}${slot.hasGap ? ', GPS gap' : ''}`;
         return <View key={slot.kilometre} accessible accessibilityLabel={label} style={styles.column}>
@@ -68,7 +70,7 @@ export const WorkoutSplitStrip = memo(function WorkoutSplitStrip({ metrics, time
   </View>;
 });
 
-const styles = StyleSheet.create({
+const defaultStyles = StyleSheet.create({
   strip: { gap: 9 },
   heading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   title: { color: c.text, fontSize: 15, fontWeight: '800', flexShrink: 1 },
@@ -86,4 +88,22 @@ const styles = StyleSheet.create({
   currentMarker: { backgroundColor: c.accentSoft },
   kilometre: { color: c.muted, fontSize: 10, textAlign: 'center' },
   gapNote: { color: c.warning, fontSize: 11 },
+});
+
+const lightStyles = StyleSheet.create({
+  ...defaultStyles,
+  title: { ...defaultStyles.title, fontSize: 18, color: '#221F1C', fontWeight: '700' },
+  unit: { ...defaultStyles.unit, color: '#655F59' },
+  pace: { ...defaultStyles.pace, color: '#221F1C', fontSize: 15 },
+  currentPace: { color: '#C5420B' },
+  chart: { ...defaultStyles.chart, gap: 14 },
+  track: { ...defaultStyles.track, height: 84 },
+  bar: { borderRadius: 10, backgroundColor: '#EDE6DE' },
+  complete: { backgroundColor: '#DDD1C4' },
+  current: { backgroundColor: '#FF5B0A' },
+  marker: { height: 0 },
+  currentMarker: { backgroundColor: 'transparent' },
+  kilometre: { ...defaultStyles.kilometre, fontSize: 13, color: '#655F59' },
+  gap: { borderColor: '#A95B04', borderWidth: 1 },
+  gapNote: { ...defaultStyles.gapNote, color: '#864508' },
 });
