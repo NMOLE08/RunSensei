@@ -135,8 +135,8 @@ const s = StyleSheet.create({
     height: 140,
     alignSelf: 'flex-end',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 10,
+    justifyContent: 'center',
+    marginRight: 6,
   },
   oval: {
     position: 'absolute',
@@ -148,7 +148,7 @@ const s = StyleSheet.create({
   oval1: { width: 190, height: 242, right: -72, bottom: -74 },
   oval2: { width: 150, height: 194, right: -52, bottom: -50 },
   oval3: { width: 110, height: 146, right: -32, bottom: -26 },
-  coach: { width: 100, height: 124, zIndex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  coach: { width: 94, height: 116, zIndex: 1 },
   segment: {
     marginHorizontal: 16,
     marginBottom: 16,

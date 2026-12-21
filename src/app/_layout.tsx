@@ -44,6 +44,7 @@ function RootLayout() {
         <Stack.Screen name="integrations/strava" options={{ title: 'Connected apps' }} />
         <Stack.Screen name="log/[sessionId]" options={{ title: 'Record activity' }} />
         <Stack.Screen name="onboarding/[step]" options={{ headerShown: false, statusBarStyle: 'dark', contentStyle: {backgroundColor: '#FCFAF6'} }} />
+        <Stack.Screen name="replay-onboarding" options={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#FCFAF6' } }} />
         <Stack.Screen name="settings" options={{ ...accountHeader, title: 'Settings' }} />
         <Stack.Screen name="auth" options={{ headerShown: false, statusBarStyle: 'dark' }} />
         <Stack.Screen name="profile" options={{ ...accountHeader, title: 'Profile' }} />

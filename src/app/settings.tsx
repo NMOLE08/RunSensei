@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { getLocalAccount } from '@/application/localAccount';
 import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
-import { coachMotionAssets } from '@/features/coaches/coachMotionAssets';
+import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import { Group, Row, Rule, Toggle, Note } from '@/features/settings/SettingsKit';
 import { SettingsTop, Units } from '@/features/settings/SettingsTop';
 import { deleteLocalData } from '@/application/dataControls';
@@ -64,11 +64,14 @@ export default function SettingsScreen() {
         <SettingsTop
           name={(profile && profile.id === id && profile.name) || 'Runner'}
           email={auth.user?.email ?? ''}
-          coach={coach && <Image source={coachMotionAssets[coach].opening.last} style={StyleSheet.absoluteFill} resizeMode="contain" />}
+          coach={coach && <CoachRiveAnimation coach={coach} kind="opening" playOnce />}
           onProfile={() => router.push('/profile' as Href)}
         />
 
         <Group title="Preferences">
+          <Row label="Replay onboarding" detail="Try every step without changing your profile or plan."
+            onPress={() => router.push('/replay-onboarding' as Href)} />
+          <Rule />
           <Row label="Sound effects" detail="Coach sounds and in-app effects" right={
             <Toggle label="Sound effects" value={soundEffects.enabled} disabled={soundEffects.status !== 'ready'}
               onChange={() => { void soundEffects.setEnabled(!soundEffects.enabled); }} />

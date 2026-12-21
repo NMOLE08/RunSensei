@@ -31,6 +31,22 @@ export function AppText({ variant = 'body', style, ...rest }: TextProps & { vari
   return <Text {...rest} style={[styles.text, styles[variant], style]} />;
 }
 
+export function ExitPreviewButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Discards your preview answers and returns to Settings"
+      hitSlop={8}
+      onPress={onPress}
+      style={({ pressed }) => [styles.exitButton, pressed && styles.exitButtonPressed]}
+    >
+      <Text adjustsFontSizeToFit numberOfLines={1} style={styles.exitButtonText}>
+        Exit preview
+      </Text>
+    </Pressable>
+  );
+}
+
 export function Card({ style, children }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
@@ -281,6 +297,20 @@ export function Toggle({ label, selected, onPress }: { label: string; selected: 
 }
 
 const styles = StyleSheet.create({
+  exitButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  exitButtonPressed: {
+    opacity: 0.6,
+  },
+  exitButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.activeDeep,
+  },
   text: {
     color: colors.ink,
     fontSize: 15,

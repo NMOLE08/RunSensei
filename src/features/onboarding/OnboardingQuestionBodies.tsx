@@ -401,8 +401,7 @@ function Running({
         />
         <Card>
           <AppText style={styles.note}>
-            These answers are saved for future effort guidance. Torto does not calculate a pace target from them
-            today.
+            These answers help describe how running feels for you. Torto doesn’t use them to set a target pace.
           </AppText>
         </Card>
       </>

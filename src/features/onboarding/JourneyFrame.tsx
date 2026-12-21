@@ -13,7 +13,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Button } from './JourneyKit';
+import { Button, ExitPreviewButton } from './JourneyKit';
 
 type Props = PropsWithChildren<{
   title: string;
@@ -23,6 +23,7 @@ type Props = PropsWithChildren<{
   total: number;
   aside?: ReactNode;
   onBack?: () => void;
+  onExitPreview?: () => void;
   busy?: boolean;
   onContinue?: () => void;
   continueLabel?: string;
@@ -46,6 +47,7 @@ export function JourneyFrame({
   total,
   aside,
   onBack,
+  onExitPreview,
   busy,
   onContinue,
   continueLabel,
@@ -129,6 +131,7 @@ export function JourneyFrame({
           <Text style={styles.counter} importantForAccessibility="no">
             {current} / {steps}
           </Text>
+          {onExitPreview && <ExitPreviewButton onPress={onExitPreview} />}
         </View>
 
         <Animated.View

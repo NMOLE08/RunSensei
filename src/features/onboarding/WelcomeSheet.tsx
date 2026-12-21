@@ -1,23 +1,25 @@
 import type { ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button } from './JourneyKit';
+import { Button, ExitPreviewButton } from './JourneyKit';
 
 export function WelcomeSheet({
   coach,
   name,
   onHome,
   onProfile,
+  onExitPreview,
 }: {
   coach: ReactNode;
   name: string;
   onHome: () => void;
   onProfile: () => void;
+  onExitPreview?: () => void;
 }) {
   return (
     <Modal
       animationType="fade"
-      onRequestClose={onHome}
+      onRequestClose={onExitPreview ?? onHome}
       presentationStyle="overFullScreen"
       statusBarTranslucent
       transparent
@@ -29,7 +31,7 @@ export function WelcomeSheet({
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >
-          <View accessibilityViewIsModal onAccessibilityEscape={onHome} style={styles.dialog}>
+          <View accessibilityViewIsModal onAccessibilityEscape={onExitPreview ?? onHome} style={styles.dialog}>
             <View style={styles.hero}>
               <View pointerEvents="none" style={styles.glowTop} />
               <View pointerEvents="none" style={styles.glowBottom} />
@@ -49,13 +51,16 @@ export function WelcomeSheet({
                 You’re on the team.
               </Text>
               <Text style={styles.body}>
-                {name} is your coach. You can add more training details now or anytime in Profile.
+                {onExitPreview
+                  ? `${name} is your coach for this preview. Your answers won’t be saved.`
+                  : `${name} is your coach. You can add more training details now or anytime in Profile.`}
               </Text>
             </View>
 
             <View style={styles.actions}>
-              <Button label="Go to Home" onPress={onHome} tone="primary" />
+              <Button label={onExitPreview ? 'Preview the app tour' : 'Go to Home'} onPress={onHome} tone="primary" />
               <Button label="Add training details" onPress={onProfile} tone="quiet" />
+              {onExitPreview && <ExitPreviewButton onPress={onExitPreview} />}
             </View>
           </View>
         </ScrollView>

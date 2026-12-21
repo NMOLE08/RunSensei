@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { router, usePathname } from 'expo-router';
 import { getItemAsync, setItemAsync } from 'expo-secure-store';
 import { useEffect, useState } from 'react';
@@ -44,7 +45,6 @@ export async function queueNewUserTour(ownerId: string) {
 
 export function NewUserTour({ ownerId }: { ownerId: string }) {
   const pathname = usePathname();
-  const insets = useSafeAreaInsets();
   const [pending, setPending] = useState(false);
   const [selectedStep, setSelectedStep] = useState<number | null>(null);
   const index = selectedStep ?? (pending && pathname === '/' ? 0 : null);
@@ -79,51 +79,81 @@ export function NewUserTour({ ownerId }: { ownerId: string }) {
 
   if (index === null) return null;
 
+  return (
+    <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={() => finish('skipped')}>
+      <TourPanel index={index} goTo={goTo} finish={finish} />
+    </Modal>
+  );
+}
+
+// Preview the same tour cards without visiting live tabs or setting the account’s tour flag.
+export function ReplayTour({ onExit }: { onExit: () => void }) {
+  const [index, setIndex] = useState(0);
+  return <TourPanel index={index} goTo={setIndex} finish={onExit} preview />;
+}
+
+function TourPanel({
+  index,
+  goTo,
+  finish,
+  preview = false,
+}: {
+  index: number;
+  goTo: (step: number) => void;
+  finish: (outcome: 'completed' | 'skipped') => void;
+  preview?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
   const step = steps[index];
   const last = index === steps.length - 1;
   return (
-    <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={() => finish('skipped')}>
-      <View style={[styles.overlay, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + 88 }]}>
-        <View style={styles.panel} accessibilityViewIsModal>
-          <ScrollView bounces={false} contentContainerStyle={styles.content}>
-            <AppText variant="meta" style={styles.eyebrow}>
-              {step.title} · {index + 1} OF {steps.length}
-            </AppText>
-            <AppText variant="title" accessibilityLiveRegion="polite">
-              {step.heading}
-            </AppText>
-            <AppText style={styles.copy}>{step.copy}</AppText>
-            <View style={styles.sections}>
-              {steps.map((item, position) => (
-                <Pressable
-                  key={item.path}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: position === index }}
-                  onPress={() => goTo(position)}
-                  style={[styles.section, position === index && styles.selectedSection]}
-                >
-                  <AppText style={[styles.sectionText, position === index && styles.selectedSectionText]}>
-                    {item.title}
-                  </AppText>
-                </Pressable>
-              ))}
-            </View>
-            <View style={styles.actions}>
-              <Pressable accessibilityRole="button" onPress={() => finish('skipped')} style={styles.skip}>
-                <AppText style={styles.actionText}>Skip tour</AppText>
-              </Pressable>
+    <View
+      style={[
+        styles.overlay,
+        { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + (preview ? spacing.sm : 88) },
+        preview && styles.preview,
+      ]}
+    >
+      {preview && <StatusBar style="dark" />}
+      <View style={styles.panel} accessibilityViewIsModal>
+        <ScrollView bounces={false} contentContainerStyle={styles.content}>
+          <AppText variant="meta" style={styles.eyebrow}>
+            {step.title} · {index + 1} OF {steps.length}
+          </AppText>
+          <AppText variant="title" accessibilityLiveRegion="polite">
+            {step.heading}
+          </AppText>
+          <AppText style={styles.copy}>{step.copy}</AppText>
+          <View style={styles.sections}>
+            {steps.map((item, position) => (
               <Pressable
+                key={item.path}
                 accessibilityRole="button"
-                onPress={() => (last ? finish('completed') : goTo(index + 1))}
-                style={styles.next}
+                accessibilityState={{ selected: position === index }}
+                onPress={() => goTo(position)}
+                style={[styles.section, position === index && styles.selectedSection]}
               >
-                <AppText style={styles.nextText}>{last ? 'Done' : 'Next →'}</AppText>
+                <AppText style={[styles.sectionText, position === index && styles.selectedSectionText]}>
+                  {item.title}
+                </AppText>
               </Pressable>
-            </View>
-          </ScrollView>
-        </View>
+            ))}
+          </View>
+          <View style={styles.actions}>
+            <Pressable accessibilityRole="button" onPress={() => finish('skipped')} style={styles.skip}>
+              <AppText style={styles.actionText}>{preview ? 'Exit preview' : 'Skip tour'}</AppText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => (last ? finish('completed') : goTo(index + 1))}
+              style={styles.next}
+            >
+              <AppText style={styles.nextText}>{last ? 'Done' : 'Next →'}</AppText>
+            </Pressable>
+          </View>
+        </ScrollView>
       </View>
-    </Modal>
+    </View>
   );
 }
 
@@ -135,6 +165,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     backgroundColor: 'rgba(39,29,20,0.32)',
   },
+  preview: { justifyContent: 'center', backgroundColor: '#FCFAF6' },
   panel: {
     width: '100%',
     maxWidth: 440,
