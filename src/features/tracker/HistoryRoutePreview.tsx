@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { getTrackerOwnerId } from '@/application/trackerIdentity';
 import { openAppDatabase } from '@/data/expoSqliteDatabase';
 import { readArchivedActivity } from '@/services/account/accountActivityArchive';
-import { trackerColors as t } from './trackerTheme';
 
 let activeArchiveReads = 0;
 const archiveWaiters: (() => void)[] = [];
@@ -56,7 +55,7 @@ export function HistoryRoutePreview({ id, storage, metricVersion, enabled }: { i
     const cosine = Math.max(0.01, Math.cos((minLat + maxLat) * Math.PI / 360));
     const previewWidth = width;
     const widthSpan = (maxLon - minLon) * cosine, height = maxLat - minLat;
-    const scale = Math.min(Math.max(1, previewWidth - 40) / (widthSpan || 1e-9), 76 / (height || 1e-9));
+    const scale = Math.min(Math.max(1, previewWidth - 24) / (widthSpan || 1e-9), 76 / (height || 1e-9));
     const x = (p: Point) => previewWidth / 2 + ((p.longitude - (minLon + maxLon) / 2) * cosine * scale);
     const y = (p: Point) => 48 - ((p.latitude - (minLat + maxLat) / 2) * scale);
     return usable.flatMap(path => {
@@ -73,7 +72,7 @@ export function HistoryRoutePreview({ id, storage, metricVersion, enabled }: { i
   return <View accessible accessibilityLabel="Recorded route preview" style={styles.preview} onLayout={event => setWidth(event.nativeEvent.layout.width)}><View style={[styles.drawing, { width }]}>{lines.map((line, i) => <View key={i} style={[styles.line, line]} />)}</View></View>;
 }
 const styles = StyleSheet.create({
-  preview: { height: 112, backgroundColor: t.surfaceRaised, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  preview: { width: 94, height: 96, backgroundColor: '#FFF3E6', borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   drawing: { height: 96 },
-  line: { position: 'absolute', height: 3, backgroundColor: t.accent, borderRadius: 2 },
+  line: { position: 'absolute', height: 3, backgroundColor: '#ED5912', borderRadius: 2 },
 });

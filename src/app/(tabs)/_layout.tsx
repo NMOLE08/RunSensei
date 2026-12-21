@@ -22,7 +22,8 @@ const mainTabs = [
 
 export default function TabLayout() {
   const pathname = usePathname();
-  const lightHeader = pathname === '/tracker' || pathname === '/plan';
+  const historyActive = trackerOnly && pathname === '/history';
+  const lightHeader = historyActive || pathname === '/tracker' || pathname === '/plan';
   const lightTabs = pathname === '/' || lightHeader;
   useEffect(() => {
     const tab = mainTabs.find(([path]) => path === pathname)?.[1];
@@ -32,7 +33,7 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.shell, lightTabs && styles.homeShell]}>
-      {pathname === '/plan' && <StatusBar style="dark" />}
+      {(historyActive || pathname === '/plan') && <StatusBar style="dark" />}
       <Tabs screenOptions={{
       sceneStyle: { backgroundColor: colors.canvas },
       headerShadowVisible: false,
