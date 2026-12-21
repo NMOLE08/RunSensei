@@ -20,7 +20,8 @@ const mainTabs = [
 
 export default function TabLayout() {
   const pathname = usePathname();
-  const homeActive = pathname === '/';
+  const trackerActive = pathname === '/tracker';
+  const lightTabs = pathname === '/' || trackerActive;
   useEffect(() => {
     const tab = mainTabs.find(([path]) => path === pathname)?.[1];
     if (tab) trackEvent('main_tab_viewed', { tab });
@@ -30,19 +31,19 @@ export default function TabLayout() {
   const [iconTrigger, setIconTrigger] = useState<Record<'index' | 'tracker' | 'plan' | 'history', number>>({ index: 0, tracker: 0, plan: 0, history: 0 });
   const animateTab = (name: 'index' | 'tracker' | 'plan' | 'history') => () => setIconTrigger((current) => ({ ...current, [name]: current[name] + 1 }));
   return (
-    <View style={[styles.shell, homeActive && styles.homeShell]}><Tabs screenOptions={{
+    <View style={[styles.shell, lightTabs && styles.homeShell]}><Tabs screenOptions={{
       sceneStyle: { backgroundColor: colors.canvas },
       headerShadowVisible: false,
       tabBarHideOnKeyboard: true,
       headerStyle: { backgroundColor: colors.canvas },
-      headerBackground: () => <View style={styles.header} />,
-      headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontSize: 26, fontWeight: '800' },
-      tabBarActiveTintColor: homeActive ? '#BB400C' : glass.accent,
-      tabBarInactiveTintColor: homeActive ? '#68635D' : colors.mutedInk,
+      headerBackground: () => <View style={[styles.header, trackerActive && styles.homeShell]} />,
+      headerTitleStyle: { color: trackerActive ? '#241F1B' : colors.ink, fontFamily: trackerActive ? undefined : fontFamily.body, fontSize: 26, fontWeight: '800' },
+      tabBarActiveTintColor: lightTabs ? '#BB400C' : glass.accent,
+      tabBarInactiveTintColor: lightTabs ? '#68635D' : colors.mutedInk,
       tabBarLabelStyle: { fontFamily: fontFamily.body, fontSize: 12, fontWeight: '700', marginTop: 1 },
-      tabBarStyle: [styles.tabs, { marginBottom: insets.bottom + 4 }], tabBarBackground: () => <View pointerEvents="none" style={[styles.tabGlass, homeActive && styles.homeTabs]} />,
+      tabBarStyle: [styles.tabs, { marginBottom: insets.bottom + 4 }], tabBarBackground: () => <View pointerEvents="none" style={[styles.tabGlass, lightTabs && styles.homeTabs]} />,
       headerRightContainerStyle: { paddingRight: 16 },
-      headerRight: () => <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}><Link href={'/profile' as Href} asChild><Pressable accessibilityLabel="Open profile" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: glass.surface, borderWidth: 1, borderColor: glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AnimatedIcon name="profile" size={25} /></Pressable></Link><Link href="/settings" asChild><Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: glass.surface, borderWidth: 1, borderColor: glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AppText style={{ fontSize: 21 }}>⚙</AppText></Pressable></Link></View>,
+      headerRight: () => <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}><Link href={'/profile' as Href} asChild><Pressable accessibilityLabel="Open profile" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: trackerActive ? '#FFFFFF' : glass.surface, borderWidth: 1, borderColor: trackerActive ? '#E8E3DD' : glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AnimatedIcon name="profile" size={25} /></Pressable></Link><Link href="/settings" asChild><Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: trackerActive ? '#FFFFFF' : glass.surface, borderWidth: 1, borderColor: trackerActive ? '#E8E3DD' : glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AppText style={[{ fontSize: 21 }, trackerActive && { color: '#241F1B' }]}>⚙</AppText></Pressable></Link></View>,
       headerTitleAlign: 'left',
     }}>
       <Tabs.Screen name="index" listeners={{ tabPress: animateTab('index') }} options={{ title: trackerOnly ? 'Home' : 'Today', headerShown: !trackerOnly, tabBarIcon: ({ focused }) => <AnimatedIcon name="home" active={focused} trigger={iconTrigger.index} /> }} />

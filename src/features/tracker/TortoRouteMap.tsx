@@ -13,6 +13,7 @@ export type TortoCoordinate = { latitude: number; longitude: number };
 export type TortoRouteMapProps = {
   segments?: readonly (readonly TortoCoordinate[])[];
   showUserLocation?: boolean;
+  light?: boolean;
   style?: StyleProp<ViewStyle>;
   routeColor?: string;
 };
@@ -39,16 +40,16 @@ function validPoint(point: TortoCoordinate): boolean {
     && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180;
 }
 
-export function TortoRouteMap({ segments = EMPTY_ROUTE, showUserLocation = false, style, routeColor = colors.accent }: TortoRouteMapProps) {
+export function TortoRouteMap({ segments = EMPTY_ROUTE, showUserLocation = false, light = false, style, routeColor = colors.accent }: TortoRouteMapProps) {
   if (Platform.OS === 'android' && !Constants.expoConfig?.extra?.androidMapsConfigured) {
-    return <View style={[styles.container, styles.unconfigured, style]}>
-      <AppText style={styles.statusText}>Map unavailable in this Android build</AppText>
+    return <View style={[styles.container, light && styles.paper, styles.unconfigured, style]}>
+      <AppText style={[styles.statusText, light && styles.ink]}>Map unavailable in this Android build</AppText>
     </View>;
   }
-  return <ConfiguredRouteMap segments={segments} showUserLocation={showUserLocation} style={style} routeColor={routeColor} />;
+  return <ConfiguredRouteMap light={light} segments={segments} showUserLocation={showUserLocation} style={style} routeColor={routeColor} />;
 }
 
-function ConfiguredRouteMap({ segments, showUserLocation, style, routeColor }: Required<Pick<TortoRouteMapProps, 'segments' | 'showUserLocation' | 'routeColor'>> & Pick<TortoRouteMapProps, 'style'>) {
+function ConfiguredRouteMap({ light, segments, showUserLocation, style, routeColor }: Required<Pick<TortoRouteMapProps, 'light' | 'segments' | 'showUserLocation' | 'routeColor'>> & Pick<TortoRouteMapProps, 'style'>) {
   const focused = useIsFocused();
   const device = useCurrentMapLocation(showUserLocation && focused);
   const location = device.fix;
@@ -92,7 +93,7 @@ function ConfiguredRouteMap({ segments, showUserLocation, style, routeColor }: R
     : status === 'services' || status === 'lost' || status === 'unavailable' ? device.retry : undefined;
 
   return (
-    <View style={[styles.container, style]} onLayout={({ nativeEvent }) => setLaidOut(nativeEvent.layout.width > 0 && nativeEvent.layout.height > 0)}>
+    <View style={[styles.container, light && styles.paper, style]} onLayout={({ nativeEvent }) => setLaidOut(nativeEvent.layout.width > 0 && nativeEvent.layout.height > 0)}>
       <MapView
         ref={map}
         style={StyleSheet.absoluteFill}
@@ -101,6 +102,8 @@ function ConfiguredRouteMap({ segments, showUserLocation, style, routeColor }: R
         onPanDrag={() => setFollowing(false)}
         showsMyLocationButton={false}
         toolbarEnabled={false}
+        userInterfaceStyle={light ? 'light' : undefined}
+        loadingBackgroundColor={light ? '#F6F2EC' : undefined}
         loadingEnabled
         rotateEnabled={false}
         pitchEnabled={false}
@@ -117,21 +120,26 @@ function ConfiguredRouteMap({ segments, showUserLocation, style, routeColor }: R
         </>}
       </MapView>
       {showUserLocation && status !== 'ready' && (statusAction ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={status === 'services' ? 'Check device location again' : undefined} onPress={statusAction} disabled={device.permissionBusy} style={styles.statusAction}>
-          <AppText style={styles.statusText}>{LOCATION_COPY[status]}</AppText>
+        <Pressable accessibilityRole="button" accessibilityLabel={status === 'services' ? 'Check device location again' : undefined} onPress={statusAction} disabled={device.permissionBusy} style={[styles.statusAction, light && styles.chip]}>
+          <AppText style={[styles.statusText, light && styles.ink]}>{LOCATION_COPY[status]}</AppText>
         </Pressable>
-      ) : <View style={styles.status}><AppText accessibilityLiveRegion="polite" style={styles.statusText}>{LOCATION_COPY[status]}</AppText></View>)}
-      {location && <View pointerEvents="none" style={styles.status}>
-        <AppText style={styles.statusText}>{locationLabel} · ±{location.radiusMeters} m</AppText>
+      ) : <View style={[styles.status, light && styles.chip]}><AppText accessibilityLiveRegion="polite" style={[styles.statusText, light && styles.ink]}>{LOCATION_COPY[status]}</AppText></View>)}
+      {location && (!light || status === 'ready') && <View pointerEvents="none" style={[styles.status, light && styles.chip]}>
+        <AppText style={[styles.statusText, light && styles.ink]}>{locationLabel} · ±{location.radiusMeters} m</AppText>
       </View>}
-      {location && <Pressable accessibilityRole="button" accessibilityLabel="Recenter map on current location" accessibilityHint="Keeps the map centered until you pan it" onPress={() => { centerOnLocation(location, 300); setFollowing(true); }} style={[styles.control, following && styles.controlActive]}>
-        <View style={styles.recenterDot} />
+      {location && <Pressable accessibilityRole="button" accessibilityLabel="Recenter map on current location" accessibilityHint="Keeps the map centered until you pan it" onPress={() => { centerOnLocation(location, 300); setFollowing(true); }} style={[styles.control, following && (light ? styles.tracking : styles.controlActive)]}>
+        <View style={[styles.recenterDot, light && styles.target]} />
       </Pressable>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  paper: { backgroundColor: '#F6F2EC' },
+  ink: { color: '#241F1B', fontWeight: '600' },
+  chip: { backgroundColor: '#FFFFFF', top: 12, bottom: undefined, elevation: 3 },
+  tracking: { backgroundColor: '#FFE6D4' },
+  target: { borderColor: '#BB400C' },
   unconfigured: { alignItems: 'center', justifyContent: 'center' },
   container: { width: '100%', height: '100%', overflow: 'hidden', backgroundColor: colors.surface },
   status: { position: 'absolute', bottom: 32, left: 12, alignItems: 'flex-start', maxWidth: '80%', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: colors.background },
