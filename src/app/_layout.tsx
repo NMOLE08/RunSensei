@@ -46,7 +46,12 @@ function RootLayout() {
         <Stack.Screen name="onboarding/[step]" options={{ title: 'Onboarding' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="auth" options={{ headerShown: false, statusBarStyle: 'dark' }} />
-        <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+        <Stack.Screen name="profile" options={{
+          title: 'Profile', headerTintColor: '#B74108', statusBarStyle: 'dark',
+          headerStyle: { backgroundColor: '#FCFAF6' },
+          headerBackground: () => <View style={{ flex: 1, backgroundColor: '#FCFAF6' }} />,
+          headerTitleStyle: { color: '#241F1B', fontWeight: '700', fontSize: 22 },
+        }} />
         <Stack.Screen name="plan-review" options={{ title: 'Plan review' }} />
         <Stack.Screen name="developer/training-lab" options={{ title: 'Training Lab' }} />
         <Stack.Screen name="developer/plan-generation-lab" options={{ title: 'Plan Generation Lab' }} />

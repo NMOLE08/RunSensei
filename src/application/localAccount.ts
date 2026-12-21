@@ -3,6 +3,17 @@ import { migrate } from '@/data/migrations';
 import { syncNativeReminderOwner } from '@/services/reminders/nativeBridge';
 import { TrainingRepository } from '@/data/repositories';
 
+// Refresh the sign-in identity without replacing the runner's saved profile.
+export async function refreshLocalAccount(value: { id: string; email: string; displayName: string | null }): Promise<void> {
+  const database = await openAppDatabase();
+  await migrate(database, new Date().toISOString());
+  await database.run(
+    'INSERT INTO local_accounts (id, email, display_name, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email',
+    [value.id, value.email, value.displayName, new Date().toISOString()],
+  );
+  await new TrainingRepository(database).setAppSetting('active_account_id', value.id);
+}
+
 export async function saveLocalAccount(value: { id: string; email: string; displayName: string | null; phone: string | null; dateOfBirth: string | null }): Promise<void> { const database = await openAppDatabase(); await migrate(database, new Date().toISOString()); const repository = new TrainingRepository(database); await repository.saveLocalAccount({ ...value, createdAt: new Date().toISOString() }); await repository.setAppSetting('active_account_id', value.id); }
 export async function getLocalAccount(id: string) { const database = await openAppDatabase(); await migrate(database, new Date().toISOString()); return new TrainingRepository(database).getLocalAccount(id); }
 

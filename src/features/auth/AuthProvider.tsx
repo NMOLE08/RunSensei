@@ -2,7 +2,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import * as Linking from 'expo-linking';
 import type { Session, User } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
-import { clearActiveAccount, getPersistedActiveAccountId, purgeLegacyPlaintextSessionTokens, saveLocalAccount } from '@/application/localAccount';
+import { clearActiveAccount, getPersistedActiveAccountId, purgeLegacyPlaintextSessionTokens, refreshLocalAccount } from '@/application/localAccount';
 import { bootstrapAccount, type RemoteOnboardingProgress } from '@/services/account/onboardingProgress';
 import { cacheOnboardingState, readCachedOnboardingState } from '@/services/account/accountStateCache';
 import { completeAuthRedirect, supabase } from '@/services/auth/supabase';
@@ -14,7 +14,7 @@ export type AuthStatus = 'initializing' | 'signed_out' | 'ready' | 'network_erro
 type AuthContextValue = { status: AuthStatus; user: User | null; onboarding: RemoteOnboardingProgress | null; offline: boolean; error: string | null; cloudBackupError: string | null; retry: () => Promise<void>; continueOffline: () => void; signOut: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const localAccount = (user: User) => ({ id: user.id, email: user.email ?? '', displayName: typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : typeof user.user_metadata?.name === 'string' ? user.user_metadata.name : null, phone: null, dateOfBirth: null });
+const localAccount = (user: User) => ({ id: user.id, email: user.email ?? '', displayName: typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : typeof user.user_metadata?.name === 'string' ? user.user_metadata.name : null });
 export function resolveTransitionOwnerId(blockedOwnerId: string | null, visibleOwnerId: string | null, persistedOwnerId: string | null): string | null { return blockedOwnerId ?? visibleOwnerId ?? persistedOwnerId; }
 export async function preparePersistedAccountExit(
   blockedOwnerId: string | null,
@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         catch (caught) { blockAccountTransition(previousOwnerId, caught); return; }
       }
       transitionOwnerRef.current = null;
-      await saveLocalAccount(localAccount(currentUser));
+      await refreshLocalAccount(localAccount(currentUser));
       setUser(currentUser);
       try {
         const remote = await bootstrapAccount(currentUser);

@@ -1,32 +1,130 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { AppText, Button, Card, Field, PageHeader, Screen } from '@/design/components';
-import { colors } from '@/design/tokens';
-import { getLocalAccount, saveLocalAccount } from '@/application/localAccount';
-import { supabase } from '@/services/auth/supabase';
-import { updateRemoteDisplayName } from '@/services/account/onboardingProgress';
-import { trainingProfileEntryPath } from '@/features/onboarding/onboardingNavigation';
 import { router, type Href } from 'expo-router';
-
-const formatDate = (value: string) => { const digits = value.replace(/\D/g, '').slice(0, 8); return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)].filter(Boolean).join('-'); };
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { getLocalAccount, saveLocalAccount } from '@/application/localAccount';
+import { isDateOnly } from '@/domain/calendar/dateOnly';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { localDateOnly } from '@/features/execution/viewModel';
+import { trainingProfileEntryPath } from '@/features/onboarding/onboardingNavigation';
+import { PersonalDetails, type Details } from '@/features/profile/PersonalDetails';
+import { RunnerPass } from '@/features/profile/RunnerPass';
+import { formatBirthInput, initialsFor, profileTotals } from '@/features/profile/profilePresentation';
+import { distanceUnit, formatTrackerDistance } from '@/features/tracker/trackerFormatting';
+import { useTrackerHistory } from '@/features/tracker/useTrackerHistory';
+import { useTrackerUnits } from '@/features/tracker/useTrackerUnits';
+import { updateRemoteDisplayName } from '@/services/account/onboardingProgress';
 
 export default function ProfileScreen() {
-  const [id, setId] = useState<string | null>(null);
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [dob, setDob] = useState('');
-  const [calendar, setCalendar] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  useEffect(() => { supabase.auth.getUser().then(async ({ data }) => { const accountId = data.user?.id; if (!accountId) return; const saved = await getLocalAccount(accountId); setId(accountId); setEmail(data.user?.email ?? saved?.email ?? ''); setName(saved?.displayName ?? (typeof data.user?.user_metadata?.full_name === 'string' ? data.user.user_metadata.full_name : '')); setPhone(saved?.phone ?? ''); setDob(saved?.dateOfBirth ?? ''); }); }, []);
-  const save = async () => { if (!id) return setMessage('Sign in before saving a profile.'); await updateRemoteDisplayName(name); await saveLocalAccount({ id, email, displayName: name || null, phone: phone || null, dateOfBirth: dob || null }); setMessage('Profile name saved to your account. Phone number and date of birth remain only on this device.'); };
-  return <Screen>
-    <PageHeader eyebrow="YOUR ACCOUNT" title="Profile" description="Keep your details current and your account recognizable." />
-    <Card><AppText variant="section">Training profile</AppText><AppText>Optional performance, effort, and scheduling details can improve future guidance. They never block access to your saved plan.</AppText><Button label="Review Training Profile" tone="secondary" onPress={() => router.push(trainingProfileEntryPath() as Href)} /></Card>
-    <Card tone="soft"><AppText variant="section">Personal details</AppText><Field autoComplete="name" label="Name" onChangeText={setName} value={name} /><Field autoCapitalize="none" autoComplete="email" keyboardType="email-address" label="Email" onChangeText={setEmail} value={email} /><Field autoComplete="tel" keyboardType="phone-pad" label="Phone number" onChangeText={setPhone} value={phone} /><Field keyboardType="number-pad" label="Date of birth" onChangeText={(value) => setDob(formatDate(value))} placeholder="YYYY-MM-DD" value={dob} /><AppText variant="meta">TYPE YYYYMMDD OR CHOOSE A DATE</AppText><Button label="Choose date" onPress={() => setCalendar(true)} tone="secondary" />{calendar && <DateTimePicker value={/^\d{4}-\d{2}-\d{2}$/.test(dob) ? new Date(`${dob}T12:00:00`) : new Date()} mode="date" onChange={(_, value) => { setCalendar(false); if (value) setDob(`${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`); }} />}</Card>
-    <Button label="Save changes" tone="accent" onPress={() => { void save(); }} />
-    {message && <Card style={styles.message}><AppText accessibilityLiveRegion="polite">{message}</AppText></Card>}
-  </Screen>;
+  const { user } = useAuth();
+  if (!user) return null;
+  return <AccountProfile key={user.id} id={user.id} email={user.email} createdAt={user.created_at} />;
 }
-const styles = StyleSheet.create({ message: { backgroundColor: colors.successWash, borderColor: colors.success } });
+
+function AccountProfile({ id, email, createdAt }: { id: string; email?: string; createdAt: string }) {
+  const [saved, setSaved] = useState<Details | null>(null);
+  const [draft, setDraft] = useState<Details | null>(null);
+  const [calendar, setCalendar] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [message, setMessage] = useState('');
+  const history = useTrackerHistory();
+  const { units } = useTrackerUnits();
+  const totals = useMemo(() => profileTotals(history.items), [history.items]);
+
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    void getLocalAccount(id).then(account => {
+      if (active) setSaved({
+        name: account?.displayName ?? '', email: email ?? account?.email ?? '',
+        phone: account?.phone ?? '', dob: account?.dateOfBirth ?? '',
+      });
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [id, email, retry]);
+
+  function change(key: keyof Details, value: string) {
+    setMessage('');
+    setDraft(current => current && { ...current, [key]: key === 'dob' ? formatBirthInput(value) : value });
+  }
+
+  async function save() {
+    if (!draft || !saved || busy) return;
+    Keyboard.dismiss();
+    setCalendar(false);
+    const details = { ...draft, name: draft.name.trim(), phone: draft.phone.trim() };
+    if (details.dob && (!isDateOnly(details.dob) || details.dob > localDateOnly())) {
+      setMessage('Enter a valid date of birth in YYYY-MM-DD format.');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (details.name !== saved.name) await updateRemoteDisplayName(details.name);
+      await saveLocalAccount({
+        id, email: details.email, displayName: details.name || null,
+        phone: details.phone || null, dateOfBirth: details.dob || null,
+      });
+      setSaved(details);
+      setDraft(null);
+      setMessage('Changes saved.');
+    } catch {
+      setMessage('Couldn’t save all changes. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const since = new Date(createdAt);
+  const memberSince = Number.isFinite(since.getTime())
+    ? 'Member since ' + since.toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '';
+  const displayDetails = saved && isDateOnly(saved.dob)
+    ? { ...saved, dob: new Date(saved.dob + 'T12:00:00').toLocaleDateString(undefined, { dateStyle: 'medium' }) }
+    : saved;
+  const stats = history.status === 'ready' ? [
+    { value: formatTrackerDistance(totals.meters, units), label: distanceUnit(units) },
+    { value: String(totals.runs), label: totals.runs === 1 ? 'Run' : 'Runs' },
+    { value: String(totals.walks), label: totals.walks === 1 ? 'Walk' : 'Walks' },
+  ] : [];
+
+  return <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
+    <StatusBar style="dark" />
+    <ScrollView contentContainerStyle={styles.content} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
+      {failed ? <Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)}>
+        <Text style={styles.notice}>Couldn’t load your profile. Tap to retry.</Text>
+      </Pressable> : !displayDetails || !saved ? <ActivityIndicator color="#B74108" accessibilityLabel="Loading profile" /> : <>
+        <RunnerPass
+          name={saved.name || 'Runner'} initials={initialsFor(saved.name)} memberSince={memberSince}
+          stats={stats}
+          onTraining={() => router.push(trainingProfileEntryPath() as Href)}
+          onHistory={() => router.navigate('/history' as Href)}
+          icon={<Image source={require('../design/icons/plan-selected.png')} style={styles.icon} />}
+        />
+        {history.cloudUnavailable && history.status === 'ready' && <Text style={styles.notice}>Totals include only activities on this device.</Text>}
+        <PersonalDetails details={draft ?? displayDetails} editing={!!draft} busy={busy} error={!!draft}
+          message={message} onChange={change} onCalendar={() => { Keyboard.dismiss(); setCalendar(true); }}
+          onEdit={() => { setMessage(''); setDraft(saved); }}
+          onCancel={() => { setCalendar(false); setMessage(''); setDraft(null); }}
+          onSave={() => { void save(); }}
+        />
+        {calendar && draft && <DateTimePicker mode="date" maximumDate={new Date()}
+          value={isDateOnly(draft.dob) && draft.dob <= localDateOnly() ? new Date(draft.dob + 'T12:00:00') : new Date()}
+          onChange={(event, value) => {
+            setCalendar(false);
+            if (event.type === 'set' && value) change('dob', localDateOnly(value));
+          }}
+        />}
+      </>}
+    </ScrollView>
+  </SafeAreaView>;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#FCFAF6' },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32, gap: 20 },
+  icon: { width: 26, height: 26, tintColor: '#B74108' },
+  notice: { fontSize: 14, color: '#6C574A', padding: 10 },
+});
