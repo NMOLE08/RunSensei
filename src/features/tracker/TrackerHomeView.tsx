@@ -5,7 +5,6 @@ import { ActivityDashboard } from './ActivityDashboard';
 import type { WeeklyStats } from './weeklyStats';
 import type { UnitSystem } from '@/domain/training/entities';
 import { distanceUnit, formatTrackerDistance, formatTrackerPace, formatTrackerTime, paceUnit } from './trackerFormatting';
-import { TortoRouteMap } from './TortoRouteMap';
 
 export interface TrackerHomeViewProps {
   summary: WeeklyStats;
@@ -26,7 +25,7 @@ export function TrackerHomeView({ summary, summaryStatus, units = 'metric', ...p
       <StatusBar style="dark" />
       <ActivityDashboard
         {...props}
-        map={<TortoRouteMap light showUserLocation />}
+        days={summary.days}
         status={summaryStatus}
         distance={formatTrackerDistance(summary.distanceMeters, units)}
         unit={distanceUnit(units)}

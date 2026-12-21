@@ -5,7 +5,6 @@ import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '@/design/components';
 import { trackerColors as c } from './trackerTheme';
-import { TortoRouteMap } from './TortoRouteMap';
 
 export function TrackerSetup({ mode, onModeChange, onStart, onBack, working, recovering, recoveryFailed, onRetry, error }: {
   mode: 'run' | 'walk'; onModeChange: (mode: 'run' | 'walk') => void; onStart: () => void;
@@ -20,7 +19,6 @@ export function TrackerSetup({ mode, onModeChange, onStart, onBack, working, rec
   const ringSize = Math.min(268, Math.max(160, width - 64));
   return <View style={styles.page}>
     <View style={styles.top}><AppText style={styles.eyebrow}>OUTDOOR · GPS</AppText><Pressable onPress={onBack} disabled={working} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}><AppText style={styles.backText}>←</AppText></Pressable></View>
-    <View style={styles.map}><TortoRouteMap showUserLocation style={StyleSheet.absoluteFill} /></View>
     <AppText style={styles.title}>{working ? 'Finding your\nsignal.' : recovering ? 'Checking your\nrecording.' : 'Your next\nstep starts here.'}</AppText>
     <View style={{ flexDirection: coach === 'jett' ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>{working && coach && <View pointerEvents="none" style={{ width: 64, height: 80 }}><CoachRiveAnimation coach={coach} kind="waiting" active={focused} /></View>}<AppText style={[styles.copy, { flex: 1 }]}>{working ? 'Keep this screen open while GPS gets ready. Your timer has not started yet.' : 'Choose a run or a walk. Your timer starts after a reliable GPS fix.'}</AppText></View>
     <View style={styles.modes}>{(['run', 'walk'] as const).map(value => <Pressable key={value} disabled={disabled} onPress={() => onModeChange(value)} accessibilityRole="radio" accessibilityState={{ selected: value === mode, disabled }} style={[styles.mode, mode === value && styles.modeSelected]}><AppText style={[styles.modeText, mode === value && styles.modeSelectedText]}>{value === 'run' ? 'Run' : 'Walk'}</AppText></Pressable>)}</View>
@@ -31,7 +29,6 @@ export function TrackerSetup({ mode, onModeChange, onStart, onBack, working, rec
 }
 
 const styles = StyleSheet.create({
-  map: { height: 220, borderRadius: 22, overflow: 'hidden', backgroundColor: c.surface },
   page: { gap: 20, paddingVertical: 8 }, top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   eyebrow: { color: c.accent, fontSize: 11, letterSpacing: 2, fontWeight: '700' }, back: { minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: c.surface }, backText: { color: c.text, fontSize: 24 },
   title: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -1.6, color: c.text }, copy: { color: c.muted, fontSize: 14, lineHeight: 21 },

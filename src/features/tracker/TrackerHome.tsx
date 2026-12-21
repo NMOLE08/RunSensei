@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useRouter, type Href } from 'expo-router';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { useTrackerHistory } from './useTrackerHistory';
 import { PendingResearchCheckinCard } from './PendingResearchCheckinCard';
 import { weeklyStats } from './weeklyStats';
@@ -45,6 +45,12 @@ export function TrackerHome() {
     startError={startError}
     onRetry={history.reload}
   >
+    {history.cloudUnavailable && (
+      <Pressable accessibilityRole="button" onPress={history.reload} style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Text style={{ color: '#70675F', fontSize: 13 }}>Only activities saved on this phone are shown.</Text>
+        <Text style={{ color: '#B83B08', fontWeight: '600' }}>Retry sync</Text>
+      </Pressable>
+    )}
     {unitStatus === 'unavailable' && <Text style={{ color: '#70675F', fontSize: 13 }}>Unit preference could not be refreshed. Showing the current units.</Text>}
     {history.status === 'ready' && history.pendingCheckins.map(item => <PendingResearchCheckinCard key={`${item.activityId}:${item.assignmentId}`} checkin={item} />)}
   </TrackerHomeView>;

@@ -13,7 +13,7 @@ type ActivityMode = 'run' | 'walk';
 type DashboardStatus = 'ready' | 'loading' | 'unavailable';
 
 export type ActivityDashboardProps = {
-  map: React.ReactNode;
+  days: Date[];
   mode: ActivityMode;
   onModeChange: (mode: ActivityMode) => void;
   onStart: () => void;
@@ -44,7 +44,6 @@ const COLORS = {
   peach: '#FBE4D4',
   stone: '#EFE9E1',
   hairline: '#EAE2D9',
-  mapFallback: '#EFE9E1',
   errorBackground: '#FBEEE8',
   errorText: '#8E2D14',
   errorIconBackground: '#F5D8CA',
@@ -57,16 +56,9 @@ const COLORS = {
 
 const TRACK_HEIGHT = 58;
 
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
-const DAY_NAMES = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-] as const;
+function shortDate(day: Date) {
+  return day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 const MODE_OPTIONS: ReadonlyArray<{ value: ActivityMode; label: string }> = [
   { value: 'run', label: 'Run' },
@@ -88,15 +80,8 @@ function formatDayDistance(meters: number, unit: string): string {
   return `${converted.toFixed(decimals)} ${label}`;
 }
 
-function pluralizeActivities(count: number): string {
-  if (count === 1) {
-    return '1 activity';
-  }
-  return `${count} activities`;
-}
-
 export function ActivityDashboard({
-  map,
+  days,
   mode,
   onModeChange,
   onStart,
@@ -114,11 +99,8 @@ export function ActivityDashboard({
   dailyMeters,
   children,
 }: ActivityDashboardProps) {
-  const { width, height, fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
 
-  const mapHeight = Math.round(
-    Math.min(330, Math.max(190, height * 0.32)),
-  );
   const stackSummary = width < 350 || fontScale >= 1.15;
 
   const isRun = mode === 'run';
@@ -135,6 +117,7 @@ export function ActivityDashboard({
   const runCount = runs;
   const walkCount = walks;
   const activityCount = runCount + walkCount;
+  const breakdown = `${runCount} ${runCount === 1 ? 'run' : 'runs'} · ${walkCount} ${walkCount === 1 ? 'walk' : 'walks'}`;
   const isEmptyWeek = activityCount === 0 && totalMeters === 0;
 
   const displayDistance = distance.trim().length > 0 ? distance : '—';
@@ -170,11 +153,7 @@ export function ActivityDashboard({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.column}>
-        <View style={[styles.mapFrame, { height: mapHeight }]}>
-          {map}
-        </View>
-
-        <View style={styles.controls}>
+        <View>
           <View
             style={styles.segmentTrack}
             accessibilityRole="radiogroup"
@@ -282,12 +261,12 @@ export function ActivityDashboard({
             style={styles.card}
             accessible
             accessibilityRole="progressbar"
-            accessibilityLabel="Loading this week's activity"
+            accessibilityLabel="Loading recent activity"
             accessibilityState={{ busy: true }}
           >
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle} accessibilityRole="header">
-                This week
+                Last 7 days
               </Text>
               <ActivityIndicator color={COLORS.accent} size="small" />
             </View>
@@ -297,7 +276,7 @@ export function ActivityDashboard({
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle} accessibilityRole="header">
-                This week
+                Last 7 days
               </Text>
             </View>
 
@@ -316,7 +295,7 @@ export function ActivityDashboard({
               <Pressable
                 onPress={onRetry}
                 accessibilityRole="button"
-                accessibilityLabel="Retry loading this week's activity"
+                accessibilityLabel="Retry loading recent activity"
                 style={({ pressed }) => [
                   styles.retryButton,
                   pressed && styles.retryButtonPressed,
@@ -330,10 +309,10 @@ export function ActivityDashboard({
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle} accessibilityRole="header">
-                This week
+                Last 7 days
               </Text>
               <Text style={styles.activityCount}>
-                {pluralizeActivities(activityCount)}
+                {shortDate(days[0])} – {shortDate(days[6])}
               </Text>
             </View>
 
@@ -344,7 +323,7 @@ export function ActivityDashboard({
                   stackSummary && styles.distanceBlockStacked,
                 ]}
                 accessible
-                accessibilityLabel={`Distance: ${distanceA11yLabel}`}
+                accessibilityLabel={`Distance: ${distanceA11yLabel}. ${breakdown}`}
               >
                 <View style={styles.distanceRow}>
                   <Text
@@ -358,13 +337,15 @@ export function ActivityDashboard({
                   </Text>
                   <Text style={styles.distanceUnit}>{displayUnit}</Text>
                 </View>
+                <Text style={styles.activityCount}>{breakdown}</Text>
               </View>
 
               <View
                 style={[styles.chart, chartLayoutStyle]}
-                accessibilityLabel="Daily distance this week"
+                accessibilityLabel="Daily distance over the last 7 days"
               >
                 {weekMeters.map((meters, index) => {
+                  const day = days[index];
                   const ratio = maxMeters > 0 ? meters / maxMeters : 0;
                   const fillHeight =
                     meters > 0 && maxMeters > 0
@@ -376,7 +357,7 @@ export function ActivityDashboard({
                       key={index}
                       style={styles.chartColumn}
                       accessible
-                      accessibilityLabel={`${DAY_NAMES[index]}: ${formatDayDistance(
+                      accessibilityLabel={`${day.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}: ${formatDayDistance(
                         meters,
                         unit,
                       )}`}
@@ -388,7 +369,7 @@ export function ActivityDashboard({
                           />
                         ) : null}
                       </View>
-                      <Text style={styles.dayLabel}>{DAY_LETTERS[index]}</Text>
+                      <Text style={styles.dayLabel}>{day.toLocaleDateString(undefined, { weekday: 'narrow' })}</Text>
                     </View>
                   );
                 })}
@@ -399,7 +380,7 @@ export function ActivityDashboard({
               <View style={styles.emptyNote}>
                 <View style={styles.emptyDot} />
                 <Text style={styles.emptyText}>
-                  Your first activity this week will appear here.
+                  No saved runs or walks in the last 7 days.
                 </Text>
               </View>
             ) : null}
@@ -426,10 +407,10 @@ export function ActivityDashboard({
               <View
                 style={styles.statColumn}
                 accessible
-                accessibilityLabel={`Runs: ${runCount}`}
+                accessibilityLabel={`Activities: ${activityCount}`}
               >
-                <Text style={styles.statLabel}>Runs</Text>
-                <Text style={styles.statValue} adjustsFontSizeToFit numberOfLines={1}>{runCount}</Text>
+                <Text style={styles.statLabel}>Activities</Text>
+                <Text style={styles.statValue} adjustsFontSizeToFit numberOfLines={1}>{activityCount}</Text>
               </View>
 
               <View style={styles.statSeparator} />
@@ -466,17 +447,6 @@ const styles = StyleSheet.create({
   column: {
     width: '100%',
     maxWidth: 600,
-  },
-  mapFrame: {
-    width: '100%',
-    borderRadius: 26,
-    overflow: 'hidden',
-    backgroundColor: COLORS.mapFallback,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(36, 31, 27, 0.08)',
-  },
-  controls: {
-    marginTop: 16,
   },
   segmentTrack: {
     flexDirection: 'row',

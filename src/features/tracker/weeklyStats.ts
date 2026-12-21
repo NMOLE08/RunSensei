@@ -12,6 +12,7 @@ export type WeeklyStats = {
   runs: number;
   walks: number;
   activeSeconds: number;
+  days: Date[];
   dailyMeters: number[];
 };
 
@@ -19,21 +20,12 @@ export function weeklyStats(
   items: readonly Activity[],
   today: Date = new Date(),
 ): WeeklyStats {
-  const daysSinceMonday = (today.getDay() + 6) % 7;
-
-  const weekStart = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() - daysSinceMonday,
-  );
-  const tomorrow = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() + 1,
-  );
-
-  const startMs = weekStart.getTime();
-  const endMs = tomorrow.getTime();
+  // Use local calendar dates so daylight saving changes do not shift the bars.
+  const localDay = (offset: number) =>
+    new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+  const days = Array.from({ length: 7 }, (_, index) => localDay(index - 6));
+  const startMs = days[0].getTime();
+  const endMs = localDay(1).getTime();
 
   let distanceMeters = 0;
   let gpsSeconds = 0;
@@ -70,8 +62,8 @@ export function weeklyStats(
     distanceMeters += distance;
     gpsSeconds += activity.activeSeconds;
 
-    const localDay = new Date(activity.startedAtMs).getDay();
-    const dayIndex = (localDay + 6) % 7;
+    const weekday = new Date(activity.startedAtMs).getDay();
+    const dayIndex = (weekday - days[0].getDay() + 7) % 7;
     dailyMeters[dayIndex] = (dailyMeters[dayIndex] ?? 0) + distance;
   }
 
@@ -86,6 +78,7 @@ export function weeklyStats(
     runs,
     walks,
     activeSeconds,
+    days,
     dailyMeters,
   };
 }
