@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Mark } from './JourneyKit';
@@ -57,7 +58,7 @@ function Card({
       accessibilityState={{ checked, selected: checked }}
       accessibilityLabel={title}
       accessibilityHint={detail}
-      onPress={() => onSelect(value)}
+      onPress={() => { if (!checked) haptic('selection'); onSelect(value); }}
       style={({ pressed }) => [styles.card, checked && styles.cardActive, pressed && styles.cardPressed]}
     >
       <View style={styles.top}>

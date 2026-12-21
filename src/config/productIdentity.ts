@@ -3,7 +3,7 @@ export const productIdentity = Object.freeze({
   applicationName: 'Torto',
   coachingExperienceName: 'Sensei',
   // The JavaScript release version can advance through Expo updates.
-  releaseVersion: '0.1.2',
+  releaseVersion: '0.1.4',
 });
 
 export const { applicationName: TORTO_NAME, coachingExperienceName: SENSEI_NAME } = productIdentity;

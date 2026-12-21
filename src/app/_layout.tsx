@@ -1,3 +1,4 @@
+import { loadHaptics } from '@/services/haptics';
 import * as Sentry from '@sentry/react-native';
 import { sentryEnabled } from '@/services/telemetry/initialize';
 import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
@@ -17,6 +18,7 @@ import '@/application/backgroundGpsTask';
 
 function RootLayout() {
   useEffect(() => {
+    void loadHaptics();
     if (channel === 'tester') console.info('Torto tester update', isEmbeddedLaunch ? 'embedded' : updateId);
     try {
       const oldModels = new Directory(Paths.document, 'ai-models');

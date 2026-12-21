@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 type Value = 0 | 1 | 2 | 3 | 4 | '5_plus' | 'variable';
@@ -27,7 +28,7 @@ function Key({ value, label, selected, onSelect, wrap, wide, children }: KeyProp
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ checked: active }}
-      onPress={() => onSelect(value)}
+      onPress={() => { if (!active) haptic('selection'); onSelect(value); }}
       style={({ pressed }) => [
         styles.key,
         wrap && styles.keyWrap,

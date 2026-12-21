@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { StatusBar } from 'expo-status-bar';
 import { NewUserTour } from '@/features/onboarding/NewUserTour';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -34,7 +35,9 @@ export default function TabLayout() {
   return (
     <View style={[styles.shell, lightTabs && styles.homeShell]}>
       {(historyActive || pathname === '/plan') && <StatusBar style="dark" />}
-      <Tabs screenOptions={{
+      <Tabs screenListeners={({ navigation }) => ({
+      tabPress: () => { if (!navigation.isFocused()) haptic('selection'); },
+    })} screenOptions={{
       sceneStyle: { backgroundColor: colors.canvas },
       headerShadowVisible: false,
       tabBarHideOnKeyboard: true,

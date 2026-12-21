@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -68,7 +69,7 @@ export function Units({
             accessibilityLabel={label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
-            onPress={() => onSelect(value)}
+            onPress={() => { if (!selected) haptic('selection'); onSelect(value); }}
             style={[s.option, selected && s.optionOn]}
           >
             <Text style={[s.optionText, selected && s.optionTextOn]}>{label}</Text>

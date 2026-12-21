@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { HistoryRoutePreview } from '@/features/tracker/HistoryRoutePreview';
 import { Link, useFocusEffect, useRouter, type Href } from 'expo-router';
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
@@ -85,7 +86,7 @@ function TrackerHistoryScreen() {
             time={formatTrackerTime(summary.seconds * 1000)}
             count={summary.count}
             filter={filter}
-            onFilter={setFilter}
+            onFilter={next => { if (next !== filter) haptic('selection'); setFilter(next); }}
           />}
           {history.items.length > 0 && activities.length === 0 && <View style={styles.state}>
             <AppText style={styles.stateTitle}>No {filter === 'run' ? 'runs' : 'walks'} to show</AppText>

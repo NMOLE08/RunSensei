@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -68,7 +69,9 @@ export function StartDay({
   };
 
   const choose = (date: Date) => {
-    onChange(formatLocalDateOnly(atNoon(date)));
+    const next = formatLocalDateOnly(atNoon(date));
+    if (value !== next) haptic('selection');
+    onChange(next);
     setOpen(false);
   };
 

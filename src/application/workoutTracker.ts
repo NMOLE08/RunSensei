@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { reportAppIssue, trackEvent } from '@/services/telemetry/events';
 import * as Location from 'expo-location';
 import { AppState, Platform } from 'react-native';
@@ -352,6 +353,7 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
       }
     }
     startCheckpointTimer(); emit();
+    haptic('start');
     trackEvent('workout_started', { mode: input.mode, source: timerOnly ? 'timer' : 'gps', planned: Boolean(input.sessionId || input.researchCheckIn) });
   } catch (error) {
     trackEvent('workout_start_failed', { stage });
@@ -369,6 +371,7 @@ export async function pauseTracker(): Promise<void> {
     const persisted = await syncTrackerFromPersistence(); if (!persisted || persisted.session.status !== 'recording') return;
     current = { ...persisted, session: transitionSession(persisted.session, 'pause', cutoffMs), track: breakTrackSegment(persisted.track) };
     await checkpoint(current); await setGpsBindingLifecycle(current.session.id, current.session.ownerId, 'paused', cutoffMs); emit();
+    haptic('pause');
   } finally { busy = false; }
 }
 
@@ -381,7 +384,7 @@ export async function resumeTracker(): Promise<void> {
     if (persisted.timerOnly) {
       const resumedAtMs = Date.now();
       current = { ...persisted, session: transitionSession(persisted.session, 'resume', resumedAtMs), track: breakTrackSegment(persisted.track) };
-      await checkpoint(current); startCheckpointTimer(); emit(); return;
+      await checkpoint(current); startCheckpointTimer(); emit(); haptic('start'); return;
     }
     if (!await Location.hasServicesEnabledAsync()) throw new Error('Turn on location services before resuming this workout.');
     if (isAndroidEmulator()) throw new Error(physicalGpsRequired);
@@ -421,6 +424,7 @@ export async function resumeTracker(): Promise<void> {
       emit(); throw error;
     }
     startCheckpointTimer(); emit();
+    haptic('start');
   } finally { busy = false; }
 }
 
@@ -448,6 +452,7 @@ export async function finishTracker(): Promise<TrackerSnapshot> {
     if (!finished.timerOnly) await releaseGpsSessionBinding(finished.session.id, finished.session.ownerId);
     current = null; emit();
     void import('@/services/account/accountCloudBackup').then(({ syncAccountData }) => syncAccountData(finished.session.ownerId)).catch(() => undefined);
+    haptic('success');
     trackEvent('workout_saved', { mode: finished.session.mode, source: finished.timerOnly ? 'timer' : 'gps', planned: Boolean(finished.session.plannedSessionId || finished.researchCheckIn) });
     return finished;
   } catch (error) {

@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -149,6 +150,7 @@ export default function TodayWorkoutCard({ owner }: { owner: string }) {
 
     const gen = generation.current;
     tapping.current = true;
+    haptic('selection');
     try {
       if (!current.sessionId) {
         router.push('/plan');

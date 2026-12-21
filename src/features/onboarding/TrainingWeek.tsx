@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 const COLORS = {
@@ -49,7 +50,7 @@ export function DayGrid({
         accessibilityRole="checkbox"
         accessibilityLabel={fullName}
         accessibilityState={{ checked: isSelected }}
-        onPress={() => onToggle(index)}
+        onPress={() => { haptic('selection'); onToggle(index); }}
         style={({ pressed }) => [
           styles.dayKey,
           isSelected && styles.dayKeySelected,
@@ -145,7 +146,7 @@ export function FrequencyCards({
             accessibilityRole="radio"
             accessibilityLabel={`${option} days a week`}
             accessibilityState={{ checked: isSelected }}
-            onPress={() => onSelect(option)}
+            onPress={() => { if (!isSelected) haptic('selection'); onSelect(option); }}
             style={({ pressed }) => [
               styles.frequencyCard,
               isSelected && styles.frequencyCardSelected,

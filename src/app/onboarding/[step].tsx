@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { reportAppIssue, trackEvent } from '@/services/telemetry/events';
 import { queueNewUserTour } from '@/features/onboarding/NewUserTour';
 import { useEffect, useRef, useState } from 'react';
@@ -231,6 +232,7 @@ export default function OnboardingScreen() {
         await queueNewUserTour(auth.user.id).catch(() => undefined);
       }
       // Refreshing auth remounts the stack. Let the runner choose their destination first.
+      haptic('success');
       setWelcome(coachId);
     } catch (error) {
       reportAppIssue('onboarding_completion', error);

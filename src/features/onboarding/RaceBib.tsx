@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import type { AssessmentGoal as Goal } from '@/domain/assessment/types';
@@ -127,7 +128,7 @@ function GoalTile({
       accessibilityRole="radio"
       accessibilityLabel={option.label}
       accessibilityState={{ checked: selected }}
-      onPress={() => onSelect(option.value)}
+      onPress={() => { if (!selected) haptic('selection'); onSelect(option.value); }}
       style={({ pressed }) => [
         styles.tile,
         wide ? styles.tileWide : styles.tileCell,

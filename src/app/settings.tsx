@@ -1,3 +1,4 @@
+import { setHapticsEnabled, useHapticsPreference } from '@/services/haptics';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -48,6 +49,7 @@ export default function SettingsScreen() {
     try { await action(); } finally { setWorking(false); }
   };
   const trackerUnits = useTrackerUnits();
+  const haptics = useHapticsPreference();
   const soundEffects = useSoundEffectsPreference();
   useEffect(() => { if (internalGpsDiagnosticsEnabled) void gpsDiagnosticsEnabled().then(setGpsDiagnosticsOn).catch(() => { setNotice('gps'); setStatus('GPS diagnostic setting could not be read.'); }); }, []);
   const toggleGpsDiagnostics = async () => { setNotice('gps'); setStatus(null); const next = !gpsDiagnosticsOn; try { await setGpsDiagnosticsEnabled(next); setGpsDiagnosticsOn(next); setStatus(next ? 'GPS diagnostics are enabled for future samples on this phone. Coordinates are excluded.' : 'GPS diagnostics are disabled. Existing local diagnostic exports remain unchanged.'); } catch { setStatus('GPS diagnostics could not be updated. Recording was not changed.'); } };
@@ -77,6 +79,12 @@ export default function SettingsScreen() {
               onChange={() => { void soundEffects.setEnabled(!soundEffects.enabled); }} />
           } />
           {soundEffects.error && <Note error>{soundEffects.error}</Note>}
+          <Rule />
+          <Row label="Haptic feedback" detail="Subtle taps for choices and workout controls" right={
+            <Toggle label="Haptic feedback" value={haptics.enabled} disabled={haptics.status !== 'ready'}
+              onChange={() => { void setHapticsEnabled(!haptics.enabled); }} />
+          } />
+          {haptics.error && <Note error>{haptics.error}</Note>}
           <Rule />
           <Row label="Tracking units" detail="Distance and pace change together. Splits stay at 1 km." />
           <Units units={trackerUnits.units} disabled={trackerUnits.status === 'loading' || trackerUnits.status === 'saving'}

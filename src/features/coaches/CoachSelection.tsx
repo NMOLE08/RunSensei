@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card } from '../onboarding/JourneyKit';
@@ -39,6 +40,7 @@ export function CoachSelection({
   );
   const introduction = useCoachIntroduction(markSatisfied);
   const select = (coachId: CoachId) => {
+    if (coachId !== selected) haptic('selection');
     setSelected(coachId);
     setSatisfied((current) => {
       const next = new Set(current);

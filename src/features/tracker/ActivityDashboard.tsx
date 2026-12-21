@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import * as React from 'react';
 import {
   ActivityIndicator,
@@ -60,7 +61,7 @@ function shortDate(day: Date) {
   return day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-const MODE_OPTIONS: ReadonlyArray<{ value: ActivityMode; label: string }> = [
+const MODE_OPTIONS: readonly { value: ActivityMode; label: string }[] = [
   { value: 'run', label: 'Run' },
   { value: 'walk', label: 'Walk' },
 ];
@@ -165,7 +166,7 @@ export function ActivityDashboard({
                 <Pressable
                   key={option.value}
                   disabled={starting}
-                  onPress={() => onModeChange(option.value)}
+                  onPress={() => { if (!selected) haptic('selection'); onModeChange(option.value); }}
                   accessibilityRole="radio"
                   accessibilityLabel={option.label}
                   accessibilityState={{

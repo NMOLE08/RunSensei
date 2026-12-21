@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { BackHandler } from 'react-native';
 
@@ -183,6 +184,7 @@ export function OnboardingReplay({ onExit }: { onExit: () => void }) {
             });
           }}
           onConfirm={async (coach) => {
+            haptic('success');
             dispatch({ type: 'coach', coach });
           }}
         />

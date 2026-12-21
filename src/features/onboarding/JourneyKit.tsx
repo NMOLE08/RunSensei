@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { useState, type PropsWithChildren } from 'react';
 import {
   Pressable,
@@ -176,7 +177,7 @@ function Option({
       accessibilityLabel={a11yLabel}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
-      onPress={onPress}
+      onPress={() => { if (!selected) haptic('selection'); onPress(); }}
       style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && styles.optionPressed]}
     >
       <AppText style={[styles.optionText, selected && styles.optionTextSelected]}>{label}</AppText>
@@ -215,7 +216,7 @@ export function Choice<T extends string>({
                 accessibilityLabel={label + ', ' + text}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected === value }}
-                onPress={() => onSelect(value)}
+                onPress={() => { if (selected !== value) haptic('selection'); onSelect(value); }}
                 style={({ pressed }) => [
                   styles.key,
                   selected === value && styles.keyActive,
@@ -287,7 +288,7 @@ export function Toggle({ label, selected, onPress }: { label: string; selected: 
       accessibilityLabel={label}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
-      onPress={onPress}
+      onPress={() => { haptic('selection'); onPress(); }}
       style={({ pressed }) => [styles.toggle, selected && styles.toggleSelected, pressed && styles.optionPressed]}
     >
       <Mark active={selected} square />

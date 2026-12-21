@@ -1,3 +1,4 @@
+import { haptic } from '@/services/haptics';
 import { Link, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
@@ -74,6 +75,7 @@ function AccountPlanScreen() {
     try {
       const result = await publishCurrentBeginner5kWeekOne();
       if (result.status.code !== 'plan_ready') throw new Error(result.status.message);
+      haptic('success');
       await Promise.all([reload(), reloadAvailability()]);
     } catch (publishError) {
       setPublicationError(publishError instanceof Error ? publishError.message : 'The plan could not be activated. Please try again.');
@@ -90,6 +92,7 @@ function AccountPlanScreen() {
     setPublicationError(null);
     try {
       const result = await activateApprovedDynamicDistancePlan();
+      haptic('success');
       await Promise.all([reload(), reloadAvailability()]);
       if (result.cloudBackupPending) Alert.alert('Plan saved on this phone', 'Cloud backup is pending. Reconnect and use Back up now in Settings.');
     } catch (activationError) {
@@ -243,6 +246,7 @@ function ActiveJourney({ data, selectedDate, linkedDate }: { data: ActivePlanDat
       if (trailTop.current !== null && row !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, trailTop.current + row - 24), animated: !reduceMotion });
       return;
     }
+    haptic('selection');
     lastScrolled.current = null;
     router.replace(`/plan?date=${next}` as Href);
   };
