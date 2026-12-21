@@ -33,6 +33,7 @@ function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <StatusBar style="light" />
       <AuthProvider><ReminderLifecycle /><AuthBoundary><Stack screenOptions={{ contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerBackground: () => <View style={styles.header} />, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[sessionId]" options={{ title: 'Workout detail' }} />
@@ -52,7 +53,6 @@ function RootLayout() {
         <Stack.Screen name="developer/talking-jett-lab" options={{ title: 'Talking Jett Lab' }} />
       </Stack></AuthBoundary></AuthProvider>
       <AppUpdatePrompt />
-      <StatusBar style="light" />
     </SafeAreaProvider>
   );
 }
