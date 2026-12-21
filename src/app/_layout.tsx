@@ -44,14 +44,9 @@ function RootLayout() {
         <Stack.Screen name="integrations/strava" options={{ title: 'Connected apps' }} />
         <Stack.Screen name="log/[sessionId]" options={{ title: 'Record activity' }} />
         <Stack.Screen name="onboarding/[step]" options={{ title: 'Onboarding' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="settings" options={{ ...accountHeader, title: 'Settings' }} />
         <Stack.Screen name="auth" options={{ headerShown: false, statusBarStyle: 'dark' }} />
-        <Stack.Screen name="profile" options={{
-          title: 'Profile', headerTintColor: '#B74108', statusBarStyle: 'dark',
-          headerStyle: { backgroundColor: '#FCFAF6' },
-          headerBackground: () => <View style={{ flex: 1, backgroundColor: '#FCFAF6' }} />,
-          headerTitleStyle: { color: '#241F1B', fontWeight: '700', fontSize: 22 },
-        }} />
+        <Stack.Screen name="profile" options={{ ...accountHeader, title: 'Profile' }} />
         <Stack.Screen name="plan-review" options={{ title: 'Plan review' }} />
         <Stack.Screen name="developer/training-lab" options={{ title: 'Training Lab' }} />
         <Stack.Screen name="developer/plan-generation-lab" options={{ title: 'Plan Generation Lab' }} />
@@ -65,3 +60,10 @@ function RootLayout() {
 export default sentryEnabled ? Sentry.wrap(RootLayout) : RootLayout;
 
 const styles = StyleSheet.create({ header: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient } });
+
+const accountHeader = {
+  headerTintColor: '#B74108', statusBarStyle: 'dark',
+  headerStyle: { backgroundColor: '#FCFAF6' },
+  headerBackground: () => <View style={{ flex: 1, backgroundColor: '#FCFAF6' }} />,
+  headerTitleStyle: { color: '#241F1B', fontWeight: '700', fontSize: 22 },
+} as const;
