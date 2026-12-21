@@ -1,9 +1,11 @@
 import { router, type Href } from 'expo-router';
-import { AppText, Button, Card, Disclosure } from '@/design/components';
+import type { ReactNode } from 'react';
+import { PlanStatus, PlanLink } from './PlanStatus';
+import { AppText, Disclosure } from '@/design/components';
 import type { PlanAvailability } from '@/domain/assessment/planAvailability';
 import { consumerStatusForPlanAvailability, planAvailabilityRecoveryPath, presentPlanAvailability } from './planAvailabilityPresentation';
 
-export function PlanAvailabilityCard({ value }: { value: PlanAvailability }) {
+export function PlanAvailabilityCard({ value, footer }: { value: PlanAvailability; footer?: ReactNode }) {
   const status = consumerStatusForPlanAvailability(value);
   const recovery = presentPlanAvailability(value);
   // Publication services own their runner-facing status. For local
@@ -12,14 +14,15 @@ export function PlanAvailabilityCard({ value }: { value: PlanAvailability }) {
   const presentation = value.consumerStatus ? { title: status.title, message: status.message } : { title: recovery.title, message: recovery.explanation };
   const actionLabel = value.consumerStatus ? status.recovery?.actionLabel ?? categoryActionLabel(status.code) : recovery.actionLabel ?? categoryActionLabel(status.code);
   const actionPath = planAvailabilityRecoveryPath(value, status, recovery);
-  return <Card>
-    <AppText variant="meta">TRAINING PLAN</AppText>
-    <AppText variant="title">{presentation.title}</AppText>
-    <AppText>{presentation.message}</AppText>
-    {actionPath && <Button label={actionLabel} tone="secondary" onPress={() => router.push(actionPath as Href)} />}
-    {__DEV__ && status.diagnostics.reasonCodes.length > 0 && <Disclosure title="Technical details" summary="Developer-only reason codes"><AppText variant="meta">{status.diagnostics.reasonCodes.join(' · ')}</AppText></Disclosure>}
-    <Button label="Start a run" onPress={() => router.push('/run?mode=run' as Href)} />
-  </Card>;
+  return <PlanStatus title={presentation.title} actionLabel={actionLabel}
+    onAction={actionPath ? () => router.push(actionPath as Href) : undefined}
+    footer={<>
+      <PlanLink label="Start a run" onPress={() => router.push('/run?mode=run' as Href)} />
+      {footer}
+      {__DEV__ && status.diagnostics.reasonCodes.length > 0 && <Disclosure title="Technical details" summary="Developer-only reason codes"><AppText variant="meta">{status.diagnostics.reasonCodes.join(' · ')}</AppText></Disclosure>}
+    </>}>
+    {presentation.message}
+  </PlanStatus>;
 }
 
 function categoryActionLabel(code: ReturnType<typeof consumerStatusForPlanAvailability>['code']) {

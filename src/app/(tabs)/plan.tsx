@@ -7,7 +7,8 @@ import { isDateOnly, type DateOnly } from '@/domain/calendar/dateOnly';
 import { journey, spacing } from '@/design/tokens';
 import { useActivePlan } from '@/features/execution/useActivePlan';
 import { assignmentsForWeek, dayStripDates, localDateOnly, sessionsForDate, weekProgressSummary } from '@/features/execution/viewModel';
-import { SessionCard, StateCard } from '@/features/execution/components';
+import { PlanStatus, PlanLink } from '@/features/execution/PlanStatus';
+import { SessionCard } from '@/features/execution/components';
 import { journeyWorkoutSummary, presentAuthoredWorkout } from '@/features/execution/workoutPresentation';
 import { TrainingJourneyOverview } from '@/features/execution/TrainingJourneyOverview';
 import { ActiveTrainingJourney } from '@/features/execution/ActiveTrainingJourney';
@@ -127,13 +128,14 @@ function AccountPlanScreen() {
     void reloadExperimentalHalfPreview();
   }, [reloadExperimentalHalfPreview, regeneratePreparedPlan]);
 
-  if (availability.status === 'loading') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard title="Checking plan availability">Reviewing this account’s saved profile and plan status.</StateCard></Screen>;
-  if (availability.status === 'unavailable') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard actionLabel="Try again" onAction={availability.reload} title="Plan status unavailable">{availability.error ?? 'Your plan availability could not be read while offline.'}</StateCard></Screen>;
+  if (availability.status === 'loading') return <PlanStatus loading title="Loading your plan…" />;
+  if (availability.status === 'unavailable') return <PlanStatus actionLabel="Try again" onAction={availability.reload} title="Plan status unavailable">{availability.error ?? 'Your plan availability could not be read while offline.'}</PlanStatus>;
   if (availability.data?.activeSnapshot?.plan.mode === 'real' && availability.data.state !== 'active_approved') {
     const paused = availability.data.activeSnapshot.plan.recommendationState === 'health_hold';
-    return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard actionLabel="Review plan" onAction={() => router.push('/plan-review' as Href)} title={paused ? 'Training is paused' : 'Plan needs review'}>{paused ? 'A reported concern keeps future workout recommendations paused.' : 'Review the saved activity and validate the remaining schedule before training continues.'}</StateCard></Screen>;
+    return <PlanStatus actionLabel="Review plan" onAction={() => router.push('/plan-review' as Href)} title={paused ? 'Training is paused' : 'Plan needs review'}>{paused ? 'A reported concern keeps future workout recommendations paused.' : 'Review the saved activity and validate the remaining schedule before training continues.'}</PlanStatus>;
   }
   if (availability.data && availability.data.state !== 'active_approved') {
+    const savedBlocks = experimental5kPreviewEnabled ? <PlanLink label="Saved preparation blocks" onPress={() => router.push('/research-foundation' as Href)} /> : null;
     const researchHistory = experimental5kPreviewEnabled ? <Button label="Saved preparation blocks" tone="secondary" onPress={() => router.push('/research-foundation' as Href)} /> : null;
     const goal = availability.data.previewContext.goal;
     const publication = availability.data.beginner5kPublication;
@@ -176,18 +178,18 @@ function AccountPlanScreen() {
       const card = <ExperimentalHalfMarathonPreviewCard value={preview} selectedWeek={selectedPreviewWeek(previewWeeks, programmeIdentity, maximumWeek)} onSelectedWeekChange={(week, max) => selectPreviewWeek(programmeIdentity, max, week)} foundation={researchPreview.foundation} showPathwaySelector={false} onRegenerate={regenerateHalfMarathonPlan} pathwayChoice={previewContext?.pathwayChoice ?? null} pathwaySaving={pathwaySaving} pathwayError={pathwayError} onPathwayChoice={choosePathway} leading={<><PreparedPlanCandidateNotice value={preparedCandidate} onRegenerate={regenerateHalfMarathonPlan} />{researchHistory}</>} />;
       return preview.kind === 'simulation' ? card : <Screen><PreparedPlanCandidateNotice value={preparedCandidate} onRegenerate={regenerateHalfMarathonPlan} />{researchHistory}{card}</Screen>;
     }
-    if (researchPreview.kind === 'loading') return <Screen>{researchHistory}<AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training plan</AppText><StateCard title="Building your calendar">Comparing your saved information with the available training pathways.</StateCard></Screen>;
-    if (researchPreview.kind === 'error') return <Screen>{researchHistory}<AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training plan</AppText><StateCard actionLabel="Try again" onAction={reloadExperimentalHalfPreview} title="Training plan unavailable">{researchPreview.message}</StateCard></Screen>;
-    if (experimental5kPreviewEnabled && goal === '5k' && !publication?.preview && publication) return <Screen>{researchHistory}<AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training plan</AppText><PlanAvailabilityCard value={availability.data} /></Screen>;
-    return <Screen>{researchHistory}<AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training plan</AppText><PlanAvailabilityCard value={availability.data} /></Screen>;
+    if (researchPreview.kind === 'loading') return <PlanStatus loading title="Building your plan…" footer={savedBlocks} />;
+    if (researchPreview.kind === 'error') return <PlanStatus footer={savedBlocks} actionLabel="Try again" onAction={reloadExperimentalHalfPreview} title="Training plan unavailable">{researchPreview.message}</PlanStatus>;
+    if (experimental5kPreviewEnabled && goal === '5k' && !publication?.preview && publication) return <PlanAvailabilityCard value={availability.data} footer={savedBlocks} />;
+    return <PlanAvailabilityCard value={availability.data} footer={savedBlocks} />;
   }
-  if (status === 'loading') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard title="Opening your calendar">Your saved training week is loading.</StateCard></Screen>;
-  if (status === 'unavailable') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard actionLabel="Try again" onAction={reload} title="Calendar unavailable">{error ?? 'Your saved training week could not be read. No workout is shown until it is available.'}</StateCard></Screen>;
-  if (!data) return <Screen><AppText variant="meta">YOUR PLAN</AppText><AppText variant="title">Training calendar</AppText><StateCard title="No active plan yet">Your calendar will appear here after an eligible plan is created and activated.</StateCard></Screen>;
-  if (data.snapshot.plan.recommendationState !== 'active') return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard actionLabel="Review plan" onAction={() => router.push('/plan-review' as Href)} title={data.snapshot.plan.recommendationState === 'health_hold' ? 'Training is paused' : 'Plan needs review'}>{data.snapshot.plan.recommendationState === 'health_hold' ? 'A reported concern keeps future workout recommendations paused.' : 'Review the saved activity and validate the remaining schedule before training continues.'}</StateCard></Screen>;
+  if (status === 'loading') return <PlanStatus loading title="Loading your plan…" />;
+  if (status === 'unavailable') return <PlanStatus actionLabel="Try again" onAction={reload} title="Calendar unavailable">{error ?? 'Your saved training week could not be read. No workout is shown until it is available.'}</PlanStatus>;
+  if (!data) return <PlanStatus title="No active plan yet">Your calendar will appear here after an eligible plan is created and activated.</PlanStatus>;
+  if (data.snapshot.plan.recommendationState !== 'active') return <PlanStatus actionLabel="Review plan" onAction={() => router.push('/plan-review' as Href)} title={data.snapshot.plan.recommendationState === 'health_hold' ? 'Training is paused' : 'Plan needs review'}>{data.snapshot.plan.recommendationState === 'health_hold' ? 'A reported concern keeps future workout recommendations paused.' : 'Review the saved activity and validate the remaining schedule before training continues.'}</PlanStatus>;
   if (availability.data?.startingLongRunReview) {
     const { currentMinutes, suggestedMinutes } = availability.data.startingLongRunReview;
-    return <Screen><AppText variant="meta">YOUR PLAN</AppText><StateCard actionLabel="Review corrected start" onAction={() => router.push('/plan-review' as Href)} title="Opening long run needs review">The saved plan starts with a {currentMinutes}-minute long run. Your comfortable running and longest-session answers support a {suggestedMinutes}-minute starting target. Review this correction before following that first long run.</StateCard></Screen>;
+    return <PlanStatus actionLabel="Review corrected start" onAction={() => router.push('/plan-review' as Href)} title="Opening long run needs review">The saved plan starts with a {currentMinutes}-minute long run. Your comfortable running and longest-session answers support a {suggestedMinutes}-minute starting target. Review this correction before following that first long run.</PlanStatus>;
   }
 
   return data.snapshot.assignments.length
