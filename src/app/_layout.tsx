@@ -44,7 +44,7 @@ function RootLayout() {
         <Stack.Screen name="log/[sessionId]" options={{ title: 'Record activity' }} />
         <Stack.Screen name="onboarding/[step]" options={{ title: 'Onboarding' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-        <Stack.Screen name="auth" options={{ title: 'Account' }} />
+        <Stack.Screen name="auth" options={{ headerShown: false, statusBarStyle: 'dark' }} />
         <Stack.Screen name="profile" options={{ title: 'Profile' }} />
         <Stack.Screen name="plan-review" options={{ title: 'Plan review' }} />
         <Stack.Screen name="developer/training-lab" options={{ title: 'Training Lab' }} />
