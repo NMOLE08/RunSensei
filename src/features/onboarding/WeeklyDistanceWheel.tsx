@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { AppText } from '@/design/components';
-import { colors, premiumRadius, radius, spacing } from '@/design/tokens';
+import { AppText } from './JourneyKit';
+import { premiumRadius, radius, spacing } from '@/design/tokens';
 import { formatWheelDistanceKm, WEEKLY_DISTANCE_WHEEL_VALUES_KM, wheelIndexForWeeklyDistance } from './distanceWheel';
 
 const ROW_HEIGHT = 44;
@@ -73,22 +73,22 @@ export function WeeklyDistanceWheel({ value, onChange }: { value: string; onChan
 }
 
 const styles = StyleSheet.create({
-  shell: { backgroundColor: colors.canvasRaised, borderColor: colors.divider, borderRadius: premiumRadius.control, borderWidth: 1, gap: spacing.xs, overflow: 'hidden', padding: spacing.sm },
+  shell: { backgroundColor: '#FCFAF6', borderColor: '#E9E2D9', borderRadius: premiumRadius.control, borderWidth: 1, gap: spacing.xs, overflow: 'hidden', padding: spacing.sm },
   header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
-  unitPill: { backgroundColor: colors.mossWash, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  unitPillText: { color: colors.mossDark, fontWeight: '800' },
-  wheel: { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: radius.medium, borderWidth: 1, height: ROW_HEIGHT * (SIDE_ROWS * 2 + 1), overflow: 'hidden', position: 'relative' },
-  selectionBand: { alignItems: 'center', backgroundColor: colors.butterWash, borderColor: colors.butter, borderBottomWidth: StyleSheet.hairlineWidth, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', height: ROW_HEIGHT, justifyContent: 'space-between', left: 0, paddingHorizontal: spacing.sm, position: 'absolute', right: 0, top: ROW_HEIGHT * SIDE_ROWS, zIndex: 1 },
-  selectionDot: { backgroundColor: colors.coral, borderRadius: radius.pill, height: 5, width: 5 },
-  topFade: { backgroundColor: 'rgba(32,39,34,0.66)', height: ROW_HEIGHT * SIDE_ROWS, left: 0, position: 'absolute', right: 0, top: 0, zIndex: 1 },
-  bottomFade: { backgroundColor: 'rgba(32,39,34,0.66)', bottom: 0, height: ROW_HEIGHT * SIDE_ROWS, left: 0, position: 'absolute', right: 0, zIndex: 1 },
+  unitPill: { backgroundColor: '#FFEAD7', borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
+  unitPillText: { color: '#B63D08', fontWeight: '800' },
+  wheel: { backgroundColor: '#FFF', borderColor: '#E9E2D9', borderRadius: radius.medium, borderWidth: 1, height: ROW_HEIGHT * (SIDE_ROWS * 2 + 1), overflow: 'hidden', position: 'relative' },
+  selectionBand: { alignItems: 'center', backgroundColor: '#FFF0E3', borderColor: '#E98750', borderBottomWidth: StyleSheet.hairlineWidth, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', height: ROW_HEIGHT, justifyContent: 'space-between', left: 0, paddingHorizontal: spacing.sm, position: 'absolute', right: 0, top: ROW_HEIGHT * SIDE_ROWS, zIndex: 1 },
+  selectionDot: { backgroundColor: '#E96520', borderRadius: radius.pill, height: 5, width: 5 },
+  topFade: { backgroundColor: 'rgba(252,250,246,0.65)', height: ROW_HEIGHT * SIDE_ROWS, left: 0, position: 'absolute', right: 0, top: 0, zIndex: 1 },
+  bottomFade: { backgroundColor: 'rgba(252,250,246,0.65)', bottom: 0, height: ROW_HEIGHT * SIDE_ROWS, left: 0, position: 'absolute', right: 0, zIndex: 1 },
   content: { paddingVertical: ROW_HEIGHT * SIDE_ROWS },
   list: { zIndex: 2 },
   row: { alignItems: 'center', height: ROW_HEIGHT, justifyContent: 'center', paddingHorizontal: spacing.md },
-  value: { color: colors.subtleInk, fontSize: 16, opacity: 0.34 },
-  nearValue: { color: colors.mutedInk, fontSize: 18, opacity: 0.7 },
-  activeValue: { color: colors.ink, fontSize: 24, fontWeight: '800', opacity: 1 },
-  unit: { color: colors.mutedInk, fontSize: 13 },
-  activeUnit: { color: colors.mossDark, fontWeight: '800' },
-  caption: { color: colors.mutedInk, fontSize: 13, lineHeight: 18, paddingHorizontal: spacing.xs, textAlign: 'center' },
+  value: { color: '#68615B', fontSize: 16, opacity: 0.34 },
+  nearValue: { color: '#68615B', fontSize: 18, opacity: 0.7 },
+  activeValue: { color: '#211F1C', fontSize: 24, fontWeight: '800', opacity: 1 },
+  unit: { color: '#68615B', fontSize: 13 },
+  activeUnit: { color: '#B63D08', fontWeight: '800' },
+  caption: { color: '#68615B', fontSize: 13, lineHeight: 18, paddingHorizontal: spacing.xs, textAlign: 'center' },
 });
