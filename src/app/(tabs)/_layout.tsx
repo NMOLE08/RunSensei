@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { NewUserTour } from '@/features/onboarding/NewUserTour';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { trackEvent } from '@/services/telemetry/events';
@@ -21,8 +22,8 @@ const mainTabs = [
 
 export default function TabLayout() {
   const pathname = usePathname();
-  const trackerActive = pathname === '/tracker';
-  const lightTabs = pathname === '/' || trackerActive;
+  const lightHeader = pathname === '/tracker' || pathname === '/plan';
+  const lightTabs = pathname === '/' || lightHeader;
   useEffect(() => {
     const tab = mainTabs.find(([path]) => path === pathname)?.[1];
     if (tab) trackEvent('main_tab_viewed', { tab });
@@ -30,13 +31,15 @@ export default function TabLayout() {
   const { status, user, onboarding } = useAuth();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.shell, lightTabs && styles.homeShell]}><Tabs screenOptions={{
+    <View style={[styles.shell, lightTabs && styles.homeShell]}>
+      {pathname === '/plan' && <StatusBar style="dark" />}
+      <Tabs screenOptions={{
       sceneStyle: { backgroundColor: colors.canvas },
       headerShadowVisible: false,
       tabBarHideOnKeyboard: true,
       headerStyle: { backgroundColor: colors.canvas },
-      headerBackground: () => <View style={[styles.header, trackerActive && styles.homeShell]} />,
-      headerTitleStyle: { color: trackerActive ? '#241F1B' : colors.ink, fontFamily: trackerActive ? undefined : fontFamily.body, fontSize: 26, fontWeight: '800' },
+      headerBackground: () => <View style={[styles.header, lightHeader && styles.homeShell]} />,
+      headerTitleStyle: { color: lightHeader ? '#241F1B' : colors.ink, fontFamily: lightHeader ? undefined : fontFamily.body, fontSize: 26, fontWeight: '800' },
       ...dockOptions,
       tabBarStyle: [dockOptions.tabBarStyle, {
         marginBottom: insets.bottom + 6,
@@ -45,7 +48,7 @@ export default function TabLayout() {
         paddingTop: 5,
       }],
       headerRightContainerStyle: { paddingRight: 16 },
-      headerRight: () => <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}><Link href={'/profile' as Href} asChild><Pressable accessibilityLabel="Open profile" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: trackerActive ? '#FFFFFF' : glass.surface, borderWidth: 1, borderColor: trackerActive ? '#E8E3DD' : glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AnimatedIcon name="profile" size={25} /></Pressable></Link><Link href="/settings" asChild><Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: trackerActive ? '#FFFFFF' : glass.surface, borderWidth: 1, borderColor: trackerActive ? '#E8E3DD' : glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AppText style={[{ fontSize: 21 }, trackerActive && { color: '#241F1B' }]}>⚙</AppText></Pressable></Link></View>,
+      headerRight: () => <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}><Link href={'/profile' as Href} asChild><Pressable accessibilityLabel="Open profile" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: lightHeader ? '#FFFFFF' : glass.surface, borderWidth: 1, borderColor: lightHeader ? '#E8E3DD' : glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AnimatedIcon name="profile" size={25} /></Pressable></Link><Link href="/settings" asChild><Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: lightHeader ? '#FFFFFF' : glass.surface, borderWidth: 1, borderColor: lightHeader ? '#E8E3DD' : glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AppText style={[{ fontSize: 21 }, lightHeader && { color: '#241F1B' }]}>⚙</AppText></Pressable></Link></View>,
       headerTitleAlign: 'left',
     }}>
       <Tabs.Screen name="index" options={{ title: trackerOnly ? 'Home' : 'Today', headerShown: !trackerOnly, tabBarIcon: dockIcon('home') }} />

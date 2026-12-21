@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/design/components';
-import { colors, journey, spacing } from '@/design/tokens';
+import { spacing } from '@/design/tokens';
 import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
 import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import type { useActivePlan } from '@/features/execution/useActivePlan';
@@ -32,17 +32,15 @@ export function PlanCoachMoment({ data, recovery, week, active = true }: { data:
   );
 }
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 22, paddingLeft: spacing.md, gap: spacing.sm },
-  title: { fontSize: 19, lineHeight: 25, fontWeight: '700', color: colors.ink },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF1DF', borderRadius: 22, paddingLeft: spacing.md, gap: spacing.sm },
+  title: { fontSize: 19, lineHeight: 25, fontWeight: '700', color: '#241F1B' },
   copy: { flex: 1, gap: spacing.xs, paddingVertical: spacing.md },
   recoveryCard: {
     marginTop: spacing.sm,
-    marginLeft: -journey.horizontalInset,
-    marginRight: -journey.horizontalInset,
-    borderRadius: 0,
+    overflow: 'hidden',
   },
   recoveryCopy: { paddingVertical: spacing.lg },
-  recoverySubtitle: { color: colors.mutedInk },
+  recoverySubtitle: { color: '#65564A' },
   // Both square exports have transparent space after the pillow at 82% of the canvas.
   recoveryCrop: { width: 111, height: 136, alignSelf: 'flex-end', overflow: 'hidden' },
   recoveryArtwork: { width: 136, height: 136 },
