@@ -13,8 +13,8 @@ const fallback = $('puppet-fallback');
 const latest = $('latest-line');
 const names = {moss:'Moss', jett:'Jett'};
 const openings = {
-  moss:'So, how was the last run? Give me the version the watch didn’t get.',
-  jett:'Hey, you made it. What’s been on your mind about running lately?',
+  moss:'How did your last run feel?',
+  jett:'What’s on your mind today?',
 };
 const config = await fetch('/coach.json').then(response => response.json());
 const coach = config.coach === 'jett' ? 'jett' : 'moss';
@@ -22,9 +22,8 @@ const voiceEnabled = config.voiceEnabled === true;
 $('compose').hidden = !voiceEnabled;
 voice.hidden = !voiceEnabled;
 $('captions').hidden = !voiceEnabled;
-$('text-chat').textContent = 'Message ' + names[coach];
+$('text-chat').setAttribute('aria-label', 'Message ' + names[coach]);
 $('text-chat').onclick = () => post({type:'text-chat'});
-$('coach-name').textContent = names[coach];
 let session;
 let puppet;
 function mountPuppet() {
@@ -101,6 +100,7 @@ function updateCaption(speaker, text) {
     const spoken = caption.bubble.textContent.trim();
     const tail = spoken.slice(-162);
     latest.textContent = spoken.length > tail.length ? '…' + tail.slice(tail.indexOf(' ') + 1) : tail;
+    latest.scrollTop = latest.scrollHeight;
   }
   if (follow) feed.scrollTop = feed.scrollHeight;
 }
@@ -122,7 +122,7 @@ function showState() {
   document.body.dataset.voice = speaking ? 'speaking' : 'quiet';
   document.body.dataset.mic = micOn ? 'on' : 'off';
   $('stage-status').textContent = speaking ? names[coach] + ' is speaking' : micOn ? 'Listening' :
-    openingMic ? 'Starting microphone…' : current && !live ? 'Connecting…' : live ? 'Mic off' : voiceEnabled ? 'Ready to talk' : 'Text coaching';
+    openingMic ? 'Starting microphone…' : current && !live ? 'Connecting…' : live ? 'Mic off' : '';
   if (live) setStatus(speaking ? names[coach] + ' is speaking' :
     current.replying ? names[coach] + ' is replying…' :
       current.startingMic ? 'Waiting for microphone access…' :
@@ -377,24 +377,18 @@ function beginWorkout(mode) {
   workoutPending = true;
   endSession('Opening the tracker…');
   $('stage-status').textContent = 'Opening tracker…';
-  $('start-run').disabled = true;
-  $('start-walk').disabled = true;
   voice.disabled = true;
   post({type:'workout',mode});
 }
 window.addEventListener('tortoCoach', ({detail}) => {
   if (detail.type !== 'workout-error') return;
   workoutPending = false;
-  $('start-run').disabled = false;
-  $('start-walk').disabled = false;
   voice.disabled = false;
   showState();
   setStatus(detail.message, true);
 });
 $('profile').onclick = () => post({type:'profile'});
 $('settings').onclick = () => post({type:'settings'});
-$('start-run').onclick = () => beginWorkout('run');
-$('start-walk').onclick = () => beginWorkout('walk');
 function selectPuppet() {
   document.body.dataset.coach = coach;
   const label = names[coach] + (coach === 'moss' ? ', the tortoise running coach' : ', the hare running coach');

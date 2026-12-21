@@ -46,7 +46,7 @@ class CoachWebView(context: Context, appContext: AppContext) : ExpoView(context,
   init {
     addView(web, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     web.apply {
-      setBackgroundColor(Color.rgb(38, 52, 38))
+      setBackgroundColor(Color.rgb(0xFF, 0xE1, 0xC6))
       settings.javaScriptEnabled = true
       settings.setSupportZoom(false)
       settings.builtInZoomControls = false

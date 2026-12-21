@@ -20,6 +20,7 @@ const mainTabs = [
 
 export default function TabLayout() {
   const pathname = usePathname();
+  const homeActive = pathname === '/';
   useEffect(() => {
     const tab = mainTabs.find(([path]) => path === pathname)?.[1];
     if (tab) trackEvent('main_tab_viewed', { tab });
@@ -29,17 +30,17 @@ export default function TabLayout() {
   const [iconTrigger, setIconTrigger] = useState<Record<'index' | 'tracker' | 'plan' | 'history', number>>({ index: 0, tracker: 0, plan: 0, history: 0 });
   const animateTab = (name: 'index' | 'tracker' | 'plan' | 'history') => () => setIconTrigger((current) => ({ ...current, [name]: current[name] + 1 }));
   return (
-    <View style={styles.shell}><Tabs screenOptions={{
+    <View style={[styles.shell, homeActive && styles.homeShell]}><Tabs screenOptions={{
       sceneStyle: { backgroundColor: colors.canvas },
       headerShadowVisible: false,
       tabBarHideOnKeyboard: true,
       headerStyle: { backgroundColor: colors.canvas },
       headerBackground: () => <View style={styles.header} />,
       headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontSize: 26, fontWeight: '800' },
-      tabBarActiveTintColor: glass.accent,
-      tabBarInactiveTintColor: colors.mutedInk,
+      tabBarActiveTintColor: homeActive ? '#BB400C' : glass.accent,
+      tabBarInactiveTintColor: homeActive ? '#68635D' : colors.mutedInk,
       tabBarLabelStyle: { fontFamily: fontFamily.body, fontSize: 12, fontWeight: '700', marginTop: 1 },
-      tabBarStyle: [styles.tabs, { marginBottom: insets.bottom + 4 }], tabBarBackground: () => <View pointerEvents="none" style={styles.tabGlass} />,
+      tabBarStyle: [styles.tabs, { marginBottom: insets.bottom + 4 }], tabBarBackground: () => <View pointerEvents="none" style={[styles.tabGlass, homeActive && styles.homeTabs]} />,
       headerRightContainerStyle: { paddingRight: 16 },
       headerRight: () => <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}><Link href={'/profile' as Href} asChild><Pressable accessibilityLabel="Open profile" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: glass.surface, borderWidth: 1, borderColor: glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AnimatedIcon name="profile" size={25} /></Pressable></Link><Link href="/settings" asChild><Pressable accessibilityLabel="Open settings" accessibilityRole="button" hitSlop={12} style={{ alignItems: 'center', backgroundColor: glass.surface, borderWidth: 1, borderColor: glass.edge, borderRadius: 18, height: 38, justifyContent: 'center', width: 38 }}><AppText style={{ fontSize: 21 }}>⚙</AppText></Pressable></Link></View>,
       headerTitleAlign: 'left',
@@ -56,6 +57,8 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   header: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient },
+  homeShell: { backgroundColor: '#FCFAF6', backgroundImage: 'none' },
+  homeTabs: { backgroundColor: '#FFFFFF', borderColor: '#E8E3DD', backgroundImage: 'none' },
   shell: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient },
   tabs: { ...elevation.floating, backgroundColor: 'transparent', borderTopWidth: 0, marginHorizontal: 10, marginBottom: 5, borderRadius: 25, height: 76, paddingBottom: 8, paddingTop: 6 },
   tabGlass: { ...StyleSheet.absoluteFill, borderRadius: 25, borderWidth: 1, borderColor: glass.edge, borderTopColor: glass.highlight, backgroundColor: glass.surface, backgroundImage: glass.sheen },

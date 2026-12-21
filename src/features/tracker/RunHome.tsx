@@ -1,6 +1,8 @@
+import TodayWorkoutCard from './TodayWorkoutCard';
+import { StatusBar } from 'expo-status-bar';
 import { useRouter, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Modal, PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Keyboard, Modal, PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync } from 'expo-secure-store';
 import { AppText, Button, Card, Screen } from '@/design/components';
@@ -41,6 +43,18 @@ export function RunHome() {
   const transport = useRef<Transport | null>(null);
   const active = useRef(false);
   const microphonePending = useRef(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
+
+  useEffect(() => {
+    const onShow = () => setKeyboardVisible(true);
+    const onHide = () => setKeyboardVisible(false);
+    const showSub = Keyboard.addListener('keyboardDidShow', onShow);
+    const hideSub = Keyboard.addListener('keyboardDidHide', onHide);
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const [chatOwner, setChatOwner] = useState<string | null>(null);
   const textChatOpen = !!owner && owner === chatOwner;
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
@@ -171,10 +185,14 @@ export function RunHome() {
   </Modal>;
 
   if (CoachHomeView && coach && owner) {
-    return <SafeAreaView edges={['top','left','right']} style={styles.fill}>{focused && foreground && !textChatOpen && <CoachHomeView
-      key={owner + coach} ref={view} configuration={JSON.stringify({ coach, voiceEnabled: !!liveUrl })} style={styles.fill}
+    return <SafeAreaView edges={['top','left','right']} style={{ flex: 1, backgroundColor: '#FFE1C6' }}>
+      {focused && !textChatOpen && <StatusBar style="dark" />}
+      {focused && foreground && !textChatOpen && <CoachHomeView
+      key={owner + coach} ref={view} configuration={JSON.stringify({ coach, voiceEnabled: !!liveUrl })} style={{ flex: 1, backgroundColor: '#FFE1C6' }}
       onCoachMessage={event => onMessage(event.nativeEvent.message)}
-    />}{chat}</SafeAreaView>;
+    />}
+    {owner && focused && foreground && !textChatOpen && !keyboardVisible && <View style={{ backgroundColor: '#FCFAF6' }}><TodayWorkoutCard key={owner} owner={owner} /></View>}
+    {chat}</SafeAreaView>;
   }
   return <Screen><Card>
     <AppText variant="title">{coach ? `Your coach, ${coach === 'jett' ? 'Jett' : 'Moss'}` : 'Meet your coach'}</AppText>
@@ -182,8 +200,7 @@ export function RunHome() {
     {!owner && <Button label="Sign in" onPress={() => router.push('/auth')} />}
     {owner && !coach && <AppText>Your coach appears here when your onboarding choice is available.</AppText>}
     {owner && coach && <Button label="Message your coach" onPress={() => setChatOwner(owner)} />}
-    <Button label="Start a run" onPress={() => start('run')} />
-    <Button label="Start a walk" tone="secondary" onPress={() => start('walk')} />
+    {owner && focused && foreground && !textChatOpen && <TodayWorkoutCard key={owner} owner={owner} />}
     <Button label="Profile" tone="quiet" onPress={() => router.push('/profile')} />
     <Button label="Settings" tone="quiet" onPress={() => router.push('/settings')} />
   </Card>{chat}</Screen>;

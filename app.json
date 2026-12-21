@@ -3,7 +3,7 @@
     "name": "Torto",
     "slug": "aisensei",
     "owner": "nmole",
-    "version": "0.1.0",
+    "version": "0.1.3",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "aisensei",
@@ -14,8 +14,8 @@
         "foregroundImage": "./assets/images/torto-icon.png",
         "backgroundColor": "#65735B"
       },
-      "versionCode": 3,
-      "runtimeVersion": "torto-android-tester-2"
+      "versionCode": 10,
+      "runtimeVersion": "torto-android-tester-3"
     },
     "ios": {
       "bundleIdentifier": "com.aisensei.app"

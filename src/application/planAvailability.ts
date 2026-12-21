@@ -137,6 +137,7 @@ export async function loadCurrentAccountPlanFacts(): Promise<CurrentAccountPlanF
     ? await assessments.resultForInputFingerprint(assessmentEvidenceFingerprint(draft)) ?? latestAssessment
     : latestAssessment;
   return { ownerId, draft, assessment, activeSnapshot: execution?.snapshot ?? null,
+    activeUnits: execution?.units,
     activeResolutions: execution?.resolutions ?? [], pathwayIntent };
 }
 

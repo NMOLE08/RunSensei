@@ -114,8 +114,8 @@ android {
         applicationId 'com.aisensei.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3
-        versionName "0.1.0"
+        versionCode 10
+        versionName "0.1.3"
 
         // Keep generated C++ object paths short enough for Windows/Ninja.
         externalNativeBuild {
