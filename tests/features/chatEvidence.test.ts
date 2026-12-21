@@ -5,6 +5,7 @@ const now = Date.parse('2026-12-05T12:00:00Z');
 let mockArchives: ActivityArchiveMetadata[] = [];
 let mockArchiveUnavailable = false;
 let mockPlanState = 'active';
+let mockFirstCompleted = false;
 jest.mock('@/services/account/accountActivityArchive', () => ({ listArchivedActivities: async () => {
   if (mockArchiveUnavailable) throw new Error('Archive offline');
   return mockArchives;
@@ -16,7 +17,7 @@ jest.mock('@/application/trackerPreferences', () => ({ getTrackerUnits: async ()
 jest.mock('@/data/expoSqliteDatabase', () => ({ openAppDatabase: async () => mockDb }));
 jest.mock('@/data/migrations', () => ({ migrate: async () => undefined }));
 jest.mock('@/data/fitnessAssessmentRepository', () => ({ FitnessAssessmentRepository: class { async loadDraft() { return null; } } }));
-jest.mock('@/data/repositories', () => ({ TrainingRepository: class { async getActiveExecution() { return { snapshot: { plan: { mode: 'real', recommendationState: mockPlanState }, assignments: [{ id: mockPrivateSessionId, logicalSessionId: 'logical-private', plannedDate: '2026-12-06', role: 'Easy run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 1200 }, purpose: 'Comfortable aerobic running', effortCue: 'Conversational effort', steps: [{ label: 'Easy run', instruction: 'x'.repeat(900), durationSeconds: 1200, paceRange: { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 } }], approvedAlternatives: [] }) }, { logicalSessionId: 'past-private', plannedDate: '2026-12-01', role: 'Easy run', prescriptionJson: '{}' }] }, resolutions: [] }; } } }));
+jest.mock('@/data/repositories', () => ({ TrainingRepository: class { async getActiveExecution() { return { snapshot: { plan: { mode: 'real', recommendationState: mockPlanState }, assignments: [{ id: mockPrivateSessionId, logicalSessionId: 'logical-private', plannedDate: '2026-12-06', role: 'Easy run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 1200 }, purpose: 'Comfortable aerobic running', effortCue: 'Conversational effort', steps: [{ label: 'Easy run', instruction: 'x'.repeat(900), durationSeconds: 1200, paceRange: { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 } }], approvedAlternatives: [] }) }, { logicalSessionId: 'past-private', plannedDate: '2026-12-01', role: 'Easy run', prescriptionJson: '{}' }, { id: 'locked-private', logicalSessionId: 'later-private', plannedDate: '2026-12-08', role: 'Tempo run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 2200 }, purpose: 'Hidden speed session', effortCue: 'Hidden effort cue', steps: [{ label: 'Tempo', durationSeconds: 2200, instruction: 'Settle into a steady tempo' }], approvedAlternatives: [] }) }] }, resolutions: mockFirstCompleted ? [{ id: 'result-1', sessionId: 'logical-private', kind: 'completed', createdAt: '2026-12-05T11:00:00Z' }] : [] }; } } }));
 jest.mock('@/data/trackingMetricsRepository', () => ({ loadKmSplits: async () => [] }));
 
 test('keeps internal plan/account IDs out of provider evidence while preserving local workout links and manual logs', async () => {
@@ -78,4 +79,39 @@ test('withholds upcoming recommendations when the saved plan is on health hold',
     expect(evidence.context.plan).toMatchObject({ state: 'health_hold', sessions: [] });
     expect(evidence.facts.find(fact => fact.id === 'next_duration')?.value).toBeNull();
   } finally { mockPlanState = 'active'; jest.restoreAllMocks(); }
+});
+
+test('only sends the next unlocked workout and updates the context after it is completed', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    const first = await loadChatEvidence('private-owner-uuid', { recordedOnly: true });
+    expect(first.evidence.context.plan?.sessions).toHaveLength(1);
+    expect(JSON.stringify(first)).not.toMatch(/hidden speed session|hidden effort cue|locked-private|2200/i);
+    mockFirstCompleted = true;
+    const second = await loadChatEvidence('private-owner-uuid', { recordedOnly: true });
+    expect(second.evidence.context.plan?.sessions).toEqual([
+      expect.objectContaining({ date: '2026-12-08', durationSeconds: 2200, guidance: expect.stringContaining('Hidden speed session') }),
+    ]);
+    expect(second.evidence.context.plan?.adherence?.completed).toBe(1);
+  } finally {
+    mockFirstCompleted = false;
+    jest.restoreAllMocks();
+  }
+});
+
+test('preserves plan and valid activity history when an older recording has malformed detail', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue(now);
+  const started = now - 10 * 86400000;
+  mockArchives = [{ activity_id: 'older-walk', ended_at_ms: started + 1800000, part_count: 1, summary: { schemaVersion: 1, session: { id: 'older-walk', owner_id: 'private-owner-uuid', state: 'saved', mode: 'walk', started_at_ms: started, ended_at_ms: started + 1800000, segments_json: 'invalid', distance_meters: 5000 }, splits: [] } }];
+  try {
+    const { evidence } = await loadChatEvidence('private-owner-uuid', { recordedOnly: true });
+    expect(evidence.activities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ mode: 'walk', distanceMeters: 5000, activeSeconds: null }),
+      expect.objectContaining({ origin: 'manual' }),
+    ]));
+    expect(evidence.context.plan?.sessions[0].durationSeconds).toBe(1200);
+  } finally {
+    mockArchives = [];
+    jest.restoreAllMocks();
+  }
 });

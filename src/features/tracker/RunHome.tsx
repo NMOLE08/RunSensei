@@ -26,7 +26,7 @@ const liveUrl = resolveCoachLiveUrl(process.env.EXPO_PUBLIC_COACH_LIVE_URL, __DE
 async function allowLiveCoach(owner: string) {
   const key = 'torto.liveCoachConsent.' + owner;
   if (await getItemAsync(key) === 'yes') return true;
-  const approved = await new Promise<boolean>(resolve => Alert.alert('Talk to your coach', 'Your messages, microphone audio when enabled, your current plan, and recent run summaries are sent to Google Cloud during the live session.', [
+  const approved = await new Promise<boolean>(resolve => Alert.alert('Talk to your coach', 'Your messages, microphone audio when enabled, your unlocked workout, plan progress, and recent activity summaries are sent to Google Cloud during the live session.', [
     { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
     { text: 'Continue', onPress: () => resolve(true) },
   ], { cancelable: true, onDismiss: () => resolve(false) }));
@@ -111,7 +111,9 @@ export function RunHome() {
       deliver({ type:'packet', id, data:JSON.stringify({ type:'capture-allowed' }) });
       const [{ data, error }, evidence] = await Promise.all([
         supabase.auth.getSession(),
-        loadChatEvidence(owner,{recordedOnly:true}).then(bundle => bundle.evidence).catch(() => null),
+        loadChatEvidence(owner, { recordedOnly: true })
+          .then(bundle => bundle.evidence)
+          .catch(() => { throw new Error('Couldn’t load your plan and workout history. Try again.'); }),
       ]);
       const session = data.session;
       if (error || !session || session.user.id !== owner) throw new Error('Sign in again to talk to your coach.');
