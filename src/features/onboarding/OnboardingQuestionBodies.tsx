@@ -4,12 +4,12 @@ import { View } from 'react-native';
 import { AppText, Button, Card, Field, BinaryChoice, Choice, Toggle } from './JourneyKit';
 import { RaceBib, GoalGrid } from './RaceBib';
 import { IntentCards } from './IntentCards';
+import { StartingCards } from './StartingCards';
 import { StartDay } from './StartDay';
 import { FrequencyCards, DayGrid } from './TrainingWeek';
 import { ReviewCard } from './ReviewCard';
 import { reviewAnswers } from './journeyPresentation';
 import type {
-  CurrentTrainingStatus,
   EvidenceQuality,
   First5kExperience,
   FitnessAssessmentDraft,
@@ -120,12 +120,6 @@ function Running({
     one_to_four_weeks: 'One to four weeks away',
     over_four_weeks: 'More than four weeks away',
     health_related: 'Stopped for a health reason',
-    unknown: 'I am not sure yet',
-  };
-  const currentStatusCopy: Record<CurrentTrainingStatus, string> = {
-    currently_training: 'I’m running now',
-    returning_after_break: 'I’m coming back after a break',
-    first_time_runner: 'I’m new to running',
     unknown: 'I am not sure yet',
   };
   const consistencyCopy: Record<RunningConsistency, string> = {
@@ -241,27 +235,13 @@ function Running({
   if (part === 'running-context')
     return (
       <>
-        <Choice
+        <StartingCards
           error={fieldError('current_training_context')}
-          label="Which best describes you now?"
-          options={['currently_training', 'returning_after_break', 'first_time_runner'] as CurrentTrainingStatus[]}
           selected={draft.currentTrainingStatus}
           onSelect={(currentTrainingStatus) => {
             void update({ currentTrainingStatus });
           }}
-          display={(value) => currentStatusCopy[value]}
         />
-        {draft.currentTrainingStatus !== 'unknown' && draft.currentTrainingStatus !== 'first_time_runner' && (
-          <OnboardingDateInput
-            accessibilityHint="Opens the date picker for the most recent run or walk-run."
-            label="Last run or walk-run (optional)"
-            placeholder="Choose a date"
-            value={draft.lastRunningDate}
-            onChange={(lastRunningDate) => {
-              void update({ lastRunningDate });
-            }}
-          />
-        )}
         {draft.currentTrainingStatus === 'returning_after_break' && (
           <Choice
             label="Why did you pause?"
@@ -281,11 +261,6 @@ function Running({
             display={(value) => interruptionReasonCopy[value]}
           />
         )}
-        <AppText style={styles.note}>
-          {draft.currentTrainingStatus === 'first_time_runner'
-            ? 'Welcome. You don’t need a pace or a finish time to start.'
-            : 'Your past runs stay in your history. We’ll focus on what you can do today.'}
-        </AppText>
       </>
     );
   if (part === 'running-profile-context')
@@ -316,6 +291,17 @@ function Running({
             void update({ historyDays });
           }}
         />
+        {draft.currentTrainingStatus !== 'unknown' && draft.currentTrainingStatus !== 'first_time_runner' && (
+          <OnboardingDateInput
+            accessibilityHint="Opens the date picker for the most recent run or walk-run."
+            label="Last run or walk-run (optional)"
+            placeholder="Choose a date"
+            value={draft.lastRunningDate}
+            onChange={(lastRunningDate) => {
+              void update({ lastRunningDate });
+            }}
+          />
+        )}
       </>
     );
   if (part === 'running-profile-capacity')

@@ -23,7 +23,6 @@ type Props = PropsWithChildren<{
   position: number;
   total: number;
   initialProgressPercent?: number;
-  aside?: ReactNode;
   bottomArt?: ReactNode;
   onBack?: () => void;
   onExitPreview?: () => void;
@@ -67,7 +66,6 @@ export function JourneyFrame({
   position,
   total,
   initialProgressPercent,
-  aside,
   bottomArt,
   onBack,
   onExitPreview,
@@ -140,18 +138,13 @@ export function JourneyFrame({
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                <View style={styles.headerRow}>
-                  <View style={styles.headerText}>
-                    {chapter && !compact && <Text style={styles.chapter}>{chapter}</Text>}
-                    <Text
-                      style={[styles.title, compact && { fontSize: 28, lineHeight: 32 }]}
-                      accessibilityRole="header"
-                    >
-                      {title}
-                    </Text>
-                  </View>
-                  {aside ? <View style={styles.aside}>{aside}</View> : null}
-                </View>
+                {chapter && !compact && <Text style={styles.chapter}>{chapter}</Text>}
+                <Text
+                  style={[styles.title, compact && { fontSize: 28, lineHeight: 32 }]}
+                  accessibilityRole="header"
+                >
+                  {title}
+                </Text>
 
                 {description ? (
                   <Text style={[styles.description, compact && { fontSize: 15, lineHeight: 20, marginTop: 6 }]}>
@@ -267,14 +260,6 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 16,
-  },
-  headerText: {
-    flex: 1,
-  },
   chapter: {
     marginBottom: 10,
     fontSize: 11,
@@ -289,10 +274,6 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
     fontWeight: '700',
     color: INK,
-  },
-  aside: {
-    width: 86,
-    height: 98,
   },
   description: {
     marginTop: 12,

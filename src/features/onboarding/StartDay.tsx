@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
     marginTop: 7,
   },
-  emptyBody: { flexDirection: 'row', alignItems: 'center', gap: 16, flexWrap: 'wrap' },
+  emptyBody: { flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 },
   emptyArt: { alignItems: 'center' },
   emptyTabs: { flexDirection: 'row', gap: 10, zIndex: 1 },
   emptyTab: {
@@ -288,6 +288,7 @@ const styles = StyleSheet.create({
     lineHeight: 30,
     fontWeight: '700',
     letterSpacing: -0.6,
+    textAlign: 'center',
   },
   quickRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   pick: {

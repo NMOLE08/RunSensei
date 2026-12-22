@@ -1,5 +1,4 @@
 import type { ComponentProps } from 'react';
-import { useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
@@ -14,7 +13,6 @@ type Props = Omit<ComponentProps<typeof JourneyFrame>, 'title' | 'description' |
   draft: FitnessAssessmentDraft;
 };
 export function OnboardingQuestionScreenFrame({ screen, context, draft, continueLabel, ...props }: Props) {
-  const { width, fontScale } = useWindowDimensions();
   const { action, title, description } = journeyHeader(screen, draft);
   const profile = context === 'training_profile';
   return (
@@ -25,14 +23,12 @@ export function OnboardingQuestionScreenFrame({ screen, context, draft, continue
         chapter={profile ? 'Training profile' : undefined}
         title={title}
         description={description}
-        aside={
-          !profile &&
-          screen.id === 'running-context' &&
-          width >= 350 &&
-          fontScale <= 1.15 && <CoachRiveAnimation coach="jett" kind="onboardingNotes" />
-        }
         bottomArt={
-          !profile && screen.id === 'goal-dates' && <CoachRiveAnimation coach="moss" kind="onboardingNotes" />
+          !profile && screen.id === 'running-context' ? (
+            <CoachRiveAnimation coach="jett" kind="onboardingNotes" />
+          ) : !profile && screen.id === 'goal-dates' ? (
+            <CoachRiveAnimation coach="moss" kind="onboardingNotes" />
+          ) : undefined
         }
         continueLabel={!profile && continueLabel === 'Continue' ? action : continueLabel}
       />
