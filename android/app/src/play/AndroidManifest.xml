@@ -5,5 +5,13 @@
     <application>
         <meta-data android:name="expo.modules.tortoreminders.NOTIFICATION_ONLY" android:value="true" />
         <service android:name="expo.modules.tortoreminders.ReminderOverlayService" tools:node="remove" />
+        <activity android:name="com.aisensei.app.MainActivity">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${tortoAuthLinkHost}" android:path="${tortoAuthLinkPath}" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

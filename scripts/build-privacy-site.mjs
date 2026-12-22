@@ -56,7 +56,7 @@ const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'no
 const contactMarkup = !preview
   ? `<p><a href="mailto:${contact}">${contact}</a></p>`
   : '<p>The public privacy contact will be listed on the published page.</p>';
-for (const page of ['privacy/index.html', 'delete-account/index.html']) {
+for (const page of ['privacy/index.html', 'delete-account/index.html', 'auth/callback/index.html']) {
   const path = resolve(output, page);
   const html = await readFile(path, 'utf8');
   await writeFile(path, html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n  ${csp}`)

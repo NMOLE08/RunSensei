@@ -95,6 +95,15 @@ def uploadSigning = [
 ]
 def hasUploadSigning = uploadSigning.values().every { it?.trim() }
 def localReleaseSigning = providers.gradleProperty("tortoLocalReleaseSigning").map { it == "true" }.getOrElse(false)
+def callbackVariable = "EXPO_PUBLIC_ANDROID_AUTH_CALLBACK_URL"
+def releaseEnvFile = new File(projectRoot, ".env")
+def fileCallback = releaseEnvFile.isFile()
+    ? releaseEnvFile.readLines("UTF-8").find { it.startsWith(callbackVariable + "=") }?.split("=", 2)?.last()?.trim()?.replaceAll(/^["']|["']$/, "")
+    : null
+def androidCallback = System.getenv(callbackVariable)?.trim() ?: fileCallback
+def authAppLink = androidCallback && androidCallback.matches('https://[a-z0-9.-]+/(?:[a-zA-Z0-9_-]+/)*auth/callback/')
+    ? new URI(androidCallback) : null
+
 
 android {
     def localMapsProperties = new Properties()
@@ -123,6 +132,9 @@ android {
         manifestPlaceholders = [
             tortoAndroidMapsApiKey: tortoMapsApiKey,
             tortoExpoUpdateHeaders: '{"expo-channel-name":"tester"}',
+            tortoExpoRuntimeVersion: 'torto-android-tester-4',
+            tortoAuthLinkHost: authAppLink?.host ?: 'torto.invalid',
+            tortoAuthLinkPath: authAppLink?.path ?: '/auth/callback/',
         ]
         applicationId 'com.aisensei.app'
         minSdkVersion rootProject.ext.minSdkVersion
@@ -168,6 +180,7 @@ android {
             } else {
                 if (hasUploadSigning) signingConfig signingConfigs.upload
                 manifestPlaceholders.tortoExpoUpdateHeaders = '{"expo-channel-name":"production"}'
+                manifestPlaceholders.tortoExpoRuntimeVersion = 'torto-android-play-1'
             }
             def shrinkOverride = findProperty('android.enableShrinkResourcesInReleaseBuilds')
             def shrinkReleaseResources = shrinkOverride == null ? !localReleaseSigning : shrinkOverride.toBoolean()
@@ -197,6 +210,9 @@ gradle.taskGraph.whenReady { graph ->
     if (releasePackage && (!localReleaseSigning || storeBundle)) {
         if (!hasUploadSigning || localReleaseSigning) {
             throw new GradleException("Release packaging requires all four TORTO_ANDROID_UPLOAD_* settings. Use -PtortoLocalReleaseSigning=true for a local APK only.")
+        }
+        if (!authAppLink?.host) {
+            throw new GradleException("Set EXPO_PUBLIC_ANDROID_AUTH_CALLBACK_URL to the verified HTTPS URL ending in /auth/callback/.")
         }
         if (!rootProject.file(uploadSigning.storeFile).isFile()) {
             throw new GradleException("TORTO_ANDROID_UPLOAD_STORE_FILE does not point to an existing keystore.")

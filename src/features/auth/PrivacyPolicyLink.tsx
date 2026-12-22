@@ -10,14 +10,14 @@ function httpsUrl(value: string | undefined): string | null {
   }
 }
 
-export const privacyPolicyUrl = httpsUrl(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL);
-export const accountDeletionUrl = httpsUrl(process.env.EXPO_PUBLIC_ACCOUNT_DELETION_URL);
+const privacySite = 'https://nmole08.github.io/RunSensei/';
+export const privacyPolicyUrl = httpsUrl(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL) ?? privacySite + 'privacy/';
+export const accountDeletionUrl = httpsUrl(process.env.EXPO_PUBLIC_ACCOUNT_DELETION_URL) ?? privacySite + 'delete-account/';
 
 export function openPolicyLink(url: string) {
   void Linking.openURL(url).catch(() => Alert.alert('Could not open the link', 'Try again in a moment.'));
 }
 
 export function PrivacyPolicyLink() {
-  if (!privacyPolicyUrl) return null;
   return <Button label="Privacy policy" tone="quiet" onPress={() => openPolicyLink(privacyPolicyUrl)} />;
 }

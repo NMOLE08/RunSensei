@@ -27,8 +27,6 @@ import { TORTO_NAME, TORTO_VERSION } from '@/config/productIdentity';
 import { useSoundEffectsPreference } from '@/services/audio/useAppAudioPlayer';
 
 export default function SettingsScreen() {
-  const privacyUrl = privacyPolicyUrl;
-  const deletionUrl = accountDeletionUrl;
   const [status, setStatus] = useState<string | null>(null);
   const [gpsDiagnosticsOn, setGpsDiagnosticsOn] = useState(false);
   const auth = useAuth();
@@ -133,8 +131,10 @@ export default function SettingsScreen() {
           <Row danger label={`Delete ${TORTO_NAME} account`} disabled={working}
             detail="Permanently delete your account and cloud data." onPress={confirmDeleteAccount} />
           {notice === 'account' && status && <Note>{status}</Note>}
-          {privacyUrl && <><Rule /><Row label="Privacy policy" onPress={() => openPolicyLink(privacyUrl)} /></>}
-          {deletionUrl && <><Rule /><Row label="Account deletion help" onPress={() => openPolicyLink(deletionUrl)} /></>}
+          <Rule />
+          <Row label="Privacy policy" onPress={() => openPolicyLink(privacyPolicyUrl)} />
+          <Rule />
+          <Row label="Account deletion help" onPress={() => openPolicyLink(accountDeletionUrl)} />
         </Group>
 
         <View style={styles.version}>
