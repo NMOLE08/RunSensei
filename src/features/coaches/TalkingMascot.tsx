@@ -1,36 +1,35 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import { AppText, Mark } from '../onboarding/JourneyKit';
 
-import type { MascotMouthState } from '@/domain/mascotLipSync';
+import { VideoView, type VideoPlayer } from 'expo-video';
+import { useMotionEnabled } from '@/design/Motion';
 import type { CoachDefinition } from './mascotAssets';
 
 export function TalkingMascot({
   coach,
-  mouth,
+  player,
+  playing,
   selected,
   onPress,
 }: {
   coach: CoachDefinition;
-  mouth: MascotMouthState;
+  player: VideoPlayer;
+  playing: boolean;
   selected: boolean;
   onPress: () => void;
 }) {
   const [scale] = useState(() => new Animated.Value(1));
-  const [reduceMotion, setReduceMotion] = useState(true);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => subscription.remove();
-  }, []);
+  const motion = useMotionEnabled();
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     Animated.spring(scale, {
       friction: 7,
       tension: 90,
-      toValue: selected && !reduceMotion ? 1.015 : 1,
+      toValue: selected && motion ? 1.015 : 1,
       useNativeDriver: true,
     }).start();
-  }, [reduceMotion, scale, selected]);
+  }, [motion, scale, selected]);
   const moss = coach.id === 'moss';
   return (
     <Animated.View style={[styles.shell, { transform: [{ scale }] }]}>
@@ -41,8 +40,17 @@ export function TalkingMascot({
         onPress={onPress}
         style={[styles.card, selected && styles.selected]}
       >
-        <View style={[styles.portrait, { aspectRatio: coach.frameAspectRatio }]}>
-          <Image accessible={false} resizeMode="contain" source={coach.frames[mouth]} style={styles.frame} />
+        <View style={styles.portrait} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <VideoView
+            player={player}
+            style={styles.frame}
+            nativeControls={false}
+            surfaceType="textureView"
+            onFirstFrameRender={() => setReady(true)}
+          />
+          {(!motion || !playing || !ready) && (
+            <Image accessible={false} source={coach.poster} fadeDuration={0} style={styles.frame} />
+          )}
         </View>
         <View style={styles.label}>
           <AppText variant="section">{coach.name}</AppText>
@@ -68,8 +76,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   selected: { backgroundColor: '#FFF0E3', borderColor: '#C44209' },
-  frame: { height: '100%', width: '100%' },
-  portrait: { alignItems: 'center', alignSelf: 'stretch', justifyContent: 'center' },
+  frame: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  portrait: { aspectRatio: 3 / 4, alignSelf: 'stretch', borderRadius: 14, overflow: 'hidden', backgroundColor: '#FCCFB9' },
   label: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, flexWrap: 'wrap' },
   detail: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
 });

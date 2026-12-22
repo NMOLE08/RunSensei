@@ -1,16 +1,14 @@
-import { canConfirmCoach, CoachIntroductionCoordinator, type CoachAudioPlayer } from '@/domain/coachSelection';
+import { canConfirmCoach, CoachIntroductionCoordinator } from '@/domain/coachSelection';
 
 function harness() {
   const calls: string[] = [];
-  const snapshots: string[] = [];
-  const player: CoachAudioPlayer<string> = {
-    pause: () => calls.push('pause'),
-    play: () => calls.push('play'),
-    replace: (source) => calls.push(`replace:${source}`),
-    seekTo: async (seconds) => { calls.push(`seek:${seconds}`); },
-  };
-  const coordinator = new CoachIntroductionCoordinator(player, (snapshot) => snapshots.push(`${snapshot.coachId}:${snapshot.status}`));
-  return { calls, coordinator, snapshots };
+  const player = (name: string) => ({
+    status: 'readyToPlay',
+    pause: () => calls.push('pause:' + name),
+    replay: () => calls.push('replay:' + name),
+  });
+  const players = { moss: player('moss'), jett: player('jett') };
+  return { calls, players, coordinator: new CoachIntroductionCoordinator(players) };
 }
 
 describe('coach selection introduction coordination', () => {
@@ -20,22 +18,31 @@ describe('coach selection introduction coordination', () => {
     expect(canConfirmCoach('moss', new Set(['moss']))).toBe(true);
   });
 
-  it('serializes rapid switching through one player without starting the obsolete introduction', async () => {
-    const { calls, coordinator, snapshots } = harness();
-    await Promise.all([coordinator.play('moss', 'moss.mp3'), coordinator.play('jett', 'jett.mp3')]);
-    expect(coordinator.current).toEqual({ coachId: 'jett', status: 'playing' });
-    expect(calls).toEqual(['pause', 'seek:0', 'pause', 'seek:0', 'replace:jett.mp3', 'play']);
-    expect(snapshots).toEqual(['moss:loading', 'jett:loading', 'jett:playing']);
+  it('pauses the previous video before switching or replaying from the beginning', () => {
+    const { calls, coordinator } = harness();
+    coordinator.play('moss');
+    coordinator.play('jett');
+    coordinator.play('jett');
+    expect(coordinator.current).toBe('jett');
+    expect(calls).toEqual(['replay:moss', 'pause:moss', 'replay:jett', 'pause:jett', 'replay:jett']);
   });
 
-  it('completes only the active coach and cleans up on exit', async () => {
-    const { calls, coordinator } = harness();
-    await coordinator.play('moss', 'moss.mp3');
-    await coordinator.complete('jett');
-    expect(coordinator.current.status).toBe('playing');
-    await coordinator.complete('moss');
-    expect(coordinator.current).toEqual({ coachId: 'moss', status: 'completed' });
-    await coordinator.dispose();
-    expect(calls.slice(-4)).toEqual(['pause', 'seek:0', 'pause', 'seek:0']);
+  it('ignores stale completion events after a switch or skip', () => {
+    const { coordinator } = harness();
+    coordinator.play('moss');
+    coordinator.play('jett');
+    expect(coordinator.stop('moss')).toBe(false);
+    expect(coordinator.current).toBe('jett');
+    expect(coordinator.stop()).toBe(true);
+    expect(coordinator.stop('jett')).toBe(false);
+    expect(coordinator.current).toBeNull();
+  });
+
+  it('stops the previous clip even if the new clip failed to load', () => {
+    const { players, coordinator } = harness();
+    coordinator.play('moss');
+    players.jett.status = 'error';
+    expect(coordinator.play('jett')).toBe(false);
+    expect(coordinator.current).toBeNull();
   });
 });

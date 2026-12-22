@@ -31,7 +31,13 @@ describe('coach asset presentation', () => {
     expect(Object.keys(coachDefinitions).sort()).toEqual(['jett', 'moss']);
     expect(coachDefinitions.moss.title).toBe('The Hard-to-Impress Mentor');
     expect(coachDefinitions.jett.title).toBe('The Roasting Mentor');
-    expect(coachDefinitions.moss.frameAspectRatio).toBe(674 / 736);
-    expect(coachDefinitions.jett.frameAspectRatio).toBe(512 / 576);
+    for (const coach of Object.values(coachDefinitions)) {
+      expect(coach.poster).toBeDefined();
+      expect(coach.video).toBeDefined();
+      for (const extension of ['mp4', 'jpg']) {
+        const file = path.resolve('assets/coaches', coach.id + '-intro.' + extension);
+        expect(fs.statSync(file).size).toBeGreaterThan(0);
+      }
+    }
   });
 });

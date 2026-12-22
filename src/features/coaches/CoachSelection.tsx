@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card } from '../onboarding/JourneyKit';
 import { CoachAudio } from './CoachAudio';
 import { canConfirmCoach, type CoachId } from '@/domain/coachSelection';
-import { mascotMouthStateAt } from '@/domain/mascotLipSync';
 import { coachDefinitions } from './mascotAssets';
 import { TalkingMascot } from './TalkingMascot';
 import { useCoachIntroduction } from './useCoachIntroduction';
@@ -48,18 +47,13 @@ export function CoachSelection({
       return next;
     });
     onSelectionChange(coachId);
-    void introduction.play(coachId);
+    introduction.play(coachId);
   };
   const skip = () => {
     if (!selected) return;
-    void introduction.stop();
+    introduction.stop();
     markSatisfied(selected);
   };
-  const activeDefinition = introduction.snapshot.coachId ? coachDefinitions[introduction.snapshot.coachId] : null;
-  const activeMouth =
-    activeDefinition && introduction.snapshot.status === 'playing'
-      ? mascotMouthStateAt(activeDefinition.timeline, introduction.nativeStatus.currentTime)
-      : 'X';
   const selectedDefinition = selected ? coachDefinitions[selected] : null;
   const presentation = selected ? presentMentor(selected, 'introduction') : null;
   const confirmable = canConfirmCoach(selected, satisfied);
@@ -70,7 +64,8 @@ export function CoachSelection({
           <TalkingMascot
             coach={coachDefinitions[coachId]}
             key={coachId}
-            mouth={introduction.snapshot.coachId === coachId ? activeMouth : 'X'}
+            player={introduction.players[coachId]}
+            playing={introduction.active === coachId}
             onPress={() => select(coachId)}
             selected={selected === coachId}
           />
@@ -80,19 +75,13 @@ export function CoachSelection({
         <Card>
           <AppText>{presentation.description}</AppText>
           <CoachAudio
-            playing={introduction.snapshot.status === 'playing'}
-            progress={
-              introduction.snapshot.status === 'completed'
-                ? 1
-                : introduction.nativeStatus.currentTime / selectedDefinition.timeline.durationSeconds
-            }
+            playing={introduction.active !== null}
+            progress={introduction.progress}
             onReplay={() => {
-              void introduction.play(selectedDefinition.id);
+              introduction.play(selectedDefinition.id);
             }}
             onSkip={skip}
-            canSkip={
-              !confirmable || introduction.snapshot.status === 'playing' || introduction.snapshot.status === 'loading'
-            }
+            canSkip={!confirmable || introduction.active !== null}
           />
           {introduction.error && (
             <AppText accessibilityLiveRegion="assertive" style={styles.error}>
@@ -111,7 +100,7 @@ export function CoachSelection({
         label={selected ? `Train with ${coachDefinitions[selected].name}` : 'Choose a coach'}
         onPress={() => {
           if (selected && confirmable) {
-            void introduction.stop();
+            introduction.stop();
             void onConfirm(selected);
           }
         }}
