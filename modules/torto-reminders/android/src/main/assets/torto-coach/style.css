@@ -49,7 +49,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-button, input { font: inherit; }
+button { font: inherit; }
 button {
   padding: 0;
   border: 0;
@@ -75,13 +75,12 @@ svg {
   stroke-linejoin: round;
 }
 
-:where(button, input, [tabindex]):focus-visible {
+:where(button, [tabindex]):focus-visible {
   outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
 
 button:disabled,
-input:disabled,
 [aria-disabled="true"] {
   opacity: .45;
   cursor: not-allowed;
@@ -89,7 +88,6 @@ input:disabled,
 
 button:not(:disabled):active { transform: scale(.97); }
 .icon-button:not(:disabled):active,
-.send-button:not(:disabled):active,
 .end-button:not(:disabled):active,
 .voice-button:not(:disabled):active { transform: scale(.93); }
 
@@ -325,7 +323,7 @@ button:not(:disabled):active { transform: scale(.97); }
 
 .dock-bar:empty { display: none; }
 
-.compose {
+.chat-bar {
   display: flex;
   flex: 1 1 0;
   align-items: center;
@@ -337,33 +335,13 @@ button:not(:disabled):active { transform: scale(.97); }
   border: 1px solid var(--hairline);
   border-radius: 999px;
   box-shadow: 0 1px 2px rgba(32, 31, 28, .04), 0 6px 18px rgba(32, 31, 28, .045);
-  transition: border-color .16s ease, box-shadow .16s ease;
+  justify-content: space-between;
+  color: var(--placeholder);
+  text-align: left;
+  cursor: pointer;
 }
 
-.compose:focus-within {
-  border-color: rgba(244, 81, 32, .55);
-  box-shadow: 0 0 0 3px rgba(244, 81, 32, .11), 0 6px 18px rgba(32, 31, 28, .045);
-}
-
-.compose input {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-  outline: 0;
-  font-size: 16px;
-  line-height: 1.2;
-  caret-color: var(--orange);
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.compose input::placeholder { color: var(--placeholder); opacity: 1; }
-
-.send-button {
+.chat-arrow {
   display: grid;
   place-items: center;
   flex: 0 0 44px;
@@ -375,8 +353,6 @@ button:not(:disabled):active { transform: scale(.97); }
   border-radius: 50%;
   transition: transform .16s ease, background-color .16s ease;
 }
-
-.send-button:not(:disabled):active { background: #F9D6C6; }
 
 .end-button {
   display: grid;
@@ -452,54 +428,6 @@ body[data-mic="on"] .voice-button {
 
 body[data-mic="on"] .live-status,
 body[data-mic="on"] .voice-hint { color: var(--orange-deep); }
-
-.text-chat {
-  flex: none;
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid #EAE4DA;
-  border-radius: 50%;
-  background: #FFFFFF;
-  color: #1B1B1F;
-  cursor: pointer;
-}
-
-.text-chat span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-.dock-bar:has(.compose[hidden]) .text-chat {
-  flex: 1 1 auto;
-  width: auto;
-  border-radius: 999px;
-  gap: 8px;
-  padding: 0 16px;
-  justify-content: center;
-}
-
-.dock-bar:has(.compose[hidden]) .text-chat span {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  overflow: visible;
-  clip: auto;
-  clip-path: none;
-  white-space: normal;
-}
 
 .transcript {
   position: absolute;
@@ -587,42 +515,6 @@ body[data-mic="on"] .voice-hint { color: var(--orange-deep); }
   background: var(--peach);
   border-radius: 16px 16px 5px 16px;
 }
-
-body.keyboard-open { overflow: hidden; }
-body.keyboard-open .stage { overflow: hidden; }
-
-body.keyboard-open .stage-head {
-  position: relative;
-  z-index: 20;
-  pointer-events: auto;
-}
-
-body.keyboard-open .coach-view {
-  position: absolute;
-  top: var(--coach-top);
-  right: 0;
-  left: 0;
-  z-index: 1;
-  width: 100%;
-  height: var(--coach-height);
-  min-height: 0;
-}
-
-body.keyboard-open .dock {
-  position: absolute;
-  bottom: 8px;
-  bottom: calc(max(0px, 100% - var(--visible-height)) + 8px);
-  left: 50%;
-  z-index: 9;
-  width: 100%;
-  max-width: 540px;
-  margin: 0;
-  transform: translateX(-50%);
-}
-
-body.keyboard-open .line,
-body.keyboard-open .text-chat,
-.dock-bar:has(#end:not([hidden])) .text-chat { display: none; }
 
 @media (max-height: 620px) {
   .stage-head { padding: 8px 12px 4px; }
