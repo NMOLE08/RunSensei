@@ -41,9 +41,9 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
     );
   }
   screens.push(
-    screen('running-interruption', 'running', 'Have you taken a break?', 'Time away is part of running. Tell us what’s changed recently.', 2, ['recent_interruption']),
+    screen('running-interruption', 'running', 'Have you taken a break?', 'Choose how long you’ve been away from running.', 1, ['recent_interruption']),
     screen('availability-frequency', 'availability', 'Find your rhythm', 'Choose a routine you can come back to, week after week.', 1, ['preferred_training_frequency']),
-    screen('availability-days', 'availability', 'Make room for your runs', 'Pick every day that could work. We’ll use these as options.', 1, ['training_days']),
+    screen('availability-days', 'availability', 'Make room for your runs', 'Choose the days you’ll train each week.', 1, ['training_days']),
   );
   if (requiresCurrentCapacityConfirmation(draft)) screens.push(screen('running-evidence', 'running', 'Does this still feel right?', 'Only confirm what you can comfortably repeat today.', 1, ['current_capacity_confirmation']));
   screens.push(

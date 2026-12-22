@@ -78,8 +78,8 @@ const messages: Record<OnboardingRequirement, string> = {
   training_objective: 'Choose whether you want to finish the event or improve performance.',
   plan_start_date: 'Select when you would like your plan to begin.',
   goal_date: 'Select the fixed event date, or turn off the fixed-date option.',
-  preferred_training_frequency: 'Choose three training days per week for Improve performance.',
-  training_days: 'Choose enough days you can genuinely train.',
+  preferred_training_frequency: 'Choose a weekly frequency that fits your goal.',
+  training_days: 'Match your training days to your weekly frequency.',
   available_minutes: 'Add the available time for this training day.',
   available_minutes_confirmation: 'Confirm the available time for this training day.',
   coach_selection: 'Choose Moss or Jett as your coach.',
@@ -101,6 +101,11 @@ export function minimumOnboardingTrainingDays(draft: FitnessAssessmentDraft): nu
   return requiredDynamicTrainingDays(draft.trainingObjective);
 }
 
+/** Use the objective minimum while a runner is revising an incompatible frequency. */
+export function onboardingDayTarget(draft: FitnessAssessmentDraft): 2 | 3 {
+  return draft.preferredTrainingFrequency === 3 || minimumOnboardingTrainingDays(draft) === 3 ? 3 : 2;
+}
+
 /** History is now optional in the Training Profile. */
 export function requiresEstablishedRunningEvidence(draft: FitnessAssessmentDraft): boolean {
   return false;
@@ -119,13 +124,13 @@ export function missingOnboardingRequirements(draft: FitnessAssessmentDraft): On
   const missing: OnboardingRequirement[] = [];
   if (draft.interruption === 'unknown') missing.push('recent_interruption');
   if (requiresCurrentTrainingContext(draft) && draft.currentTrainingStatus === 'unknown') missing.push('current_training_context');
-  if (!draft.goal) missing.push('goal');
+  if (!draft.goal || draft.goal === 'habit') missing.push('goal');
   if (draft.trainingObjective === 'unknown') missing.push('training_objective');
   if (!isDateOnly(draft.planStartDate)) missing.push('plan_start_date');
   if (draft.goalDateFixed && !isDateOnly(draft.goalDate)) missing.push('goal_date');
   const minimumDays = minimumOnboardingTrainingDays(draft);
-  if (minimumDays === 3 && draft.preferredTrainingFrequency === 2) missing.push('preferred_training_frequency');
-  if (new Set(draft.trainingDays.filter(day => Number.isInteger(day) && day >= 0 && day <= 6)).size < minimumDays) missing.push('training_days');
+  if (draft.preferredTrainingFrequency !== 3 && (draft.preferredTrainingFrequency !== 2 || minimumDays === 3)) missing.push('preferred_training_frequency');
+  if (new Set(draft.trainingDays.filter(day => Number.isInteger(day) && day >= 0 && day <= 6)).size !== onboardingDayTarget(draft)) missing.push('training_days');
   if (draft.coachId !== 'moss' && draft.coachId !== 'jett') missing.push('coach_selection');
   if (!draft.coachIntroAcknowledged) missing.push('coach_introduction');
   return [...new Set(missing)];

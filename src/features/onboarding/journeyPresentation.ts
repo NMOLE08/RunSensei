@@ -1,3 +1,4 @@
+import { onboardingDayTarget } from '@/domain/assessment/onboardingRequirements';
 import type { FitnessAssessmentDraft } from '@/domain/assessment/types';
 import { weekdayNames } from '@/domain/onboarding/types';
 import { dateFromDateOnly, isDateOnly } from './dateOnly';
@@ -29,9 +30,9 @@ export function journeyHeader(screen: OnboardingQuestionScreen, draft: FitnessAs
     title = 'Before you begin';
     description = 'Have you had any time away from exercise recently? Choose what fits your experience.';
   }
-  if (screen.id === 'availability-days' && !habit && draft.trainingObjective !== 'unknown') {
-    const sessions = draft.trainingObjective === 'finish' ? 'two' : 'three';
-    description = `Choose at least ${sessions} days. Extra days give us more ways to fit training in.`;
+  if (screen.id === 'availability-days') {
+    const sessions = onboardingDayTarget(draft) === 2 ? 'two' : 'three';
+    description = `Choose the ${sessions} days you’ll train each week.`;
   }
   if (screen.id === 'goal-intent' && draft.goal !== 'habit') {
     const distance = { '5k': '5K', '10k': '10K', half_marathon: 'half marathon', marathon: 'marathon' }[draft.goal];
@@ -41,7 +42,7 @@ export function journeyHeader(screen: OnboardingQuestionScreen, draft: FitnessAs
     description =
       draft.trainingObjective === 'improve_performance'
         ? 'A performance plan takes three sessions a week. Check that this fits your routine.'
-        : 'Finish plans include two sessions a week. How often would you like to train?';
+        : 'Choose two or three training days a week.';
   }
   if (screen.id === 'coach' && habit)
     description = 'Tap to hear each introduction. Choose the voice you’d like to hear on your runs.';
@@ -116,7 +117,7 @@ export function reviewAnswers(draft: FitnessAssessmentDraft) {
           ? 'No preference'
           : (draft.preferredTrainingFrequency === '5_plus' ? '5+' : draft.preferredTrainingFrequency) + ' days',
     },
-    { id: 'availability-days', label: 'Available days', value: days.join(', ') || 'Choose days' },
+    { id: 'availability-days', label: 'Training days', value: days.join(', ') || 'Choose days' },
   ];
   return { objective, rows };
 }

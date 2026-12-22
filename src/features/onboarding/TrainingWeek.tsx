@@ -24,36 +24,45 @@ export function DayGrid({
   names,
   selected,
   onToggle,
-  minimum,
+  target,
 }: {
   names: readonly string[];
   selected: readonly number[];
   onToggle: (day: number) => void;
-  minimum: number;
+  target: 2 | 3;
 }) {
   const { width: viewportWidth, fontScale } = useWindowDimensions();
   const contentWidth = Math.min(560, viewportWidth - 40);
   const countSize = contentWidth < 320 ? 27 : contentWidth < 350 ? 32 : 38;
   const chosen = new Set(selected.filter((day) => day >= 0 && day < 7));
   const openDays = chosen.size;
-  const remaining = Math.max(0, minimum - openDays);
+  const remaining = target - openDays;
+  const count = Math.abs(remaining);
+  const days = count === 1 ? 'day' : 'days';
   const hint =
-    remaining > 0 ? `Choose ${remaining} more ${remaining === 1 ? 'day' : 'days'}` : 'You can add more if you like.';
+    remaining > 0
+      ? `Choose ${count} more ${days}.`
+      : remaining < 0
+        ? `Deselect ${count} ${days} to fit your new schedule.`
+        : 'Tap a selected day to swap it.';
 
   const renderDay = (index: number) => {
     const shortName = names[index]?.slice(0, 3) ?? '';
     const fullName = names[index] ?? shortName;
     const isSelected = chosen.has(index);
+    const disabled = !isSelected && remaining <= 0;
 
     return (
       <MotionPressable
         key={index}
         accessibilityRole="checkbox"
         accessibilityLabel={fullName}
-        accessibilityState={{ checked: isSelected }}
+        accessibilityState={{ checked: isSelected, disabled }}
+        disabled={disabled}
         onPress={() => { haptic('selection'); onToggle(index); }}
         style={({ pressed }) => [
           styles.dayKey,
+          disabled && styles.dayKeyDisabled,
           isSelected && styles.dayKeySelected,
           pressed && (isSelected ? styles.dayKeySelectedPressed : styles.dayKeyPressed),
         ]}
@@ -68,7 +77,7 @@ export function DayGrid({
         </Text>
         <View style={[styles.dayMarker, isSelected && styles.dayMarkerSelected]}>
           <Text style={[styles.dayGlyph, isSelected ? styles.dayGlyphSelected : styles.dayGlyphIdle]}>
-            {isSelected ? '✓' : '+'}
+            {isSelected ? '✓' : disabled ? '–' : '+'}
           </Text>
         </View>
       </MotionPressable>
@@ -86,7 +95,7 @@ export function DayGrid({
               { fontSize: countSize, lineHeight: countSize + 4, letterSpacing: -countSize * 0.035 },
             ]}
           >
-            {openDays} {openDays === 1 ? 'day' : 'days'} open
+            {remaining < 0 ? `${openDays} selected` : `${openDays} of ${target} days`}
           </Text>
           <Text style={styles.summaryHint}>{hint}</Text>
         </View>
@@ -306,6 +315,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 1,
   },
+  dayKeyDisabled: { opacity: 0.48, elevation: 0, shadowOpacity: 0 },
   dayKeySelected: {
     borderColor: COLORS.active,
     backgroundColor: COLORS.active,

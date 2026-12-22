@@ -2,7 +2,7 @@ import { editPathForRequirement, isReadyForCoachSelection, missingOnboardingRequ
 import { emptyFitnessAssessmentDraft, type FitnessAssessmentDraft } from '@/domain/assessment/types';
 
 function draft(goal: FitnessAssessmentDraft['goal']): FitnessAssessmentDraft {
-  return { ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'), goal, trainingObjective: 'finish', currentTrainingStatus: 'first_time_runner', interruption: 'none', planStartDate: '2026-11-10', trainingDays: [2, 6] };
+  return { ...emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata'), goal, trainingObjective: 'finish', currentTrainingStatus: 'first_time_runner', interruption: 'none', planStartDate: '2026-11-10', preferredTrainingFrequency: 2, trainingDays: [2, 6] };
 }
 
 it.each(['5k', '10k', 'half_marathon', 'marathon'] as const)('does not demand invented running history for %s', (goal) => {
@@ -51,14 +51,29 @@ it('retains focused legacy edit routes for existing saved assessments', () => {
 it.each(['5k', '10k', 'half_marathon', 'marathon'] as const)('enforces the schedule for both %s objectives', (goal) => {
   const value = draft(goal);
   expect(missingRequirementsForStep({ ...value, trainingDays: [2] }, 'availability')).toEqual(['training_days']);
-  expect(missingRequirementsForStep({ ...value, preferredTrainingFrequency: 3 }, 'availability')).toEqual([]);
-  const performance = { ...value, trainingObjective: 'improve_performance' as const };
+  expect(missingRequirementsForStep({ ...value, preferredTrainingFrequency: 3 }, 'availability')).toEqual(['training_days']);
+  const performance = { ...value, preferredTrainingFrequency: 3 as const, trainingObjective: 'improve_performance' as const };
   expect(missingRequirementsForStep(performance, 'availability')).toEqual(['training_days']);
   expect(missingRequirementsForStep({ ...performance, preferredTrainingFrequency: 2, trainingDays: [0, 2, 6] }, 'availability')).toEqual(['preferred_training_frequency']);
   expect(missingRequirementsForStep({ ...performance, preferredTrainingFrequency: 3, trainingDays: [0, 2, 6] }, 'availability')).toEqual([]);
 });
 
-it('allows the tracking-only habit goal with one available day', () => {
-  const value = { ...draft('habit'), trainingObjective: 'improve_performance' as const, preferredTrainingFrequency: 2 as const, trainingDays: [6] };
-  expect(missingRequirementsForStep(value, 'availability')).toEqual([]);
+it('requires a race selection when resuming a legacy habit draft', () => {
+  expect(missingRequirementsForStep(draft('habit'), 'goal')).toContain('goal');
+});
+
+it('requires a frequency and exactly the selected number of distinct weekdays', () => {
+  const value = draft('5k');
+  for (const preferredTrainingFrequency of ['unknown', 4, '5_plus'] as const) {
+    expect(missingRequirementsForStep({ ...value, preferredTrainingFrequency }, 'availability'))
+      .toContain('preferred_training_frequency');
+  }
+  for (const preferredTrainingFrequency of [2, 3] as const) {
+    for (const count of [1, 2, 3, 4]) {
+      const trainingDays = [0, 2, 4, 6].slice(0, count);
+      const candidate = { ...value, preferredTrainingFrequency, trainingDays };
+      expect(isReadyForCoachSelection(candidate)).toBe(count === preferredTrainingFrequency);
+    }
+  }
+  expect(isReadyForCoachSelection({ ...value, trainingDays: [1, 1] })).toBe(false);
 });

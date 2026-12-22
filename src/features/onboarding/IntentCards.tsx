@@ -8,11 +8,9 @@ type Value = 'finish' | 'improve_performance';
 
 export function IntentCards({
   selected,
-  habit,
   onSelect,
 }: {
   selected: 'finish' | 'improve_performance' | 'unknown';
-  habit: boolean;
   onSelect: (v: Value) => void;
 }) {
   return (
@@ -22,16 +20,16 @@ export function IntentCards({
         selected={selected}
         onSelect={onSelect}
         art={<FinishFlag />}
-        title={habit ? 'Finish my runs' : 'Cross the finish line'}
-        detail={habit ? 'I want to keep showing up.' : 'I want to go the distance at my own pace.'}
+        title="Cross the finish line"
+        detail="I want to go the distance at my own pace."
       />
       <Card
         value="improve_performance"
         selected={selected}
         onSelect={onSelect}
         art={<Stopwatch />}
-        title={habit ? 'Get faster' : 'Improve my time'}
-        detail={habit ? 'I want to work on my pace.' : 'I want to work on speed and beat my time.'}
+        title="Improve my time"
+        detail="I want to work on speed and beat my time."
       />
     </View>
   );

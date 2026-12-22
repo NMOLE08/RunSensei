@@ -113,18 +113,14 @@ const GRID_OPTIONS = [
   { value: 'marathon', label: 'Marathon' },
 ] as const;
 
-const HABIT_OPTION = { value: 'habit', label: 'Build a running habit' } as const;
-
 function GoalTile({
   option,
   selected,
   onSelect,
-  wide = false,
 }: {
   option: GoalOption;
   selected: boolean;
   onSelect: (goal: Goal) => void;
-  wide?: boolean;
 }) {
   return (
     <MotionPressable
@@ -134,7 +130,7 @@ function GoalTile({
       onPress={() => { if (!selected) haptic('selection'); onSelect(option.value); }}
       style={({ pressed }) => [
         styles.tile,
-        wide ? styles.tileWide : styles.tileCell,
+        styles.tileCell,
         selected && styles.tileActive,
         pressed && styles.tilePressed,
       ]}
@@ -160,7 +156,6 @@ export function GoalGrid({ goal, onSelect }: { goal: Goal; onSelect: (goal: Goal
           <GoalTile key={option.value} option={option} selected={goal === option.value} onSelect={onSelect} />
         ))}
       </View>
-      <GoalTile option={HABIT_OPTION} selected={goal === HABIT_OPTION.value} onSelect={onSelect} wide />
     </View>
   );
 }
@@ -303,9 +298,6 @@ const styles = StyleSheet.create({
   },
   tileCell: {
     flex: 1,
-  },
-  tileWide: {
-    width: '100%',
   },
   tileActive: {
     backgroundColor: C.peach,

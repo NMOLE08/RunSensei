@@ -24,10 +24,10 @@ import type {
 import { weekdayNames } from '@/domain/onboarding/types';
 import {
   minimumOnboardingTrainingDays,
+  onboardingDayTarget,
   requiresCurrentCapacityConfirmation,
   type OnboardingRequirement,
 } from '@/domain/assessment/onboardingRequirements';
-import { experimental5kPreviewEnabled } from '@/config/experimental5kPreview';
 import { GoalPeek } from './GoalPeek';
 import { OnboardingDateInput } from './OnboardingDateInput';
 import { WeeklyDistanceWheel } from './WeeklyDistanceWheel';
@@ -442,13 +442,6 @@ function Running({
           }}
           display={(value) => interruptionCopy[value]}
         />
-        <Toggle
-          label="I have pain, illness, or a health concern affecting exercise"
-          selected={draft.healthConcern}
-          onPress={() => {
-            void update({ healthConcern: !draft.healthConcern });
-          }}
-        />
         {draft.interruptionReason === 'illness_or_injury' && (
           <Choice
             label="You previously reported illness or injury as the reason for your break. Review that answer if it was entered incorrectly."
@@ -597,7 +590,7 @@ function Goal({ draft, update, focus, part, fieldError = () => null }: Onboardin
       <>
         <View>
           <GoalPeek coach={draft.coachId} />
-          <RaceBib goal={draft.goal} />
+          {draft.goal !== 'habit' && <RaceBib goal={draft.goal} />}
         </View>
         <GoalGrid
           goal={draft.goal}
@@ -605,18 +598,12 @@ function Goal({ draft, update, focus, part, fieldError = () => null }: Onboardin
             void update({ goal });
           }}
         />
-        {draft.goal === 'habit' && (
-          <AppText style={styles.note}>
-            Track your runs at your own pace. For a workout plan, choose a race distance.
-          </AppText>
-        )}
       </>
     );
   if (part === 'goal-intent')
     return (
       <IntentCards
         selected={draft.trainingObjective}
-        habit={draft.goal === 'habit'}
         onSelect={(trainingObjective) => {
           void update({ trainingObjective });
         }}
@@ -768,8 +755,10 @@ function Goal({ draft, update, focus, part, fieldError = () => null }: Onboardin
 }
 
 function Availability({ draft, update, focus, part }: OnboardingQuestionBodyProps) {
+  const target = onboardingDayTarget(draft);
   const toggle = (day: number) => {
     const present = draft.trainingDays.includes(day);
+    if (!present && new Set(draft.trainingDays).size >= target) return;
     const trainingDays = present
       ? draft.trainingDays.filter((value) => value !== day)
       : [...draft.trainingDays, day].sort((a, b) => a - b);
@@ -788,8 +777,6 @@ function Availability({ draft, update, focus, part }: OnboardingQuestionBodyProp
       .filter(Boolean);
     void update({ unavailableDates: [...new Set([...dates, date])].sort().join(', ') });
   };
-  const previewMessage =
-    experimental5kPreviewEnabled && draft.goal === '5k' ? experimentalScheduleMessage(draft.trainingDays) : null;
   const minimumDays = minimumOnboardingTrainingDays(draft);
   if (part === 'availability-frequency')
     return (
@@ -810,31 +797,7 @@ function Availability({ draft, update, focus, part }: OnboardingQuestionBodyProp
       </>
     );
   if (part === 'availability-days') {
-    const requested = draft.foundationFrequency;
-    const selectedCount = draft.trainingDays.length;
-    const hasRequestedFrequency = requested === 2 || requested === 3;
-    const requestedFrequency = hasRequestedFrequency ? requested : 0;
-    const frequencyMessage = !hasRequestedFrequency
-      ? null
-      : selectedCount < requestedFrequency
-        ? `You requested ${requestedFrequency} sessions each week. Choose at least ${requestedFrequency} genuinely available weekdays.`
-        : `${selectedCount} available day${selectedCount === 1 ? '' : 's'} saved for your requested ${requestedFrequency}-session foundation block. Extra availability is kept; Torto will not remove days automatically.`;
-    return (
-      <>
-        <DayGrid names={weekdayNames} selected={draft.trainingDays} onToggle={toggle} minimum={minimumDays} />
-        {frequencyMessage && (
-          <Card style={selectedCount < requestedFrequency ? styles.focusCard : styles.experimentalInfo}>
-            <AppText variant="meta">SESSION FREQUENCY</AppText>
-            <AppText>{frequencyMessage}</AppText>
-          </Card>
-        )}
-        {previewMessage && (
-          <Card style={styles.experimentalInfo}>
-            <AppText>{previewMessage}</AppText>
-          </Card>
-        )}
-      </>
-    );
+    return <DayGrid names={weekdayNames} selected={draft.trainingDays} onToggle={toggle} target={target} />;
   }
   if (part === 'availability-preferred')
     return (
@@ -875,17 +838,6 @@ function Availability({ draft, update, focus, part }: OnboardingQuestionBodyProp
       />
     </Card>
   );
-}
-
-function experimentalScheduleMessage(trainingDays: readonly number[]) {
-  if (trainingDays.length < 3)
-    return `You selected ${trainingDays.length} day${trainingDays.length === 1 ? '' : 's'}. The current experimental 5K programmes require exactly three supported non-consecutive days.`;
-  if (trainingDays.length > 3)
-    return 'The current experimental 5K programmes require exactly three days. Extra availability remains saved for future programmes.';
-  const sorted = [...trainingDays].sort((a, b) => a - b);
-  return sorted.every((day, index) => (sorted[(index + 1) % 3] - day + 7) % 7 >= 2)
-    ? 'Your three days match the experimental schedule pattern. Other eligibility and draft-policy checks still apply.'
-    : 'These days are too close together. Choose three days with at least one recovery day between each session.';
 }
 
 function OnboardingAssessmentResult({
