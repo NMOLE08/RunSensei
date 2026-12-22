@@ -1,5 +1,6 @@
-import { Alert, Linking } from 'react-native';
-import { Button } from '@/design/components';
+import { Alert, Linking, Pressable, StyleSheet, Text } from 'react-native';
+
+import { colors, fontFamily } from './AuthBrand';
 
 function httpsUrl(value: string | undefined): string | null {
   try {
@@ -19,5 +20,35 @@ export function openPolicyLink(url: string) {
 }
 
 export function PrivacyPolicyLink() {
-  return <Button label="Privacy policy" tone="quiet" onPress={() => openPolicyLink(privacyPolicyUrl)} />;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => openPolicyLink(privacyPolicyUrl)}
+      style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+    >
+      <Text dynamicTypeRamp="footnote" style={styles.label}>
+        Privacy policy
+      </Text>
+    </Pressable>
+  );
 }
+
+const styles = StyleSheet.create({
+  link: {
+    alignSelf: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: 12,
+  },
+  pressed: {
+    opacity: 0.65,
+  },
+  label: {
+    color: colors.muted,
+    fontFamily,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+    textDecorationLine: 'underline',
+  },
+});

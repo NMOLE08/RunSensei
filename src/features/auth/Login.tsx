@@ -16,9 +16,11 @@ type LoginProps = {
   busy: boolean;
   message: string | null;
   onPress: () => void;
+  actionLabel?: string;
 };
 
-export default function Login({ busy, message, onPress }: LoginProps) {
+export default function Login({ busy, message, onPress, actionLabel }: LoginProps) {
+  const buttonLabel = actionLabel ?? (busy ? 'Signing in…' : 'Continue with Google');
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
@@ -46,7 +48,7 @@ export default function Login({ busy, message, onPress }: LoginProps) {
           <Reveal delay={65} style={styles.actions}>
             <MotionPressable
               accessibilityRole="button"
-              accessibilityLabel={busy ? 'Signing in…' : 'Continue with Google'}
+              accessibilityLabel={buttonLabel}
               accessibilityState={{ busy, disabled: busy }}
               disabled={busy}
               onPress={onPress}
@@ -65,7 +67,7 @@ export default function Login({ busy, message, onPress }: LoginProps) {
                   />
                 ) : null}
                 <Text dynamicTypeRamp="headline" style={styles.buttonLabel}>
-                  {busy ? 'Signing in…' : 'Continue with Google'}
+                  {buttonLabel}
                 </Text>
               </View>
             </MotionPressable>
