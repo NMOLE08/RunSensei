@@ -34,6 +34,7 @@ import {
   trainingProfileEntryPath,
   trainingProfileExitTarget,
 } from '@/features/onboarding/onboardingNavigation';
+import { onboardingProgressPercent, parseOnboardingProgress } from '@/features/onboarding/journeyProgress';
 import {
   indexOfOnboardingQuestionScreen,
   onboardingQuestionScreens,
@@ -44,7 +45,14 @@ import {
 
 type Step = OnboardingStep;
 const steps = ['running', 'performance', 'goal', 'availability', 'assessment', 'coach'] as const;
-const route = (step: Step, part?: string, returnTo?: string, focus?: string, mode?: OnboardingFlowMode) =>
+const route = (
+  step: Step,
+  part?: string,
+  returnTo?: string,
+  focus?: string,
+  mode?: OnboardingFlowMode,
+  fromProgress?: number,
+) =>
   ({
     pathname: '/onboarding/[step]',
     params: {
@@ -53,6 +61,7 @@ const route = (step: Step, part?: string, returnTo?: string, focus?: string, mod
       ...(returnTo ? { returnTo } : {}),
       ...(focus ? { focus } : {}),
       ...(mode === 'training_profile' ? { mode } : {}),
+      ...(fromProgress !== undefined ? { fromProgress: String(fromProgress) } : {}),
     },
   }) as unknown as Href;
 
@@ -63,6 +72,7 @@ export default function OnboardingScreen() {
     returnTo?: string;
     focus?: string;
     mode?: string;
+    fromProgress?: string;
   }>();
   const value = params.step;
   const flowMode: OnboardingFlowMode = params.mode === 'training_profile' ? 'training_profile' : 'initial';
@@ -139,12 +149,20 @@ export default function OnboardingScreen() {
   const requestedPart = params.part ?? partForOnboardingFocus(focus) ?? undefined;
   const currentScreen = resolveOnboardingQuestionScreen(screens, step, requestedPart);
   const position = indexOfOnboardingQuestionScreen(screens, currentScreen.id) + 1;
+  const initialProgressPercent = parseOnboardingProgress(params.fromProgress);
   const previous = screens[position - 2];
   const next = screens[position];
   const navigate = (target: typeof currentScreen, replace = false) => {
     if (navigationPending.current) return;
     navigationPending.current = true;
-    const href = route(target.routeStep, target.id, returnTo ?? undefined, undefined, flowMode);
+    const href = route(
+      target.routeStep,
+      target.id,
+      returnTo ?? undefined,
+      undefined,
+      flowMode,
+      onboardingProgressPercent(position, screens.length),
+    );
     (replace ? router.replace : router.push)(href);
     setTimeout(() => {
       navigationPending.current = false;
@@ -400,6 +418,7 @@ export default function OnboardingScreen() {
       screen={currentScreen}
       position={position}
       total={screens.length}
+      initialProgressPercent={initialProgressPercent}
       onBack={onBack}
       onContinue={onContinue}
       busy={busy}

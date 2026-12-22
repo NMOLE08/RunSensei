@@ -1,5 +1,5 @@
-import { MotionPressable, Reveal } from '@/design/Motion';
-import { useEffect, useRef } from 'react';
+import { MotionPressable, Reveal, useMotionEnabled } from '@/design/Motion';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -11,7 +11,9 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Button, ExitPreviewButton } from './JourneyKit';
+import { onboardingProgressPercent } from './journeyProgress';
 
 type Props = PropsWithChildren<{
   title: string;
@@ -19,6 +21,7 @@ type Props = PropsWithChildren<{
   chapter: string;
   position: number;
   total: number;
+  initialProgressPercent?: number;
   aside?: ReactNode;
   onBack?: () => void;
   onExitPreview?: () => void;
@@ -37,12 +40,37 @@ const BORDER = '#E9E2D9';
 const ACTIVE = '#C44209';
 const PEACH = '#FFF0E3';
 
+function ProgressFill({
+  target,
+  initialProgressPercent,
+}: {
+  target: number;
+  initialProgressPercent?: number;
+}) {
+  const motionEnabled = useMotionEnabled();
+  const width = useSharedValue(motionEnabled ? (initialProgressPercent ?? target) : target);
+  useLayoutEffect(() => {
+    if (motionEnabled) {
+      width.set(withTiming(target, { duration: 360, easing: Easing.out(Easing.cubic) }));
+    } else {
+      width.set(target);
+    }
+  }, [motionEnabled, target, width]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    width: `${width.get()}%` as `${number}%`,
+  }));
+
+  return <Animated.View style={[styles.fill, animatedStyle]} />;
+}
+
 export function JourneyFrame({
   title,
   description,
   chapter,
   position,
   total,
+  initialProgressPercent,
   aside,
   onBack,
   onExitPreview,
@@ -59,9 +87,7 @@ export function JourneyFrame({
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [position]);
 
-  const steps = Math.max(1, Math.floor(total) || 1);
-  const current = Math.min(Math.max(1, Math.floor(position) || 1), steps);
-  const progressPercent = steps > 1 ? 20 + 80 * (current - 1) / (steps - 1) : 100;
+  const progressPercent = onboardingProgressPercent(position, total);
   const compact = height < 715;
   const cramped = height < 550 || fontScale > 1.3;
   const inlineActions = cramped && !!onContinue;
@@ -90,7 +116,7 @@ export function JourneyFrame({
             accessibilityLabel="Onboarding progress"
             accessibilityValue={{ min: 0, max: 100, now: Math.round(progressPercent) }}
           >
-            <View style={[styles.fill, { width: `${progressPercent}%` }]} />
+            <ProgressFill target={progressPercent} initialProgressPercent={initialProgressPercent} />
           </View>
           {onExitPreview && <ExitPreviewButton onPress={onExitPreview} />}
         </View>
