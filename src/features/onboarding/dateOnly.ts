@@ -33,6 +33,6 @@ export function startDateOptions(now: Date) {
     { label: 'Tomorrow', a11y: 'Tomorrow', date: offset(1) },
     now.getDay() === 0
       ? { label: 'In a week', a11y: 'In a week', date: offset(7) }
-      : { label: 'Next Mon', a11y: 'Next Monday', date: offset(8 - now.getDay()) },
+      : { label: 'Next Monday', a11y: 'Next Monday', date: offset(8 - now.getDay()) },
   ];
 }

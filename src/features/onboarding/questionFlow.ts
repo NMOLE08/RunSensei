@@ -32,10 +32,10 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
     screen('goal-intent', 'goal', 'What would make you proud?', 'Choose what matters most to you.', 1, ['training_objective']),
     screen('goal-dates', 'goal', 'When will you start?', 'Pick a day that feels possible, even in a busy week.', draft.goalDateFixed ? 2 : 1, draft.goalDateFixed ? ['plan_start_date', 'goal_date'] : ['plan_start_date']),
   ];
-  screens.push(screen('running-context', 'running', 'Where are you starting?', 'Your first run and your first run back both count.', 3, ['current_training_context']));
+  screens.push(screen('running-context', 'running', 'Where are you starting?', '', 3, ['current_training_context']));
   if (requiresEstablishedRunningEvidence(draft)) {
     screens.push(
-      screen('running-context', 'running', 'Where are you starting?', 'Your first run and your first run back both count.', 3, ['current_training_context']),
+      screen('running-context', 'running', 'Where are you starting?', '', 3, ['current_training_context']),
       screen('running-history', 'running', 'A week in your shoes', 'Think about a typical week of running. Distance and time help us estimate your pace.', 3, ['recent_weekly_running', 'weekly_running_minutes', 'weekly_running_distance']),
       screen('running-capacity', 'running', 'What feels comfortable?', 'Think about a run you could repeat today, at your own pace.', 3, ['longest_session_minutes', 'longest_session_date', 'comfortable_running_minutes']),
     );

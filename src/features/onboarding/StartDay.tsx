@@ -131,7 +131,7 @@ export function StartDay({
       )}
 
       <View style={styles.quickRow}>
-        {picks.map((pick) => {
+        {picks.map((pick, index) => {
           const active = value === formatLocalDateOnly(pick.date);
           return (
             <MotionPressable
@@ -140,7 +140,12 @@ export function StartDay({
               accessibilityLabel={`${pick.a11y}, ${fullDate(pick.date)}`}
               accessibilityState={{ selected: active }}
               onPress={() => choose(pick.date)}
-              style={({ pressed }) => [styles.pick, active && styles.pickActive, pressed && styles.pickPressed]}
+              style={({ pressed }) => [
+                styles.pick,
+                index === picks.length - 1 && styles.widePick,
+                active && styles.pickActive,
+                pressed && styles.pickPressed,
+              ]}
             >
               <Text style={[styles.pickLabel, active && styles.pickLabelActive]}>{pick.label}</Text>
               <Text style={[styles.pickMeta, active && styles.pickMetaActive]}>{shortDate(pick.date)}</Text>
@@ -299,6 +304,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  widePick: { flex: 1.25 },
   pickActive: { borderColor: ORANGE, backgroundColor: PEACH },
   pickPressed: { opacity: 0.82 },
   pickLabel: {

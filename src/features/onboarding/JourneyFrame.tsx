@@ -147,9 +147,11 @@ export function JourneyFrame({
                   {aside ? <View style={styles.aside}>{aside}</View> : null}
                 </View>
 
-                <Text style={[styles.description, compact && { fontSize: 15, lineHeight: 20, marginTop: 6 }]}>
-                  {description}
-                </Text>
+                {description ? (
+                  <Text style={[styles.description, compact && { fontSize: 15, lineHeight: 20, marginTop: 6 }]}>
+                    {description}
+                  </Text>
+                ) : null}
 
                 <View style={[styles.body, compact && { gap: 10, marginTop: 10 }]}>{children}</View>
 
