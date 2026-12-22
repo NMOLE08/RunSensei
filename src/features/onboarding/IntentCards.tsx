@@ -1,6 +1,7 @@
-import { MotionPressable } from '@/design/Motion';
+import { MotionPressable, useMotionEnabled } from '@/design/Motion';
+import { requiredDynamicTrainingDays } from '@/domain/coaching/workloadEngine';
 import { haptic } from '@/services/haptics';
-import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Image, LayoutAnimation, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 
 type Value = 'finish' | 'improve_performance';
 
@@ -49,20 +50,38 @@ function Card({
   detail: string;
 }) {
   const checked = selected === value;
+  const collapsed = selected !== 'unknown' && !checked;
+  const motionEnabled = useMotionEnabled();
+  const days = requiredDynamicTrainingDays(value);
+  const frequency = value === 'finish' ? `From ${days} days/week` : `${days} days/week`;
   return (
     <MotionPressable
       accessibilityRole="radio"
       accessibilityState={{ checked, selected: checked }}
-      accessibilityLabel={title}
+      accessibilityLabel={checked ? `${title}, ${frequency.replace('days/week', 'days per week')}` : title}
       accessibilityHint={detail}
-      onPress={() => { if (!checked) haptic('selection'); onSelect(value); }}
-      style={({ pressed }) => [styles.card, checked && styles.cardActive, pressed && styles.cardPressed]}
+      onPress={() => {
+        if (!checked) {
+          haptic('selection');
+          if (motionEnabled) {
+            LayoutAnimation.configureNext({
+              duration: 270,
+              create: { type: 'easeInEaseOut', property: 'opacity' },
+              update: { type: 'easeInEaseOut' },
+              delete: { type: 'easeInEaseOut', property: 'opacity' },
+            });
+          }
+        }
+        onSelect(value);
+      }}
+      style={({ pressed }) => [styles.card, checked && styles.cardActive, checked && styles.cardExpanded, collapsed && styles.cardCollapsed, pressed && styles.cardPressed]}
     >
       <View style={styles.textBlock}>
         <Text style={[styles.title, checked && styles.titleActive]}>{title}</Text>
-        <Text style={styles.detail}>{detail}</Text>
+        {!collapsed && <Text style={styles.detail}>{detail}</Text>}
+        {checked && <Text style={styles.frequency}>{frequency}</Text>}
       </View>
-      <Image source={art} accessible={false} resizeMode="contain" style={styles.art} />
+      <Image source={art} accessible={false} resizeMode="contain" style={[styles.art, collapsed && styles.artCollapsed]} />
     </MotionPressable>
   );
 }
@@ -81,9 +100,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cardActive: { borderColor: '#C44209', backgroundColor: '#FFF0E3' },
+  cardExpanded: { minHeight: 188 },
+  cardCollapsed: { minHeight: 88, paddingVertical: 12 },
   cardPressed: { opacity: 0.92 },
   textBlock: { flex: 1, flexShrink: 1, minWidth: 0 },
   art: { width: '28%', maxWidth: 94, aspectRatio: 1 },
+  artCollapsed: { width: 54, height: 54 },
   title: {
     fontSize: 21,
     lineHeight: 27,
@@ -99,5 +121,12 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: '#68615B',
     maxWidth: 400,
+  },
+  frequency: {
+    marginTop: 12,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '600',
+    color: '#C44209',
   },
 });
