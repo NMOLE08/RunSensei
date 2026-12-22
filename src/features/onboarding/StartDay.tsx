@@ -121,7 +121,6 @@ export function StartDay({
               </View>
             </View>
             <Text style={styles.emptyTitle}>Pick a date</Text>
-            <Text style={styles.change}>Open date picker</Text>
           </View>
         )}
       </MotionPressable>
@@ -218,9 +217,9 @@ const styles = StyleSheet.create({
   stripDetail: { marginLeft: 'auto', flexDirection: 'row', gap: 5 },
   stripDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: PANEL, opacity: 0.7 },
   body: {
-    minHeight: 196,
+    minHeight: 148,
     paddingHorizontal: 22,
-    paddingVertical: 18,
+    paddingVertical: 12,
     justifyContent: 'center',
   },
   dateLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' },
@@ -255,8 +254,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
     marginTop: 7,
   },
-  emptyBody: { alignItems: 'center' },
-  emptyArt: { alignItems: 'center', marginBottom: 12 },
+  emptyBody: { flexDirection: 'row', alignItems: 'center', gap: 16, flexWrap: 'wrap' },
+  emptyArt: { alignItems: 'center' },
   emptyTabs: { flexDirection: 'row', gap: 10, zIndex: 1 },
   emptyTab: {
     width: 8,

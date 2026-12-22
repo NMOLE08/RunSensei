@@ -19,11 +19,12 @@ import { DatePickerBackdropContext, supportsDatePickerBlur } from './datePickerB
 type Props = PropsWithChildren<{
   title: string;
   description: string;
-  chapter: string;
+  chapter?: string;
   position: number;
   total: number;
   initialProgressPercent?: number;
   aside?: ReactNode;
+  bottomArt?: ReactNode;
   onBack?: () => void;
   onExitPreview?: () => void;
   busy?: boolean;
@@ -67,6 +68,7 @@ export function JourneyFrame({
   total,
   initialProgressPercent,
   aside,
+  bottomArt,
   onBack,
   onExitPreview,
   busy,
@@ -129,14 +131,18 @@ export function JourneyFrame({
               <ScrollView
                 ref={scrollRef}
                 style={styles.scroll}
-                contentContainerStyle={[styles.content, compact && { paddingTop: 3, paddingBottom: 8 }]}
+                contentContainerStyle={[
+                  styles.content,
+                  compact && { paddingTop: 3, paddingBottom: 8 },
+                  bottomArt ? styles.withArt : null,
+                ]}
                 nestedScrollEnabled
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
                 <View style={styles.headerRow}>
                   <View style={styles.headerText}>
-                    {!compact && <Text style={styles.chapter}>{chapter}</Text>}
+                    {chapter && !compact && <Text style={styles.chapter}>{chapter}</Text>}
                     <Text
                       style={[styles.title, compact && { fontSize: 28, lineHeight: 32 }]}
                       accessibilityRole="header"
@@ -154,6 +160,10 @@ export function JourneyFrame({
                 ) : null}
 
                 <View style={[styles.body, compact && { gap: 10, marginTop: 10 }]}>{children}</View>
+
+                {bottomArt ? (
+                  <View style={[styles.bottomArt, compact && { minHeight: 112 }]}>{bottomArt}</View>
+                ) : null}
 
                 {errorInScroll ? (
                   <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
@@ -247,6 +257,15 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: 12,
     paddingBottom: 20,
+  },
+  withArt: { flexGrow: 1, paddingBottom: 0 },
+  bottomArt: {
+    paddingTop: 12,
+    flexGrow: 1,
+    flexBasis: 0,
+    minHeight: 154,
+    width: '100%',
+    alignSelf: 'center',
   },
   headerRow: {
     flexDirection: 'row',

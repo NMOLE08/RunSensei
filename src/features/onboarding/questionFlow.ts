@@ -30,7 +30,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
   const screens: OnboardingQuestionScreen[] = [
     screen('goal-choice', 'goal', 'What’s your goal?', 'Pick one for now. You can change it later.', 1, ['goal']),
     screen('goal-intent', 'goal', 'What would make you proud?', 'Choose what matters most to you.', 1, ['training_objective']),
-    screen('goal-dates', 'goal', 'When will you start?', 'Pick a day that feels possible, even in a busy week.', draft.goalDateFixed ? 2 : 1, draft.goalDateFixed ? ['plan_start_date', 'goal_date'] : ['plan_start_date']),
+    screen('goal-dates', 'goal', 'When will you start?', '', draft.goalDateFixed ? 2 : 1, draft.goalDateFixed ? ['plan_start_date', 'goal_date'] : ['plan_start_date']),
   ];
   screens.push(screen('running-context', 'running', 'Where are you starting?', '', 3, ['current_training_context']));
   if (requiresEstablishedRunningEvidence(draft)) {

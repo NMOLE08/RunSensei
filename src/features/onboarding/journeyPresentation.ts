@@ -4,15 +4,6 @@ import { weekdayNames } from '@/domain/onboarding/types';
 import { dateFromDateOnly, isDateOnly } from './dateOnly';
 import type { OnboardingQuestionPart, OnboardingQuestionScreen } from './questionFlow';
 
-const chapters = {
-  goal: 'Your goal',
-  running: 'Your story',
-  performance: 'Your progress',
-  availability: 'Your week',
-  assessment: 'Review',
-  coach: 'Your team',
-};
-
 const actions: Partial<Record<OnboardingQuestionPart, string>> = {
   'goal-choice': 'This is my goal',
   'goal-intent': 'Choose my start date',
@@ -23,7 +14,6 @@ const actions: Partial<Record<OnboardingQuestionPart, string>> = {
 
 export function journeyHeader(screen: OnboardingQuestionScreen, draft: FitnessAssessmentDraft) {
   const habit = draft.goal === 'habit';
-  const chapter = chapters[screen.routeStep];
   const action = actions[screen.id] ?? 'Continue';
   let { title, description } = screen;
   if (screen.id === 'running-interruption' && draft.currentTrainingStatus === 'first_time_runner') {
@@ -46,7 +36,7 @@ export function journeyHeader(screen: OnboardingQuestionScreen, draft: FitnessAs
   }
   if (screen.id === 'coach' && habit)
     description = 'Tap to hear each introduction. Choose the voice you’d like to hear on your runs.';
-  return { chapter, action, title, description };
+  return { action, title, description };
 }
 
 export function displayDate(value: string) {
