@@ -1,0 +1,60 @@
+name: Publish Torto privacy pages
+
+on:
+  push:
+    branches: [main, fix/play-audit-0c17b85]
+    paths:
+      - .github/workflows/torto-privacy-pages.yml
+      - site/**
+      - scripts/build-privacy-site.mjs
+      - assets/coaches/moss-onboarding-notes-still.webp
+      - assets/coaches/jett-hi-still.webp
+      - assets/fonts/Inter-Variable.ttf
+      - assets/images/torto-icon.png
+      - package.json
+      - pnpm-lock.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: torto-privacy-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/build-privacy-site.mjs
+        env:
+          TORTO_PRIVACY_CONTACT_EMAIL: ${{ vars.TORTO_PRIVACY_CONTACT_EMAIL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-privacy
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@v4
