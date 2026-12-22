@@ -13,6 +13,7 @@ import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { loadChatEvidence } from '@/features/chat/chatEvidence';
 import ChatScreen from '@/features/chat/ChatScreen';
+import { confirmCoachReplyReport } from '@/features/chat/reportCoachReply';
 import { resolveCoachLiveUrl } from '@/config/coachLive';
 import { requestCoachRun } from '@/application/coachRunIntent';
 import { supabase } from '@/services/auth/supabase';
@@ -20,7 +21,7 @@ import { CoachHomeView, type CoachHomeHandle } from './CoachHomeView';
 
 type StartMode = 'run' | 'walk';
 type Transport = { id: number; ws?: WebSocket };
-type Message = { type?: string; id?: number; data?: string; mode?: unknown };
+type Message = { type?: string; id?: number; data?: string; mode?: unknown; replyId?: unknown };
 
 const liveUrl = resolveCoachLiveUrl(process.env.EXPO_PUBLIC_COACH_LIVE_URL, __DEV__ && Platform.OS === 'android');
 
@@ -148,6 +149,8 @@ export function RunHome() {
     try { packet = JSON.parse(raw); } catch { return; }
     if (packet.type === 'workout' && (packet.mode === 'run' || packet.mode === 'walk')) {
       start(packet.mode);
+    } else if (packet.type === 'report-reply' && owner && typeof packet.replyId === 'string' && typeof packet.data === 'string') {
+      confirmCoachReplyReport(owner, 'live', packet.replyId, packet.data);
     } else if (packet.type === 'text-chat' && owner) {
       disconnect();
       setChatOwner(owner);

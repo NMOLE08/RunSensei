@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PrivacyPolicyLink } from './PrivacyPolicyLink';
 import { TrackMark, colors, fontFamily } from './AuthBrand';
 
 type LoginProps = {
@@ -83,6 +84,7 @@ export default function Login({ busy, message, onPress }: LoginProps) {
             <Text dynamicTypeRamp="footnote" style={styles.privacy}>
               Your Google password stays with Google.
             </Text>
+            <PrivacyPolicyLink />
           </Reveal>
         </View>
       </ScrollView>

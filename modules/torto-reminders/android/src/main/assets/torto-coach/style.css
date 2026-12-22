@@ -645,3 +645,5 @@ body.keyboard-open .text-chat,
 
 .coach-fallback { position:absolute; inset:0; background:url('/art/moss.jpg') no-repeat center / auto 100%; -webkit-mask:url('/art/moss-matte.png') no-repeat center / auto 100%; mask:url('/art/moss-matte.png') no-repeat center / auto 100%; mask-mode:luminance; }
 body[data-coach=jett] .coach-fallback { background:center / contain no-repeat url('/art/jett-portrait.png'); -webkit-mask:none; mask:none; }
+
+.report-reply { align-self: flex-start; min-height: 44px; padding: 0 8px; color: inherit; background: transparent; text-decoration: underline; font: inherit; font-size: .8rem; }

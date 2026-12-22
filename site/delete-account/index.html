@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Delete your Torto account and associated cloud data from your browser.">
+  <meta name="referrer" content="no-referrer">
+  <title>Delete account | Torto</title>
+  <link rel="icon" href="../assets/torto-icon.png">
+  <link rel="stylesheet" href="../torto.css">
+  <script defer src="../assets/supabase.js"></script>
+  <script type="module" src="./delete-account.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <header class="site-header">
+      <a class="brand" href="../privacy/"><img src="../assets/torto-icon.png" alt="" width="36" height="36">Torto</a>
+      <nav aria-label="Privacy and account">
+        <a href="../privacy/">Privacy</a>
+        <a href="../delete-account/" aria-current="page">Delete account</a>
+      </nav>
+    </header>
+    <main id="main">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1>Delete your Torto account</h1>
+          <p>Sign in with the Google account you use for Torto to permanently delete your account and its cloud data.</p>
+        </div>
+        <div class="mascot mascot-jett"><img src="../assets/jett-hi-still.webp" alt="Jett waving" width="360" height="540"></div>
+      </div>
+
+      <div class="deletion-content">
+        <section class="panel" aria-labelledby="request-heading">
+          <h2 id="request-heading">Delete account</h2>
+          <div id="signed-out">
+            <p>Choose the Google account linked to Torto. You’ll confirm which account to delete after signing in.</p>
+            <button class="button" id="sign-in" type="button" disabled>Continue with Google</button>
+          </div>
+          <form id="delete-form" hidden>
+            <p>Signed in as <strong id="account-email"></strong>.</p>
+            <label class="checkbox">
+              <input id="confirm-deletion" type="checkbox" required>
+              <span>I understand that deleting my Torto account is permanent.</span>
+            </label>
+            <div class="actions">
+              <button class="button danger" id="delete-button" type="submit" disabled>Delete my Torto account</button>
+              <button class="quiet-button" id="switch-account" type="button">Use another account</button>
+            </div>
+          </form>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+          <noscript><p>Enable JavaScript to delete your account here, or use Settings → Account in Torto.</p></noscript>
+        </section>
+
+        <section class="deletion-details" aria-labelledby="data-heading">
+          <h2 id="data-heading">What gets deleted</h2>
+          <p>Your Torto profile, plans, saved cloud workouts and routes, backups, coach chats, and reports associated with your account are deleted from Torto’s active systems.</p>
+          <p>Your Google account stays active. To clear local copies from a phone, use Torto’s local-data control while signed in or remove the app and its data from that phone.</p>
+          <p>See the <a href="../privacy/#retention">privacy policy</a> for retention details.</p>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer"><span>Torto</span><a href="../privacy/">Privacy policy</a></footer>
+  </div>
+</body>
+</html>

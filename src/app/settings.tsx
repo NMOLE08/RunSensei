@@ -14,6 +14,7 @@ import { ReminderSettingsCard } from '@/features/reminders/ReminderSettingsCard'
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { accountDeletionUrl, openPolicyLink, privacyPolicyUrl } from '@/features/auth/PrivacyPolicyLink';
 import { requestAccountDeletion } from '@/services/account/deleteAccount';
 import { syncAccountData } from '@/services/account/accountCloudBackup';
 import { archiveOldActivities } from '@/services/account/accountActivityRetention';
@@ -26,6 +27,8 @@ import { TORTO_NAME, TORTO_VERSION } from '@/config/productIdentity';
 import { useSoundEffectsPreference } from '@/services/audio/useAppAudioPlayer';
 
 export default function SettingsScreen() {
+  const privacyUrl = privacyPolicyUrl;
+  const deletionUrl = accountDeletionUrl;
   const [status, setStatus] = useState<string | null>(null);
   const [gpsDiagnosticsOn, setGpsDiagnosticsOn] = useState(false);
   const auth = useAuth();
@@ -130,6 +133,8 @@ export default function SettingsScreen() {
           <Row danger label={`Delete ${TORTO_NAME} account`} disabled={working}
             detail="Permanently delete your account and cloud data." onPress={confirmDeleteAccount} />
           {notice === 'account' && status && <Note>{status}</Note>}
+          {privacyUrl && <><Rule /><Row label="Privacy policy" onPress={() => openPolicyLink(privacyUrl)} /></>}
+          {deletionUrl && <><Rule /><Row label="Account deletion help" onPress={() => openPolicyLink(deletionUrl)} /></>}
         </Group>
 
         <View style={styles.version}>

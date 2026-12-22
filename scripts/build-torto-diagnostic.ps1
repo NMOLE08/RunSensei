@@ -51,7 +51,7 @@ $env:Path = "$(Split-Path $node.Source -Parent);$(Split-Path $pnpm.Source -Paren
 
 Push-Location "$driveName`:\android"
 try {
-  & '.\gradlew.bat' app:assembleRelease -x lint -x test --configure-on-demand --build-cache "-PreactNativeArchitectures=$Architecture" --console=plain
+  & '.\gradlew.bat' app:assembleRelease -PtortoLocalReleaseSigning=true -x lint -x test --configure-on-demand --build-cache "-PreactNativeArchitectures=$Architecture" --console=plain
   if ($LASTEXITCODE -ne 0) { throw 'Android diagnostic build failed.' }
 } finally {
   Pop-Location

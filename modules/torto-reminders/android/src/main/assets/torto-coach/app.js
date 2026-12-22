@@ -75,7 +75,7 @@ function setStatus(message, error = false) {
   $('status').classList.toggle('error', error);
 }
 
-function addTurn(speaker, text) {
+function addTurn(speaker, text, generated = false) {
   const turn = document.createElement('div');
   turn.className = 'turn ' + speaker;
   const label = document.createElement('span');
@@ -86,6 +86,15 @@ function addTurn(speaker, text) {
   bubble.textContent = text;
   if (speaker === 'coach') latest.textContent = text;
   turn.append(label, bubble);
+  if (speaker === 'coach' && generated) {
+    const replyId = globalThis.crypto?.randomUUID?.() ?? `live-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const report = document.createElement('button');
+    report.type = 'button';
+    report.className = 'report-reply';
+    report.textContent = 'Report reply';
+    report.addEventListener('click', () => post({type:'report-reply', replyId, data:bubble.textContent.trim().slice(0, 6000)}));
+    turn.append(report);
+  }
   feed.append(turn);
   while (feed.children.length > 80) feed.firstElementChild.remove();
   feed.scrollTop = feed.scrollHeight;
@@ -95,7 +104,7 @@ function addTurn(speaker, text) {
 function updateCaption(speaker, text) {
   const follow = feed.scrollHeight - feed.clientHeight - feed.scrollTop < 40;
   if (caption?.speaker === speaker) caption.bubble.textContent += text;
-  else caption = {speaker, bubble:addTurn(speaker, text)};
+  else caption = {speaker, bubble:addTurn(speaker, text, true)};
   if (speaker === 'coach') {
     const spoken = caption.bubble.textContent.trim();
     const tail = spoken.slice(-162);

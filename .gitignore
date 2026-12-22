@@ -25,3 +25,6 @@ expo-env.d.ts
 # Generated native module outputs and llama.rn accelerator assets
 modules/*/android/build/
 android/app/src/main/assets/ggml-hexagon/
+
+# Generated privacy website and public build config
+dist-privacy/

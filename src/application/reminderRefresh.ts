@@ -54,5 +54,15 @@ export async function previewCoachReminder(coach:'moss'|'jett',scheduled=false){
  const {ownerId}=await ownedRepository(),native=nativeReminders();if(!native)throw new Error('Rebuild the Android app to preview reminders.');
  await assertOwner(ownerId);const settings=await getReminderSettings();
  const p:NativeReminderPayload={id:`preview:${ownerId}:${Date.now()}`,ownerId,sessionId:'preview',revisionId:'preview',coach,scheduledAtMs:Date.now()+60000,title:'Easy run',durationSeconds:1800,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,preview:true,mossTimerVariant:settings.mossTimerVariant};
- if(scheduled){const permission=await expoLocalNotifications.requestPermissionsAsync();if(!permission.granted)throw new Error('Enable notifications to test delivery.');await assertOwner(ownerId);await native.setAlarmStyle(settings.alarmStyle,ownerId);return native.schedule(p);}await native.preview(p);return null;
+ if (scheduled) {
+   const permission = await expoLocalNotifications.requestPermissionsAsync();
+   if (!permission.granted || !(await native.getCapabilities()).notifications) {
+     throw new Error('Enable Torto notifications and the workout reminder channel in Android settings to test delivery.');
+   }
+   await assertOwner(ownerId);
+   await native.setAlarmStyle(settings.alarmStyle, ownerId);
+   return native.schedule(p);
+ }
+ await native.preview(p);
+ return null;
 }

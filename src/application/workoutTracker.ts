@@ -15,6 +15,7 @@ import { retainPendingResearchCheckin } from './researchCheckin';
 import { recordGpsDiagnostic } from './gpsDiagnostics';
 import { palette } from '@/design/tokens';
 import { isAndroidEmulator, physicalGpsRequired } from './trackerLocationSource';
+import { confirmWorkoutLocationDisclosure } from './workoutLocationDisclosure';
 import { acquireGpsSessionBinding, activateGpsPipelineAnchor, BACKGROUND_GPS_TASK, commitGpsResume, compensateGpsResumeFailure, confirmGpsResume, finalizeRecordedGpsDistance, flushGpsWrites, loadGpsSessionBindingForOwner, loadPendingGpsAccountTransition, markGpsAccountTransitionPending, markGpsResumeRecoveryRequired, persistLocationBatch, releaseGpsSessionBinding, restoreRouteState, serializeGpsWrite, setGpsBindingLifecycle, setGpsRecordingCutoff, trackPointFromLocation, type SavedTrackPoint, type TrustedPipelineAnchor } from './backgroundGpsTask';
 
 type SavedRow = { id: string; owner_id: string; planned_session_id: string | null; revision_id: string | null; prescription_json: string | null; mode: 'run' | 'walk'; state: TrainingSession['status']; started_at_ms: number; ended_at_ms: number | null; checkpoint_at_ms: number; segments_json: string; distance_meters: number | null; status_reason: string | null; metric_version: TrackingMetricVersion };
@@ -307,6 +308,7 @@ export async function startTracker(input: { sessionId?: string | null; revisionI
     if (!timerOnly) {
       if (isAndroidEmulator()) throw new Error(physicalGpsRequired);
       if (!await Location.hasServicesEnabledAsync()) throw new Error('Turn on location services before starting an outdoor activity.');
+      await confirmWorkoutLocationDisclosure();
       const foreground = await Location.getForegroundPermissionsAsync();
       const permission = foreground.granted ? foreground : await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) throw new Error('Location permission is required before a run can start. Enable it in system settings and try again.');
@@ -390,6 +392,7 @@ export async function resumeTracker(): Promise<void> {
     if (isAndroidEmulator()) throw new Error(physicalGpsRequired);
     // Permission checks happen before durable Resume intent so a denied
     // permission cannot consume a generation or require compensation.
+    await confirmWorkoutLocationDisclosure();
     await ensureLocationPipelinePermissions();
     const useDirectGnss = persisted.session.metricVersion >= 8;
     const anchorLocation = await Location.getCurrentPositionAsync(currentFixOptions(useDirectGnss));
