@@ -43,6 +43,9 @@ jobs:
           eas-version: '28.5.0'
           token: ${{ secrets.EXPO_TOKEN }}
 
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Check compatibility with the installed tester APK
         id: compatibility
         run: |
@@ -66,10 +69,6 @@ jobs:
             done
             echo "can_publish=true" >> "$GITHUB_OUTPUT"
           '
-
-      - name: Install dependencies
-        if: steps.compatibility.outputs.can_publish == 'true'
-        run: pnpm install --frozen-lockfile
 
       - name: Publish to Android testers
         if: steps.compatibility.outputs.can_publish == 'true'
