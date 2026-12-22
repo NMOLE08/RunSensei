@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, View } from 'react-native';
-import { AppText, Mark } from '../onboarding/JourneyKit';
+import { AppText } from '../onboarding/JourneyKit';
 
 import { VideoView, type VideoPlayer } from 'expo-video';
 import { useMotionEnabled } from '@/design/Motion';
@@ -52,10 +52,7 @@ export function TalkingMascot({
             <Image accessible={false} source={coach.poster} fadeDuration={0} style={styles.frame} />
           )}
         </View>
-        <View style={styles.label}>
-          <AppText variant="section">{coach.name}</AppText>
-          <Mark active={selected} />
-        </View>
+        <AppText variant="section" style={[styles.name, selected && styles.nameActive]}>{coach.name}</AppText>
         <AppText style={styles.detail}>{moss ? 'Calm and direct' : 'Playful and bold'}</AppText>
       </Pressable>
     </Animated.View>
@@ -78,6 +75,7 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: '#FFF0E3', borderColor: '#C44209' },
   frame: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   portrait: { aspectRatio: 3 / 4, alignSelf: 'stretch', borderRadius: 14, overflow: 'hidden', backgroundColor: '#FCCFB9' },
-  label: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, flexWrap: 'wrap' },
+  name: { textAlign: 'center' },
+  nameActive: { color: '#A83A0A' },
   detail: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
 });

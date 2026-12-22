@@ -61,6 +61,7 @@ export function JourneyFrame({
 
   const steps = Math.max(1, Math.floor(total) || 1);
   const current = Math.min(Math.max(1, Math.floor(position) || 1), steps);
+  const progressPercent = steps > 1 ? 20 + 80 * (current - 1) / (steps - 1) : 100;
   const compact = height < 715;
   const cramped = height < 550 || fontScale > 1.3;
   const inlineActions = cramped && !!onContinue;
@@ -87,15 +88,10 @@ export function JourneyFrame({
             style={styles.track}
             accessibilityRole="progressbar"
             accessibilityLabel="Onboarding progress"
-            accessibilityValue={{ min: 1, max: steps, now: current }}
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(progressPercent) }}
           >
-            {Array.from({ length: steps }).map((_, index) => (
-              <View key={index} style={[styles.segment, index < current && styles.segmentDone]} />
-            ))}
+            <View style={[styles.fill, { width: `${progressPercent}%` }]} />
           </View>
-          <Text style={styles.counter} importantForAccessibility="no">
-            {current} / {steps}
-          </Text>
           {onExitPreview && <ExitPreviewButton onPress={onExitPreview} />}
         </View>
 
@@ -196,24 +192,14 @@ const styles = StyleSheet.create({
   },
   track: {
     flex: 1,
-    flexDirection: 'row',
-    gap: 4,
-  },
-  segment: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: BORDER,
   },
-  segmentDone: {
+  fill: {
+    height: '100%',
+    borderRadius: 3,
     backgroundColor: ACTIVE,
-  },
-  counter: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-    color: INK,
-    fontVariant: ['tabular-nums'],
   },
   animated: {
     flex: 1,

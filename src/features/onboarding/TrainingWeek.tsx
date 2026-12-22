@@ -17,17 +17,15 @@ const COLORS = {
   active: '#C44209',
   peach: '#FFF0E3',
   peachPressed: '#FFE6D1',
-  neutral: '#F2EFEA',
   muted: '#68615B',
-  plusIdle: '#806F60',
-  plusFaint: '#998B7F',
-  control: '#B3A79B',
   white: '#FFFFFF',
   pressedSurface: '#FAF5EF',
 } as const;
 
 const ghostIn = FadeIn.delay(170).duration(165);
 const ghostOut = FadeOut.duration(120);
+
+const DAY_BUTTON_HEIGHT = 48;
 
 const STAGE_MIN = 184;
 const STAGE_MAX = 274;
@@ -66,7 +64,6 @@ export function DayGrid({
   );
 
   const contentWidth = area ? area.width : Math.min(560, viewportWidth - 40);
-  const markerSize = Math.max(26, Math.min(42, Math.floor(contentWidth / 7) - 6));
 
   const chosen = new Set(selected.filter((day) => Number.isInteger(day) && day >= 0 && day < 7));
   const ordered = Array.from(chosen).sort((a, b) => a - b);
@@ -150,6 +147,7 @@ export function DayGrid({
         }}
         style={({ pressed }) => [
           styles.dayButton,
+          isSelected && styles.dayButtonSelected,
           disabled && styles.dayButtonDisabled,
           pressed && (isSelected ? styles.dayButtonSelectedPressed : styles.dayButtonPressed),
         ]}
@@ -160,35 +158,14 @@ export function DayGrid({
           adjustsFontSizeToFit
           maxFontSizeMultiplier={1.3}
           minimumFontScale={0.65}
-          style={[styles.dayLabel, isSelected && styles.dayLabelSelected]}
+          style={[
+            styles.dayLabel,
+            isSelected && styles.dayLabelSelected,
+            disabled && styles.dayLabelDisabled,
+          ]}
         >
           {shortName}
         </Text>
-
-        <View
-          accessible={false}
-          style={[
-            styles.marker,
-            { width: markerSize, height: markerSize, borderRadius: markerSize / 2 },
-            isSelected ? styles.markerSelected : styles.markerIdle,
-          ]}
-        >
-          {isSelected ? (
-            <View style={styles.checkGlyph}>
-              <View style={styles.checkShort} />
-              <View style={styles.checkLong} />
-            </View>
-          ) : (
-            <View style={[styles.plusGlyph, disabled && styles.plusGlyphFaint]}>
-              <View
-                style={[styles.plusBarH, { backgroundColor: disabled ? COLORS.plusFaint : COLORS.plusIdle }]}
-              />
-              <View
-                style={[styles.plusBarV, { backgroundColor: disabled ? COLORS.plusFaint : COLORS.plusIdle }]}
-              />
-            </View>
-          )}
-        </View>
       </MotionPressable>
     );
   };
@@ -223,7 +200,7 @@ export function DayGrid({
                   day={index}
                   label={name.slice(0, 3)}
                   originX={(index + 0.5) * (area.width / 7)}
-                  originY={area.height - markerSize / 2}
+                  originY={area.height - DAY_BUTTON_HEIGHT / 2}
                   spot={spot}
                   motion={motion}
                 />
@@ -286,9 +263,6 @@ export function FrequencyCards({
                 ))}
               </View>
             </View>
-            <View style={[styles.radio, isSelected && styles.radioSelected]} accessible={false}>
-              {isSelected ? <View style={styles.radioDot} /> : null}
-            </View>
           </MotionPressable>
         );
       })}
@@ -333,13 +307,19 @@ const styles = StyleSheet.create({
   dayButton: {
     flex: 1,
     minWidth: 0,
+    minHeight: DAY_BUTTON_HEIGHT,
+    marginHorizontal: 2,
+    paddingHorizontal: 0,
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 9,
-    paddingTop: 10,
-    paddingHorizontal: 3,
-    paddingBottom: 0,
-    borderRadius: 14,
+    justifyContent: 'center',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.panel,
+  },
+  dayButtonSelected: {
+    backgroundColor: COLORS.active,
+    borderColor: COLORS.active,
   },
   dayButtonDisabled: {
     opacity: 0.68,
@@ -348,7 +328,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.pressedSurface,
   },
   dayButtonSelectedPressed: {
-    backgroundColor: 'rgba(196, 66, 9, 0.06)',
+    backgroundColor: 'rgba(196, 66, 9, 0.82)',
   },
   dayLabel: {
     color: COLORS.ink,
@@ -359,69 +339,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   dayLabelSelected: {
-    color: COLORS.active,
+    color: COLORS.white,
+    fontWeight: '700',
   },
-  marker: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markerIdle: {
-    backgroundColor: COLORS.neutral,
-  },
-  markerSelected: {
-    backgroundColor: COLORS.active,
-    shadowColor: COLORS.active,
-    shadowOpacity: 0.3,
-    shadowRadius: 9,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  plusGlyph: {
-    width: 14,
-    height: 14,
-  },
-  plusGlyphFaint: {
-    opacity: 0.6,
-  },
-  plusBarH: {
-    position: 'absolute',
-    left: 0,
-    top: 6,
-    width: 14,
-    height: 2,
-    borderRadius: 1,
-  },
-  plusBarV: {
-    position: 'absolute',
-    left: 6,
-    top: 0,
-    width: 2,
-    height: 14,
-    borderRadius: 1,
-  },
-  checkGlyph: {
-    width: 18,
-    height: 18,
-  },
-  checkShort: {
-    position: 'absolute',
-    left: 1,
-    top: 10.3,
-    width: 7,
-    height: 2.4,
-    borderRadius: 1.2,
-    backgroundColor: COLORS.white,
-    transform: [{ rotate: '45deg' }],
-  },
-  checkLong: {
-    position: 'absolute',
-    left: 5,
-    top: 7.8,
-    width: 14,
-    height: 2.4,
-    borderRadius: 1.2,
-    backgroundColor: COLORS.white,
-    transform: [{ rotate: '-45deg' }],
+  dayLabelDisabled: {
+    color: COLORS.muted,
   },
   bubbleLayer: {
     ...StyleSheet.absoluteFill,
@@ -525,26 +447,6 @@ const styles = StyleSheet.create({
     width: 22,
     height: 6,
     borderRadius: 3,
-    backgroundColor: COLORS.active,
-  },
-  radio: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: COLORS.control,
-    backgroundColor: COLORS.panel,
-  },
-  radioSelected: {
-    borderWidth: 2,
-    borderColor: COLORS.active,
-  },
-  radioDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
     backgroundColor: COLORS.active,
   },
 });

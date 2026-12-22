@@ -2,7 +2,6 @@ import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Mark } from './JourneyKit';
 
 type Value = 'finish' | 'improve_performance';
 
@@ -60,10 +59,7 @@ function Card({
       onPress={() => { if (!checked) haptic('selection'); onSelect(value); }}
       style={({ pressed }) => [styles.card, checked && styles.cardActive, pressed && styles.cardPressed]}
     >
-      <View style={styles.top}>
-        <View style={styles.art}>{art}</View>
-        <Mark active={checked} />
-      </View>
+      <View style={styles.art}>{art}</View>
       <Text style={[styles.title, checked && styles.titleActive]}>{title}</Text>
       <Text style={styles.detail}>{detail}</Text>
     </MotionPressable>
@@ -123,13 +119,7 @@ const styles = StyleSheet.create({
   },
   cardActive: { borderColor: '#C44209', backgroundColor: '#FFF0E3' },
   cardPressed: { opacity: 0.92 },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  art: { width: 56, height: 46, justifyContent: 'center' },
+  art: { width: 56, height: 46, justifyContent: 'center', marginBottom: 16 },
   title: {
     fontSize: 21,
     lineHeight: 27,

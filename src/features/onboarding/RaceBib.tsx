@@ -135,10 +135,7 @@ function GoalTile({
         pressed && styles.tilePressed,
       ]}
     >
-      <Text style={styles.tileLabel}>{option.label}</Text>
-      <View style={[styles.radio, selected && styles.radioActive]}>
-        {selected ? <View style={styles.tick} /> : null}
-      </View>
+      <Text style={[styles.tileLabel, selected && styles.tileLabelActive]}>{option.label}</Text>
     </MotionPressable>
   );
 }
@@ -314,29 +311,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.2,
   },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: C.muted,
-    backgroundColor: C.panel,
-    opacity: 0.55,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioActive: {
-    borderColor: C.active,
-    backgroundColor: C.active,
-    opacity: 1,
-  },
-  tick: {
-    width: 4.5,
-    height: 8.5,
-    marginTop: -1.5,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    borderColor: '#FFFFFF',
-    transform: [{ rotate: '45deg' }],
+  tileLabelActive: {
+    color: C.active,
   },
 });

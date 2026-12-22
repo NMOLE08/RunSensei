@@ -130,8 +130,8 @@ describe('DayGrid', () => {
       null,
     ]);
     expect(nodes[0]!.props.originX).toBe(25);
-    expect(nodes[0]!.props.originY).toBe(289);
+    expect(nodes[0]!.props.originY).toBe(286);
     expect(nodes[2]!.props.originX).toBe(125);
-    expect(nodes[2]!.props.originY).toBe(289);
+    expect(nodes[2]!.props.originY).toBe(286);
   });
 });

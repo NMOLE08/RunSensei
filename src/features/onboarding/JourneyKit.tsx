@@ -22,7 +22,6 @@ const colors = {
   activeDeep: '#A33706',
   peach: '#FFF0E3',
   inset: '#F7F1E9',
-  taupe: '#CDC3B7',
   white: '#FFFFFF',
 } as const;
 
@@ -140,22 +139,6 @@ export function Field({
   );
 }
 
-export function Mark({ active, square = false }: { active: boolean; square?: boolean }) {
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={[
-        styles.mark,
-        square ? styles.markSquare : styles.markRound,
-        active ? styles.markActive : styles.markIdle,
-      ]}
-    >
-      {active ? <View style={styles.check} /> : null}
-    </View>
-  );
-}
-
 function prettify(value: string) {
   const text = value.replace(/_/g, ' ');
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -181,7 +164,6 @@ function Option({
       style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && styles.optionPressed]}
     >
       <AppText style={[styles.optionText, selected && styles.optionTextSelected]}>{label}</AppText>
-      <Mark active={selected} />
     </MotionPressable>
   );
 }
@@ -291,7 +273,6 @@ export function Toggle({ label, selected, onPress }: { label: string; selected: 
       onPress={() => { haptic('selection'); onPress(); }}
       style={({ pressed }) => [styles.toggle, selected && styles.toggleSelected, pressed && styles.optionPressed]}
     >
-      <Mark active={selected} square />
       <AppText style={[styles.optionText, selected && styles.optionTextSelected]}>{label}</AppText>
     </MotionPressable>
   );
@@ -458,35 +439,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '500',
-  },
-  mark: {
-    width: 21,
-    height: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markRound: {
-    borderRadius: 10.5,
-  },
-  markSquare: {
-    borderRadius: 6,
-  },
-  markActive: {
-    backgroundColor: colors.active,
-  },
-  markIdle: {
-    borderWidth: 1.5,
-    borderColor: colors.taupe,
-    backgroundColor: 'transparent',
-  },
-  check: {
-    width: 6,
-    height: 10,
-    marginTop: -2,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    borderColor: colors.white,
-    transform: [{ rotate: '45deg' }],
   },
   group: {
     width: '100%',
