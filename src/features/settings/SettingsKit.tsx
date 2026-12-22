@@ -1,5 +1,6 @@
+import { MotionPressable } from '@/design/Motion';
 import React from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 
 const COLORS = {
   bg: '#FCFAF6',
@@ -63,7 +64,7 @@ export function Row({
   }
 
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityLabel={detail ? `${label}, ${detail}` : label}
       accessibilityState={{ disabled: !!disabled, expanded }}
@@ -76,7 +77,7 @@ export function Row({
       ]}
     >
       {content}
-    </Pressable>
+    </MotionPressable>
   );
 }
 

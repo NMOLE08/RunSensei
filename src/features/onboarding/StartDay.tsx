@@ -1,6 +1,7 @@
+import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { dateFromDateOnly, formatLocalDateOnly, startDateOptions } from './dateOnly';
 
@@ -82,7 +83,7 @@ export function StartDay({
 
   return (
     <View style={styles.root}>
-      <Pressable
+      <MotionPressable
         accessibilityRole="button"
         accessibilityLabel={selected ? `Start date, ${fullDate(selected)}. Change date` : 'Pick a start date'}
         accessibilityHint={selected ? 'Opens the calendar to choose another date' : 'Opens the calendar'}
@@ -136,28 +137,28 @@ export function StartDay({
             <Text style={styles.change}>Open calendar</Text>
           </View>
         )}
-      </Pressable>
+      </MotionPressable>
 
       {open && Platform.OS === 'ios' ? (
         <View style={styles.iosPanel}>
           <View style={styles.iosBar}>
-            <Pressable
+            <MotionPressable
               accessibilityRole="button"
               accessibilityLabel="Cancel date selection"
               onPress={() => setOpen(false)}
               style={({ pressed }) => [styles.iosAction, pressed && styles.actionPressed]}
             >
               <Text style={styles.iosCancel}>Cancel</Text>
-            </Pressable>
+            </MotionPressable>
             <Text style={styles.iosTitle}>Start date</Text>
-            <Pressable
+            <MotionPressable
               accessibilityRole="button"
               accessibilityLabel="Save date"
               onPress={() => choose(draft)}
               style={({ pressed }) => [styles.iosAction, pressed && styles.actionPressed]}
             >
               <Text style={styles.iosSave}>Save</Text>
-            </Pressable>
+            </MotionPressable>
           </View>
           <DateTimePicker
             value={draft}
@@ -191,7 +192,7 @@ export function StartDay({
         {picks.map((pick) => {
           const active = value === formatLocalDateOnly(pick.date);
           return (
-            <Pressable
+            <MotionPressable
               key={pick.label}
               accessibilityRole="button"
               accessibilityLabel={`${pick.a11y}, ${fullDate(pick.date)}`}
@@ -201,7 +202,7 @@ export function StartDay({
             >
               <Text style={[styles.pickLabel, active && styles.pickLabelActive]}>{pick.label}</Text>
               <Text style={[styles.pickMeta, active && styles.pickMetaActive]}>{shortDate(pick.date)}</Text>
-            </Pressable>
+            </MotionPressable>
           );
         })}
       </View>

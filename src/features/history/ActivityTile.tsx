@@ -1,5 +1,6 @@
+import { MotionPressable } from '@/design/Motion';
 import * as React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 export function ActivityTile({
   title, date, distance, unit, time, pace, paceUnit, route, note,
@@ -12,7 +13,7 @@ export function ActivityTile({
   const menuDisabled = busy || deleting;
   return (
     <View style={styles.wrap}>
-      <Pressable
+      <MotionPressable
         onPress={onOpen}
         accessibilityRole='button'
         accessibilityLabel={`${title}, ${date}, ${distance} ${unit}, ${time} active time, ${pace} ${paceUnit}${note ? ', ' + note : ''}`}
@@ -42,8 +43,8 @@ export function ActivityTile({
           {route}
         </View>
         {note ? <Text style={styles.note}>{note}</Text> : null}
-      </Pressable>
-      <Pressable
+      </MotionPressable>
+      <MotionPressable
         onPress={onDelete}
         disabled={menuDisabled}
         accessibilityRole='button'
@@ -60,7 +61,7 @@ export function ActivityTile({
           <View style={styles.dot} />
           <View style={styles.dot} />
         </View>
-      </Pressable>
+      </MotionPressable>
     </View>
   );
 }

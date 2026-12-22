@@ -1,5 +1,6 @@
+import { MotionPressable } from '@/design/Motion';
 import type { OnboardingQuestionPart } from './questionFlow';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { RaceBib, type Goal } from './RaceBib';
 
 type Row = { label: string; value: string; id: OnboardingQuestionPart };
@@ -31,7 +32,7 @@ export function ReviewCard({
             </>
           );
           return onEdit ? (
-            <Pressable
+            <MotionPressable
               key={row.id}
               onPress={() => onEdit(row.id)}
               accessibilityRole="button"
@@ -39,7 +40,7 @@ export function ReviewCard({
               style={({ pressed }) => [styles.row, rule, pressed && styles.pressed]}
             >
               {content}
-            </Pressable>
+            </MotionPressable>
           ) : (
             <View
               key={row.id}

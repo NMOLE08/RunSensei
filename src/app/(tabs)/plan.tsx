@@ -1,7 +1,8 @@
+import { MotionPressable, Reveal, useMotionEnabled } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import { Link, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Alert, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { AppText, Button, Screen } from '@/design/components';
 import { addCalendarDays } from '@/domain/calendar/operations';
 import { isDateOnly, type DateOnly } from '@/domain/calendar/dateOnly';
@@ -223,14 +224,7 @@ function ActiveJourney({ data, selectedDate, linkedDate }: { data: ActivePlanDat
   const rowPositions = useRef(new Map<string, number>());
   const lastScrolled = useRef<string | null>(null);
   const [layoutVersion, setLayoutVersion] = useState(0);
-  const [reduceMotion, setReduceMotion] = useState(true);
-
-  useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (mounted) setReduceMotion(value); });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => { mounted = false; subscription.remove(); };
-  }, []);
+  const reduceMotion = !useMotionEnabled();
   useEffect(() => {
     if (!linkedDate || lastScrolled.current === selectedDate) return;
     const row = rowPositions.current.get(selectedDate);
@@ -275,18 +269,18 @@ function ActiveJourney({ data, selectedDate, linkedDate }: { data: ActivePlanDat
             <AppText style={styles.focusWorkoutTitle}>{workout.title}</AppText>
             {detail && <AppText style={styles.focusSummary}>{detail}</AppText>}
           </View>
-          <Link href={destination} asChild><Pressable accessibilityRole="button" accessibilityLabel={`View ${workout.title} workout on ${fullDate(session.assignment.plannedDate)}`} style={styles.focusAction}><AppText style={styles.focusActionText}>View workout ›</AppText></Pressable></Link>
+          <Link href={destination} asChild><MotionPressable accessibilityRole="button" accessibilityLabel={`View ${workout.title} workout on ${fullDate(session.assignment.plannedDate)}`} style={styles.focusAction}><AppText style={styles.focusActionText}>View workout ›</AppText></MotionPressable></Link>
         </View>;
       })}
-      {!selectedSessions.length && focusDate && <Pressable accessibilityRole="button" accessibilityLabel={`Show ${fullDate(focusDate)} in the training week`} onPress={() => selectDate(focusDate)} style={styles.showDay}><AppText style={styles.showDayText}>Show that day in the journey ›</AppText></Pressable>}
+      {!selectedSessions.length && focusDate && <MotionPressable accessibilityRole="button" accessibilityLabel={`Show ${fullDate(focusDate)} in the training week`} onPress={() => selectDate(focusDate)} style={styles.showDay}><AppText style={styles.showDayText}>Show that day in the journey ›</AppText></MotionPressable>}
       {!selectedSessions.length && !focusDate && <AppText style={styles.focusCopy}>No later workout has been published yet.</AppText>}
     </View>
 
     <View style={styles.weekCard}>
       <View style={styles.weekTop}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous week" onPress={() => selectDate(addCalendarDays(selectedDate, -7))} style={styles.weekArrow}><AppText style={styles.weekArrowText}>‹</AppText></Pressable>
-        <View style={styles.weekCenter}><AppText style={styles.weekRange}>{weekHeading}</AppText><AppText style={styles.weekProgress}>{progress.scheduled ? `${progress.completed} of ${progress.scheduled} complete` : 'No workouts published this week'}</AppText></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next week" onPress={() => selectDate(addCalendarDays(selectedDate, 7))} style={styles.weekArrow}><AppText style={styles.weekArrowText}>›</AppText></Pressable>
+        <MotionPressable accessibilityRole="button" accessibilityLabel="Previous week" onPress={() => selectDate(addCalendarDays(selectedDate, -7))} style={styles.weekArrow}><AppText style={styles.weekArrowText}>‹</AppText></MotionPressable>
+        <Reveal replayKey={weekStart} style={styles.weekCenter}><AppText style={styles.weekRange}>{weekHeading}</AppText><AppText style={styles.weekProgress}>{progress.scheduled ? `${progress.completed} of ${progress.scheduled} complete` : 'No workouts published this week'}</AppText></Reveal>
+        <MotionPressable accessibilityRole="button" accessibilityLabel="Next week" onPress={() => selectDate(addCalendarDays(selectedDate, 7))} style={styles.weekArrow}><AppText style={styles.weekArrowText}>›</AppText></MotionPressable>
       </View>
       {(progress.partial > 0 || progress.unreported > 0) && <AppText style={styles.progressDetail}>{[progress.partial ? `${progress.partial} partial` : null, progress.unreported ? `${progress.unreported} need a check-in` : null].filter(Boolean).join(' · ')}</AppText>}
       <View style={styles.dayStrip} accessibilityLabel="Seven day training calendar">
@@ -296,9 +290,9 @@ function ActiveJourney({ data, selectedDate, linkedDate }: { data: ActivePlanDat
           const isToday = today === dayDate;
           const completed = entries.length > 0 && entries.every((entry) => entry.state === 'completed');
           const status = completed ? 'completed' : entries.some((entry) => entry.state === 'partial') ? 'partially completed' : entries.some((entry) => entry.state === 'skipped') ? 'skipped' : entries.some((entry) => entry.state === 'past_unresolved') ? 'check-in needed' : entries.length ? 'scheduled' : 'recovery day';
-          return <Pressable key={dayDate} accessibilityRole="button" accessibilityLabel={`${day} ${fullDate(dayDate)}, ${entries.length ? `${entries.length} workout${entries.length === 1 ? '' : 's'}, ` : ''}${status}${isToday ? ', today' : ''}${selected ? ', selected' : ''}`} accessibilityState={{ selected }} onPress={() => selectDate(dayDate)} style={[styles.day, isToday && styles.dayToday, selected && styles.daySelected]}>
+          return <MotionPressable key={dayDate} accessibilityRole="button" accessibilityLabel={`${day} ${fullDate(dayDate)}, ${entries.length ? `${entries.length} workout${entries.length === 1 ? '' : 's'}, ` : ''}${status}${isToday ? ', today' : ''}${selected ? ', selected' : ''}`} accessibilityState={{ selected }} onPress={() => selectDate(dayDate)} style={[styles.day, isToday && styles.dayToday, selected && styles.daySelected]}>
             <AppText style={styles.dayName}>{day}</AppText><AppText style={styles.dayNumber}>{dayDate.slice(-2)}</AppText><AppText style={[styles.dayStatus, completed && styles.dayDone]}>{completed ? '✓' : entries.length ? '•' : '–'}</AppText>
-          </Pressable>;
+          </MotionPressable>;
         })}
       </View>
     </View>

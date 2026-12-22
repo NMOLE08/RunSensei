@@ -1,5 +1,6 @@
+import { MotionPressable } from '@/design/Motion';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 type Props = {
   name: string; initials: string; memberSince: string; stats: { value: string; label: string }[];
@@ -28,7 +29,7 @@ export function RunnerPass({ name, initials, memberSince, stats, onTraining, onH
           {stats.length > 0 && (
             <>
               <View style={styles.divider} />
-              <Pressable
+              <MotionPressable
                 accessible accessibilityRole="button"
                 accessibilityLabel={`Training history. ${summary}`}
                 accessibilityHint="Opens your training history"
@@ -42,12 +43,12 @@ export function RunnerPass({ name, initials, memberSince, stats, onTraining, onH
                     <Text style={styles.statLabel}>{stat.label}</Text>
                   </View>
                 ))}
-              </Pressable>
+              </MotionPressable>
             </>
           )}
         </View>
       </View>
-      <Pressable
+      <MotionPressable
         accessible accessibilityRole="button"
         accessibilityLabel="Training profile. Experience, goals and schedule"
         accessibilityHint="Opens your training profile"
@@ -60,7 +61,7 @@ export function RunnerPass({ name, initials, memberSince, stats, onTraining, onH
           <Text style={styles.rowSub}>Experience, goals and schedule</Text>
         </View>
         <View pointerEvents="none" style={styles.chevron} />
-      </Pressable>
+      </MotionPressable>
     </View>
   );
 }

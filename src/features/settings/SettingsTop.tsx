@@ -1,6 +1,7 @@
+import { MotionPressable, SegmentIndicator } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 const gradient = {
   backgroundImage: 'linear-gradient(125deg, #FFF0DC, #FFD3AD)',
@@ -23,7 +24,7 @@ export function SettingsTop({
   onProfile: () => void;
 }) {
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityLabel={`My profile. ${name}. ${email}. View profile`}
       onPress={onProfile}
@@ -45,7 +46,7 @@ export function SettingsTop({
         <View pointerEvents="none" style={[s.oval, s.oval3]} />
         <View style={s.coach}>{coach}</View>
       </View>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -60,20 +61,21 @@ export function Units({
 }) {
   return (
     <View style={[s.segment, disabled && s.segmentOff]}>
+      <SegmentIndicator count={OPTIONS.length} index={units === 'metric' ? 0 : 1} style={s.optionOn} />
       {OPTIONS.map(({ value, label }) => {
         const selected = units === value;
         return (
-          <Pressable
+          <MotionPressable
             key={value}
             accessibilityRole="button"
             accessibilityLabel={label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => { if (!selected) haptic('selection'); onSelect(value); }}
-            style={[s.option, selected && s.optionOn]}
+            style={s.option}
           >
             <Text style={[s.optionText, selected && s.optionTextOn]}>{label}</Text>
-          </Pressable>
+          </MotionPressable>
         );
       })}
     </View>

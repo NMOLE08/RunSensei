@@ -1,7 +1,7 @@
+import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import { useState, type PropsWithChildren } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -34,7 +34,7 @@ export function AppText({ variant = 'body', style, ...rest }: TextProps & { vari
 
 export function ExitPreviewButton({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityHint="Discards your preview answers and returns to Settings"
       hitSlop={8}
@@ -44,7 +44,7 @@ export function ExitPreviewButton({ onPress }: { onPress: () => void }) {
       <Text adjustsFontSizeToFit numberOfLines={1} style={styles.exitButtonText}>
         Exit preview
       </Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -66,7 +66,7 @@ export function Button({
   const quiet = tone === 'quiet';
   const secondary = tone === 'secondary';
   return (
-    <Pressable
+    <MotionPressable
       accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
@@ -91,7 +91,7 @@ export function Button({
       >
         {label}
       </Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -173,7 +173,7 @@ function Option({
   selected: boolean;
 }) {
   return (
-    <Pressable
+    <MotionPressable
       accessibilityLabel={a11yLabel}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
@@ -182,7 +182,7 @@ function Option({
     >
       <AppText style={[styles.optionText, selected && styles.optionTextSelected]}>{label}</AppText>
       <Mark active={selected} />
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -211,7 +211,7 @@ export function Choice<T extends string>({
           const text = display ? display(value) : prettify(value);
           if (compact)
             return (
-              <Pressable
+              <MotionPressable
                 key={value}
                 accessibilityLabel={label + ', ' + text}
                 accessibilityRole="radio"
@@ -226,7 +226,7 @@ export function Choice<T extends string>({
                 <AppText variant="label" style={[styles.keyText, selected === value && styles.keySelectedText]}>
                   {text}
                 </AppText>
-              </Pressable>
+              </MotionPressable>
             );
           return (
             <Option
@@ -284,7 +284,7 @@ export function BinaryChoice({
 
 export function Toggle({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <MotionPressable
       accessibilityLabel={label}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
@@ -293,7 +293,7 @@ export function Toggle({ label, selected, onPress }: { label: string; selected: 
     >
       <Mark active={selected} square />
       <AppText style={[styles.optionText, selected && styles.optionTextSelected]}>{label}</AppText>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -389,12 +389,10 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     backgroundColor: colors.activeDeep,
-    transform: [{ scale: 0.985 }],
     opacity: 0.96,
   },
   secondaryPressed: {
     backgroundColor: '#FBE1CB',
-    transform: [{ scale: 0.985 }],
     opacity: 0.96,
   },
   quietPressed: {

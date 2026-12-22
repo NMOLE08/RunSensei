@@ -1,5 +1,6 @@
+import { SelectionPulse, useMotionEnabled } from '@/design/Motion';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import type { DateOnly } from '@/domain/calendar/dateOnly';
 import type { SessionAssignment, SessionResolution } from '@/domain/training/entities';
 import { AppText } from '@/design/components';
@@ -36,19 +37,7 @@ export function TrainingJourneyOverview({
   const [viewportWidth, setViewportWidth] = useState(0);
   const [contentWidth, setContentWidth] = useState(0);
   const [layoutVersion, setLayoutVersion] = useState(0);
-  const [reduceMotion, setReduceMotion] = useState(true);
-
-  useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
-      if (mounted) setReduceMotion(value);
-    });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => {
-      mounted = false;
-      subscription.remove();
-    };
-  }, []);
+  const reduceMotion = !useMotionEnabled();
 
   useEffect(() => {
     if (!focusWeekStart || viewportWidth <= 0) return;
@@ -138,6 +127,7 @@ export function TrainingJourneyOverview({
               onPress={() => onSelectWeek(stop.weekStart)}
               style={({ pressed }) => [styles.stopTarget, { transform: [{ translateY: stopOffset(index) }] }, pressed && styles.pressed]}
             >
+              <SelectionPulse active={isSelected}>
               <View style={[
                 styles.stopMarker,
                 completed === stop.assignments.length && stop.assignments.length > 0 && styles.stopMarkerComplete,
@@ -146,6 +136,7 @@ export function TrainingJourneyOverview({
               ]}>
                 {completed > 0 && completed === stop.assignments.length && <View style={styles.stopMarkerFill} />}
               </View>
+              </SelectionPulse>
               <AppText variant="meta" style={[styles.stopDate, isCurrent && styles.currentDate, isSelected && styles.selectedDate]}>
                 {formatDate(stop.weekStart, { month: 'short', day: 'numeric' }).toUpperCase()}
               </AppText>

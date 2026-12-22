@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import LottieView from 'lottie-react-native';
 
-export type RunSenseiIcon = 'chat' | 'home' | 'calendar' | 'clock' | 'profile' | 'walk' | 'pause' | 'stop' | 'location' | 'trash' | 'exit';
+export type RunSenseiIcon = 'chat' | 'home' | 'calendar' | 'clock' | 'walk' | 'pause' | 'stop' | 'location' | 'trash' | 'exit';
 
 const sources = {
   chat: require('../../assets/icons/torto-outline-chat.json'),
   home: require('../../assets/icons/wired-outline-63-home-hover-partial-roll.json'),
   calendar: require('../../assets/icons/wired-outline-2947-calendar-24-dec-hover-flutter.json'),
   clock: require('../../assets/icons/wired-outline-45-clock-hover-oscillate.json'),
-  profile: require('../../assets/icons/wired-outline-268-avatar-man-hover-jump.json'),
   walk: require('../../assets/icons/wired-outline-646-person-walking-hover-walking (1).json'),
   pause: require('../../assets/icons/wired-outline-3096-pause-morph-rotation.json'),
   stop: require('../../assets/icons/wired-outline-3460-stop-sign-hover-pinch.json'),

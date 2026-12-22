@@ -1,6 +1,6 @@
-import { haptic } from '@/services/haptics';
+import { MotionPressable } from '@/design/Motion';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 export type WorkoutHeaderProps = {
   title: string; status: string; quality: string;
@@ -13,9 +13,9 @@ const MUTED = '#655F59';
 
 export const WorkoutHeader: React.FC<WorkoutHeaderProps> = ({ title, status, quality, paused, expanded, timerOnly, onToggle }) => {
   const seg = (label: string, active: boolean, a11y: string) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ selected: active }} onPress={active ? undefined : () => { haptic('selection'); onToggle(); }} style={[s.segment, active && s.segmentActive]}>
+    <MotionPressable accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ selected: active }} onPress={active ? undefined : onToggle} style={[s.segment, active && s.segmentActive]}>
       <Text maxFontSizeMultiplier={1.4} style={[s.segmentText, active && s.segmentTextActive]} numberOfLines={1}>{label}</Text>
-    </Pressable>
+    </MotionPressable>
   );
   return (
     <View style={s.header}>
@@ -54,21 +54,21 @@ export const WorkoutActions: React.FC<WorkoutActionsProps> = (props) => {
     <View style={s.actions}>
       <View style={s.row}>
         {primary !== null && (
-          <Pressable accessibilityRole="button" accessibilityLabel={primary === 'pause' ? 'Pause workout' : 'Resume workout'} accessibilityState={{ disabled: busy }} disabled={busy} onPress={primaryPress} style={({ pressed }) => [pressed && s.pressed, s.pill, s.primary, { minHeight }, busy && s.disabled]}>
+          <MotionPressable accessibilityRole="button" accessibilityLabel={primary === 'pause' ? 'Pause workout' : 'Resume workout'} accessibilityState={{ disabled: busy }} disabled={busy} onPress={primaryPress} style={({ pressed }) => [pressed && s.pressed, s.pill, s.primary, { minHeight }, busy && s.disabled]}>
             {primary === 'pause' && <View style={s.bars}><View style={s.bar} /><View style={s.bar} /></View>}
             <Text style={s.pillText} adjustsFontSizeToFit numberOfLines={1}>{primaryLabel}</Text>
-          </Pressable>
+          </MotionPressable>
         )}
         {showFinish && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Finish workout" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onFinish} style={({ pressed }) => [pressed && s.pressed, s.pill, s.finish, { minHeight }, busy && s.disabled]}>
+          <MotionPressable accessibilityRole="button" accessibilityLabel="Finish workout" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onFinish} style={({ pressed }) => [pressed && s.pressed, s.pill, s.finish, { minHeight }, busy && s.disabled]}>
             <Text style={s.pillText} adjustsFontSizeToFit numberOfLines={1}>{finishLabel}</Text>
-          </Pressable>
+          </MotionPressable>
         )}
       </View>
       {showDiscard && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onDiscard} style={({ pressed }) => [pressed && s.pressed, s.discard, busy && s.disabled]}>
+        <MotionPressable accessibilityRole="button" accessibilityLabel="Discard recording" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onDiscard} style={({ pressed }) => [pressed && s.pressed, s.discard, busy && s.disabled]}>
           <Text style={s.discardText}>Discard recording</Text>
-        </Pressable>
+        </MotionPressable>
       )}
     </View>
   );

@@ -1,3 +1,5 @@
+import { haptic } from '@/services/haptics';
+import { Reveal } from '@/design/Motion';
 import { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -63,10 +65,10 @@ export function MapWorkout({ mode, metrics, units, timerOnly, operation, segment
       <View style={[styles.top, { paddingTop: insets.top + (compact ? 0 : 8), paddingHorizontal: gutter }]}
         onLayout={event => setTop(event.nativeEvent.layout.height)}>
         <WorkoutHeader title={title} status={status} quality={quality} paused={paused}
-          expanded={expanded} timerOnly={timerOnly} onToggle={() => setExpanded(value => !value)} />
+          expanded={expanded} timerOnly={timerOnly} onToggle={() => { haptic('selection'); setExpanded(value => !value); }} />
       </View>
       {!stats && <View pointerEvents="none" style={{ flexGrow: 1, minHeight: mapSpace, backgroundColor: 'rgba(252,250,246,0.09)' }} />}
-      <View style={[styles.panel, stats && styles.stats, { paddingHorizontal: gutter, marginBottom: expanded ? insets.bottom + 28 : 0 }]}
+      <Reveal replayKey={stats ? 1 : 0} style={[styles.panel, stats && styles.stats, { paddingHorizontal: gutter, marginBottom: expanded ? insets.bottom + 28 : 0 }]}
         testID={stats ? 'fullscreen-workout-metrics' : undefined}
         onLayout={event => { if (!stats) setBottom(event.nativeEvent.layout.height); }}>
         {!stats && <View pointerEvents="none" style={styles.fade} />}
@@ -92,7 +94,7 @@ export function MapWorkout({ mode, metrics, units, timerOnly, operation, segment
             showDiscard={metrics.recordingState !== 'recording'} busy={operation !== null}
             onPause={onPause} onResume={onResume} onFinish={onFinish} onDiscard={onDiscard} />
         </View>
-      </View>
+      </Reveal>
     </View>
   );
 }

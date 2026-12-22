@@ -1,3 +1,4 @@
+import { useMotionEnabled } from '@/design/Motion';
 import TodayWorkoutCard from './TodayWorkoutCard';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, useIsFocused } from 'expo-router';
@@ -179,7 +180,8 @@ export function RunHome() {
   }
 
   const closeTextChat = () => setChatOwner(null);
-  const chat = textChatOpen && <Modal visible animationType="none" onRequestClose={closeTextChat}>
+  const motion = useMotionEnabled();
+  const chat = textChatOpen && <Modal visible animationType={motion ? 'slide' : 'none'} onRequestClose={closeTextChat}>
     <SafeAreaView style={styles.fill}>
       <View style={styles.chatHeader}><Button label="Back to Home" tone="quiet" onPress={closeTextChat} /></View>
       <ChatScreen />

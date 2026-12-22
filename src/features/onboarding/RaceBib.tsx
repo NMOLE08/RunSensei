@@ -1,5 +1,6 @@
+import { MotionPressable, Reveal } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import type { AssessmentGoal as Goal } from '@/domain/assessment/types';
 export type { Goal };
@@ -79,6 +80,7 @@ export function RaceBib({ goal, subtitle }: { goal: Goal; subtitle?: string }) {
       <Text style={styles.brand} numberOfLines={1}>
         TORTO
       </Text>
+      <Reveal replayKey={goal}>
       <Text
         style={[styles.distance, compact && { fontSize: 46, lineHeight: 50 }]}
         numberOfLines={1}
@@ -86,6 +88,7 @@ export function RaceBib({ goal, subtitle }: { goal: Goal; subtitle?: string }) {
       >
         {meta.distance}
       </Text>
+      </Reveal>
 
       <View style={styles.divider}>
         <View style={[styles.notch, styles.notchLeft]} />
@@ -124,7 +127,7 @@ function GoalTile({
   wide?: boolean;
 }) {
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="radio"
       accessibilityLabel={option.label}
       accessibilityState={{ checked: selected }}
@@ -140,7 +143,7 @@ function GoalTile({
       <View style={[styles.radio, selected && styles.radioActive]}>
         {selected ? <View style={styles.tick} /> : null}
       </View>
-    </Pressable>
+    </MotionPressable>
   );
 }
 

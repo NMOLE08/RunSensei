@@ -1,3 +1,4 @@
+import { Reveal, useMotionEnabled } from '@/design/Motion';
 import type { ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,9 +17,10 @@ export function WelcomeSheet({
   onProfile: () => void;
   onExitPreview?: () => void;
 }) {
+  const motion = useMotionEnabled();
   return (
     <Modal
-      animationType="fade"
+      animationType={motion ? 'fade' : 'none'}
       onRequestClose={onExitPreview ?? onHome}
       presentationStyle="overFullScreen"
       statusBarTranslucent
@@ -31,7 +33,7 @@ export function WelcomeSheet({
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
         >
-          <View accessibilityViewIsModal onAccessibilityEscape={onExitPreview ?? onHome} style={styles.dialog}>
+          <Reveal variant="dialog" accessibilityViewIsModal onAccessibilityEscape={onExitPreview ?? onHome} style={styles.dialog}>
             <View style={styles.hero}>
               <View pointerEvents="none" style={styles.glowTop} />
               <View pointerEvents="none" style={styles.glowBottom} />
@@ -62,7 +64,7 @@ export function WelcomeSheet({
               <Button label="Add training details" onPress={onProfile} tone="quiet" />
               {onExitPreview && <ExitPreviewButton onPress={onExitPreview} />}
             </View>
-          </View>
+          </Reveal>
         </ScrollView>
       </SafeAreaView>
     </Modal>

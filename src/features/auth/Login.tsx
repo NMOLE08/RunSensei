@@ -1,7 +1,7 @@
+import { MotionPressable, Reveal } from '@/design/Motion';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -27,7 +27,7 @@ export default function Login({ busy, message, onPress }: LoginProps) {
         alwaysBounceVertical={false}
       >
         <View style={styles.page}>
-          <View style={styles.hero}>
+          <Reveal style={styles.hero}>
             <TrackMark />
 
             <Text
@@ -40,10 +40,10 @@ export default function Login({ busy, message, onPress }: LoginProps) {
             <Text dynamicTypeRamp="body" style={styles.subtitle}>
               Sign in to save your runs and track your progress.
             </Text>
-          </View>
+          </Reveal>
 
-          <View style={styles.actions}>
-            <Pressable
+          <Reveal delay={65} style={styles.actions}>
+            <MotionPressable
               accessibilityRole="button"
               accessibilityLabel={busy ? 'Signing in…' : 'Continue with Google'}
               accessibilityState={{ busy, disabled: busy }}
@@ -67,7 +67,7 @@ export default function Login({ busy, message, onPress }: LoginProps) {
                   {busy ? 'Signing in…' : 'Continue with Google'}
                 </Text>
               </View>
-            </Pressable>
+            </MotionPressable>
 
             {message ? (
               <Text
@@ -83,7 +83,7 @@ export default function Login({ busy, message, onPress }: LoginProps) {
             <Text dynamicTypeRamp="footnote" style={styles.privacy}>
               Your Google password stays with Google.
             </Text>
-          </View>
+          </Reveal>
         </View>
       </ScrollView>
     </SafeAreaView>

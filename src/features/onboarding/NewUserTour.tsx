@@ -1,8 +1,9 @@
+import { MotionPressable, Reveal, useMotionEnabled } from '@/design/Motion';
 import { StatusBar } from 'expo-status-bar';
 import { router, usePathname } from 'expo-router';
 import { getItemAsync, setItemAsync } from 'expo-secure-store';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { trackEvent } from '@/services/telemetry/events';
 import { AppText } from './JourneyKit';
@@ -44,6 +45,7 @@ export async function queueNewUserTour(ownerId: string) {
 }
 
 export function NewUserTour({ ownerId }: { ownerId: string }) {
+  const motion = useMotionEnabled();
   const pathname = usePathname();
   const [pending, setPending] = useState(false);
   const [selectedStep, setSelectedStep] = useState<number | null>(null);
@@ -80,7 +82,7 @@ export function NewUserTour({ ownerId }: { ownerId: string }) {
   if (index === null) return null;
 
   return (
-    <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={() => finish('skipped')}>
+    <Modal transparent animationType={motion ? 'fade' : 'none'} statusBarTranslucent onRequestClose={() => finish('skipped')}>
       <TourPanel index={index} goTo={goTo} finish={finish} />
     </Modal>
   );
@@ -115,7 +117,7 @@ function TourPanel({
       ]}
     >
       {preview && <StatusBar style="dark" />}
-      <View style={styles.panel} accessibilityViewIsModal>
+      <Reveal replayKey={index} style={styles.panel} accessibilityViewIsModal>
         <ScrollView bounces={false} contentContainerStyle={styles.content}>
           <AppText variant="meta" style={styles.eyebrow}>
             {step.title} · {index + 1} OF {steps.length}
@@ -126,7 +128,7 @@ function TourPanel({
           <AppText style={styles.copy}>{step.copy}</AppText>
           <View style={styles.sections}>
             {steps.map((item, position) => (
-              <Pressable
+              <MotionPressable
                 key={item.path}
                 accessibilityRole="button"
                 accessibilityState={{ selected: position === index }}
@@ -136,23 +138,23 @@ function TourPanel({
                 <AppText style={[styles.sectionText, position === index && styles.selectedSectionText]}>
                   {item.title}
                 </AppText>
-              </Pressable>
+              </MotionPressable>
             ))}
           </View>
           <View style={styles.actions}>
-            <Pressable accessibilityRole="button" onPress={() => finish('skipped')} style={styles.skip}>
+            <MotionPressable accessibilityRole="button" onPress={() => finish('skipped')} style={styles.skip}>
               <AppText style={styles.actionText}>{preview ? 'Exit preview' : 'Skip tour'}</AppText>
-            </Pressable>
-            <Pressable
+            </MotionPressable>
+            <MotionPressable
               accessibilityRole="button"
               onPress={() => (last ? finish('completed') : goTo(index + 1))}
               style={styles.next}
             >
               <AppText style={styles.nextText}>{last ? 'Done' : 'Next →'}</AppText>
-            </Pressable>
+            </MotionPressable>
           </View>
         </ScrollView>
-      </View>
+      </Reveal>
     </View>
   );
 }

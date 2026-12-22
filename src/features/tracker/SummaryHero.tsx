@@ -1,3 +1,4 @@
+import { Reveal } from '@/design/Motion';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -34,7 +35,7 @@ export function SummaryHero({ mode, date, distance, unit, coach, milestone, acti
         </View>
       </View>
 
-      <View style={s.panel}>
+      <Reveal delay={70} style={s.panel}>
         <View style={s.row}>
           <View style={s.col}>
             <Text style={s.label}>Active time</Text>
@@ -58,7 +59,7 @@ export function SummaryHero({ mode, date, distance, unit, coach, milestone, acti
             <Text style={s.small} adjustsFontSizeToFit numberOfLines={1}>{paused}</Text>
           </View>
         </View>
-      </View>
+      </Reveal>
     </>
   );
 }

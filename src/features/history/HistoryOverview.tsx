@@ -1,5 +1,6 @@
+import { MotionPressable, Reveal, SegmentIndicator } from '@/design/Motion';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 export type Filter = 'all' | 'run' | 'walk';
 
@@ -68,7 +69,7 @@ export function HistoryOverview({
             const last = i === days.length - 1;
             const isSelected = selectedIndex === i;
             return (
-              <Pressable
+              <MotionPressable
                 key={`${d.day}-${i}`}
                 onPress={() => setSelectedIndex((current) => (current === i ? null : i))}
                 accessibilityRole="button"
@@ -77,7 +78,7 @@ export function HistoryOverview({
                 style={styles.col}
               >
                 <View style={[styles.track, isSelected && styles.trackSelected]}>
-                  {fill > 0 ? <View style={[styles.fill, { height: fill }]} /> : null}
+                  {fill > 0 ? <Reveal variant="bar" delay={i * 22} style={[styles.fill, { height: fill }]} /> : null}
                 </View>
                 <Text
                   style={[
@@ -88,7 +89,7 @@ export function HistoryOverview({
                 >
                   {d.day.toUpperCase()}
                 </Text>
-              </Pressable>
+              </MotionPressable>
             );
           })}
         </View>
@@ -96,24 +97,24 @@ export function HistoryOverview({
 
       <Text style={styles.heading}>Activities</Text>
       <View style={styles.segments} accessibilityRole="tablist">
+        <SegmentIndicator count={OPTIONS.length} index={OPTIONS.findIndex(item => item.value === filter)} style={styles.segmentOn} />
         {OPTIONS.map((option) => {
           const selected = filter === option.value;
           return (
-            <Pressable
+            <MotionPressable
               key={option.value}
               onPress={() => onFilter(option.value)}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               style={({ pressed }) => [
                 styles.segment,
-                selected && styles.segmentOn,
                 pressed && styles.segmentPressed,
               ]}
             >
               <Text style={[styles.segText, selected && styles.segTextOn]}>
                 {option.label}
               </Text>
-            </Pressable>
+            </MotionPressable>
           );
         })}
       </View>

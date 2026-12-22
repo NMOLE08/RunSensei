@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, Vibration } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { getItemAsync, setItemAsync } from 'expo-secure-store';
 
@@ -34,7 +34,7 @@ export async function setHapticsEnabled(enabled: boolean) {
   try {
     await setItemAsync(key, enabled ? 'on' : 'off');
     publish({ enabled, status: 'ready' });
-    if (enabled) haptic('selection');
+    if (enabled) haptic(Platform.OS === 'android' ? 'success' : 'selection');
   } catch {
     publish({ enabled: previous, status: 'ready', error: 'Couldn’t save your haptics preference.' });
   }
@@ -52,19 +52,14 @@ export function useHapticsPreference() {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-// Use feedback tied to a view on Android, so the system touch feedback setting wins.
+// Android view feedback can silently decline a tick. Request one short motor
+// pulse directly instead, with a distinct two-pulse confirmation on success.
+const androidPulses = { selection: 24, pause: 32, start: 45, success: [0, 32, 70, 45] };
+
 async function play(cue: Cue) {
   if (Platform.OS === 'android') {
-    const effects = Haptics.AndroidHaptics;
-    const api = Number(Platform.Version);
-    const tick = api >= 34 ? effects.Segment_Tick : effects.Clock_Tick;
-    const cues = {
-      selection: tick,
-      pause: api >= 30 ? effects.Gesture_End : tick,
-      start: api >= 30 ? effects.Gesture_Start : effects.Context_Click,
-      success: api >= 30 ? effects.Confirm : effects.Long_Press,
-    };
-    return Haptics.performAndroidHapticsAsync(cues[cue]);
+    Vibration.vibrate(androidPulses[cue]);
+    return;
   }
   if (Platform.OS !== 'ios') return;
   if (cue === 'selection') return Haptics.selectionAsync();

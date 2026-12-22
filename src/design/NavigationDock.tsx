@@ -1,4 +1,5 @@
-import React from 'react';
+import { SelectionPulse } from './Motion';
+import { usePathname } from 'expo-router';
 import { Image } from 'react-native';
 
 const icons = {
@@ -16,7 +17,7 @@ export const dockOptions = {
     height: 68,
     borderTopWidth: 0,
     shadowColor: '#B83B08',
-    shadowOffset: {width: 0, height: 2},
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 4,
@@ -37,17 +38,29 @@ export const dockOptions = {
   },
 } as const;
 
+// The tab bar keeps focused and unfocused artwork mounted at the same time.
+function DockPulse({ name, children }: { name: keyof typeof icons; children: React.ReactNode }) {
+  const path = usePathname();
+  return <SelectionPulse active={path === (name === 'home' ? '/' : '/' + name)}>{children}</SelectionPulse>;
+}
+
 export function dockIcon(name: 'home' | 'tracker' | 'plan' | 'history') {
-  return ({ focused }: { focused: boolean }) => {
+  return function TabIcon({ focused }: { focused: boolean }) {
     const icon = icons[name][focused ? 1 : 0];
     return (
-      <Image
-        source={icon}
-        style={{ width: 24, height: 24, tintColor: focused ? dockOptions.tabBarActiveTintColor : dockOptions.tabBarInactiveTintColor }}
-        accessible={false}
-        importantForAccessibility="no"
-        accessibilityElementsHidden={true}
-      />
+      <DockPulse name={name}>
+        <Image
+          source={icon}
+          style={{
+            width: 24,
+            height: 24,
+            tintColor: focused ? dockOptions.tabBarActiveTintColor : dockOptions.tabBarInactiveTintColor,
+          }}
+          accessible={false}
+          importantForAccessibility="no"
+          accessibilityElementsHidden={true}
+        />
+      </DockPulse>
     );
   };
 }

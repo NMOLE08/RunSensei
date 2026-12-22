@@ -1,6 +1,7 @@
+import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Mark } from './JourneyKit';
 
 type Value = 'finish' | 'improve_performance';
@@ -53,7 +54,7 @@ function Card({
 }) {
   const checked = selected === value;
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="radio"
       accessibilityState={{ checked, selected: checked }}
       accessibilityLabel={title}
@@ -67,7 +68,7 @@ function Card({
       </View>
       <Text style={[styles.title, checked && styles.titleActive]}>{title}</Text>
       <Text style={styles.detail}>{detail}</Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 

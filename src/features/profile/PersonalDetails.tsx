@@ -1,5 +1,6 @@
+import { MotionPressable } from '@/design/Motion';
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 export type Details = { name: string; email: string; phone: string; dob: string };
 
@@ -26,7 +27,7 @@ export function PersonalDetails({ details, editing, busy, onChange, onCalendar, 
     <View>
       <View style={s.header}>
         <Text style={s.title} accessibilityRole="header">Personal details</Text>
-        <Pressable
+        <MotionPressable
           onPress={editing ? onCancel : onEdit}
           disabled={busy}
           hitSlop={8}
@@ -36,7 +37,7 @@ export function PersonalDetails({ details, editing, busy, onChange, onCalendar, 
           accessibilityState={{ disabled: busy }}
         >
           <Text style={s.pillText}>{editing ? 'Cancel' : 'Edit'}</Text>
-        </Pressable>
+        </MotionPressable>
       </View>
 
       <View style={s.panel}>
@@ -86,7 +87,7 @@ export function PersonalDetails({ details, editing, busy, onChange, onCalendar, 
                   autoComplete="birthdate-full"
                   style={[s.input, s.dobInput, focused === 'dob' && s.inputFocused]}
                 />
-                <Pressable
+                <MotionPressable
                   onPress={onCalendar}
                   disabled={busy}
                   hitSlop={4}
@@ -96,7 +97,7 @@ export function PersonalDetails({ details, editing, busy, onChange, onCalendar, 
                   accessibilityState={{ disabled: busy }}
                 >
                   <Text style={s.chooseText}>Choose</Text>
-                </Pressable>
+                </MotionPressable>
               </View>
             </View>
           </>
@@ -122,7 +123,7 @@ export function PersonalDetails({ details, editing, busy, onChange, onCalendar, 
       )}
 
       {editing && (
-        <Pressable
+        <MotionPressable
           onPress={onSave}
           disabled={busy}
           style={[s.save, busy && s.saveBusy]}
@@ -131,7 +132,7 @@ export function PersonalDetails({ details, editing, busy, onChange, onCalendar, 
           accessibilityState={{ disabled: busy }}
         >
           <Text style={s.saveText}>{busy ? 'Saving…' : 'Save changes'}</Text>
-        </Pressable>
+        </MotionPressable>
       )}
 
       <Text style={s.footnote}>Your phone number and date of birth stay on this device.</Text>

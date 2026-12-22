@@ -1,9 +1,9 @@
+import { MotionPressable, Reveal } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -179,7 +179,7 @@ export default function TodayWorkoutCard({ owner }: { owner: string }) {
   const buttonLabel = state.data?.sessionId ? 'Start workout' : 'View plan';
 
   return (
-    <View style={styles.card}>
+    <Reveal style={styles.card}>
       <View style={styles.left}>
         <Text style={styles.eyebrow}>Today’s workout</Text>
         {isInitialLoading ? (
@@ -205,7 +205,7 @@ export default function TodayWorkoutCard({ owner }: { owner: string }) {
           <ActivityIndicator color="#FFFFFF" size="small" />
         </View>
       ) : state.error ? (
-        <Pressable
+        <MotionPressable
           accessibilityRole="button"
           accessibilityLabel="Retry loading today's workout"
           onPress={() => {
@@ -215,9 +215,9 @@ export default function TodayWorkoutCard({ owner }: { owner: string }) {
           style={({ pressed }) => [styles.capsule, pressed && styles.capsulePressed]}
         >
           <Text style={styles.capsuleText}>Retry</Text>
-        </Pressable>
+        </MotionPressable>
       ) : (
-        <Pressable
+        <MotionPressable
           accessibilityRole="button"
           accessibilityLabel={buttonLabel}
           accessibilityHint={
@@ -230,9 +230,9 @@ export default function TodayWorkoutCard({ owner }: { owner: string }) {
           style={({ pressed }) => [styles.capsule, pressed && styles.capsulePressed]}
         >
           <Text style={styles.capsuleText}>{buttonLabel}</Text>
-        </Pressable>
+        </MotionPressable>
       )}
-    </View>
+    </Reveal>
   );
 }
 

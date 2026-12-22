@@ -1,4 +1,4 @@
-jest.mock('react-native', () => ({ Platform: { OS: 'ios', Version: 34 }, AppState: { currentState: 'active' } }));
+jest.mock('react-native', () => ({ Platform: { OS: 'ios' }, Vibration: { vibrate: jest.fn() }, AppState: { currentState: 'active' } }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn() }));
 jest.mock('expo-haptics', () => ({
   selectionAsync: jest.fn(),
@@ -7,13 +7,6 @@ jest.mock('expo-haptics', () => ({
   performAndroidHapticsAsync: jest.fn(),
   NotificationFeedbackType: { Success: 'success' },
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
-  AndroidHaptics: {
-    Segment_Tick: 'tick',
-    Clock_Tick: 'clock',
-    Gesture_Start: 'start',
-    Gesture_End: 'pause',
-    Confirm: 'confirm',
-  },
 }));
 
 async function setup(saved: string | null = null) {
@@ -40,23 +33,29 @@ it('coalesces rapid selections without suppressing workout confirmations', async
   expect(native.notificationAsync).toHaveBeenCalledWith('success');
 });
 
-it('uses Android view feedback supported by the OS version', async () => {
+it('requests direct Android pulses even when view feedback would silently do nothing', async () => {
   const { haptic, native, device } = await setup();
   device.Platform.OS = 'android';
+  haptic('selection');
   haptic('selection');
   haptic('start');
   haptic('pause');
   haptic('success');
-  device.Platform.Version = 29;
-  haptic('pause');
-  expect(native.performAndroidHapticsAsync.mock.calls).toEqual([
-    ['tick'],
-    ['start'],
-    ['pause'],
-    ['confirm'],
-    ['clock'],
-  ]);
-  expect(native.impactAsync).not.toHaveBeenCalled();
+  expect(device.Vibration.vibrate.mock.calls).toEqual([[24], [45], [32], [[0, 32, 70, 45]]]);
+  expect(native.performAndroidHapticsAsync).not.toHaveBeenCalled();
+});
+
+it('confirms enabling Android haptics with two taps and stays quiet when disabled or inactive', async () => {
+  const { haptic, device, setHapticsEnabled } = await setup('off');
+  device.Platform.OS = 'android';
+  haptic('start');
+  await setHapticsEnabled(true);
+  device.AppState.currentState = 'background';
+  haptic('start');
+  device.AppState.currentState = 'active';
+  await setHapticsEnabled(false);
+  haptic('success');
+  expect(device.Vibration.vibrate.mock.calls).toEqual([[[0, 32, 70, 45]]]);
 });
 
 it('respects the saved preference, and writes changes independently from audio', async () => {

@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { MotionPressable, Reveal } from '@/design/Motion';
+import { useEffect, useRef } from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
-  AccessibilityInfo,
-  Animated,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -57,39 +55,6 @@ export function JourneyFrame({
 }: Props) {
   const { height, fontScale } = useWindowDimensions();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const [rise] = useState(() => new Animated.Value(1));
-  const [reduceMotion, setReduceMotion] = useState(true);
-
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((on) => {
-        if (alive) setReduceMotion(on);
-      })
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      rise.stopAnimation();
-      rise.setValue(1);
-      return;
-    }
-    rise.setValue(0);
-    const animation = Animated.timing(rise, {
-      toValue: 1,
-      duration: 220,
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [position, reduceMotion, rise]);
-
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [position]);
@@ -106,7 +71,7 @@ export function JourneyFrame({
       <View style={styles.column}>
         <View style={[styles.progressRow, compact && { minHeight: 44, paddingVertical: 3 }]}>
           {onBack ? (
-            <Pressable
+            <MotionPressable
               onPress={onBack}
               disabled={busy}
               accessibilityState={{ disabled: busy }}
@@ -116,7 +81,7 @@ export function JourneyFrame({
               style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
             >
               <View style={styles.chevron} />
-            </Pressable>
+            </MotionPressable>
           ) : null}
           <View
             style={styles.track}
@@ -134,22 +99,7 @@ export function JourneyFrame({
           {onExitPreview && <ExitPreviewButton onPress={onExitPreview} />}
         </View>
 
-        <Animated.View
-          style={[
-            styles.animated,
-            {
-              opacity: rise.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1] }),
-              transform: [
-                {
-                  translateY: rise.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [12, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
+        <Reveal style={styles.animated} replayKey={position}>
           <ScrollView
             ref={scrollRef}
             style={styles.scroll}
@@ -186,7 +136,7 @@ export function JourneyFrame({
               </View>
             ) : null}
           </ScrollView>
-        </Animated.View>
+        </Reveal>
 
         {onContinue && !cramped ? (
           <View style={[styles.footer, compact && { paddingVertical: 6 }]}>

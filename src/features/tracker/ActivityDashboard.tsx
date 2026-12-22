@@ -1,8 +1,8 @@
+import { MotionPressable, Reveal, SegmentIndicator } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import * as React from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -160,10 +160,11 @@ export function ActivityDashboard({
             accessibilityRole="radiogroup"
             accessibilityLabel="Activity type"
           >
+            <SegmentIndicator count={MODE_OPTIONS.length} index={mode === 'run' ? 0 : 1} style={styles.segmentSelected} />
             {MODE_OPTIONS.map((option) => {
               const selected = mode === option.value;
               return (
-                <Pressable
+                <MotionPressable
                   key={option.value}
                   disabled={starting}
                   onPress={() => { if (!selected) haptic('selection'); onModeChange(option.value); }}
@@ -175,7 +176,6 @@ export function ActivityDashboard({
                   }}
                   style={({ pressed }) => [
                     styles.segment,
-                    selected && styles.segmentSelected,
                     pressed &&
                       !starting &&
                       (selected
@@ -200,12 +200,12 @@ export function ActivityDashboard({
                   >
                     {option.label}
                   </Text>
-                </Pressable>
+                </MotionPressable>
               );
             })}
           </View>
 
-          <Pressable
+          <MotionPressable
             disabled={starting}
             onPress={onStart}
             accessibilityRole="button"
@@ -226,7 +226,7 @@ export function ActivityDashboard({
               )}
             </View>
             <Text style={styles.startButtonText}>{starting ? 'Finding GPS…' : startText}</Text>
-          </Pressable>
+          </MotionPressable>
 
           <Text
             style={[styles.gpsNote, starting && styles.gpsNoteBusy]}
@@ -293,7 +293,7 @@ export function ActivityDashboard({
               <Text style={styles.stateMessage}>
                 You can still start a run or walk.
               </Text>
-              <Pressable
+              <MotionPressable
                 onPress={onRetry}
                 accessibilityRole="button"
                 accessibilityLabel="Retry loading recent activity"
@@ -303,7 +303,7 @@ export function ActivityDashboard({
                 ]}
               >
                 <Text style={styles.retryButtonText}>Retry</Text>
-              </Pressable>
+              </MotionPressable>
             </View>
           </View>
         ) : (
@@ -365,7 +365,7 @@ export function ActivityDashboard({
                     >
                       <View style={styles.barTrack}>
                         {fillHeight > 0 ? (
-                          <View
+                          <Reveal variant="bar" delay={index * 22}
                             style={[styles.barFill, { height: fillHeight }]}
                           />
                         ) : null}
@@ -524,7 +524,6 @@ const styles = StyleSheet.create({
   },
   startButtonPressed: {
     backgroundColor: COLORS.accentPressed,
-    transform: [{ scale: 0.985 }],
     shadowOpacity: 0.12,
   },
   startButtonBusy: {

@@ -1,5 +1,6 @@
+import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 type Value = 0 | 1 | 2 | 3 | 4 | '5_plus' | 'variable';
 type KeyProps = {
@@ -24,7 +25,7 @@ const KEYS = [
 function Key({ value, label, selected, onSelect, wrap, wide, children }: KeyProps) {
   const active = selected === value;
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ checked: active }}
@@ -38,7 +39,7 @@ function Key({ value, label, selected, onSelect, wrap, wide, children }: KeyProp
       ]}
     >
       <Text style={[styles.keyText, wide && styles.variableText, active && styles.activeText]}>{children}</Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -109,7 +110,7 @@ const styles = StyleSheet.create({
   keyWrap: { flexBasis: '31%' },
   wide: { flexBasis: '100%' },
   active: { backgroundColor: '#C44209', borderColor: '#C44209', shadowOpacity: 0, elevation: 0 },
-  pressed: { backgroundColor: '#FFF0E3', borderColor: '#C44209', transform: [{ scale: 0.98 }] },
+  pressed: { backgroundColor: '#FFF0E3', borderColor: '#C44209' },
   keyText: { color: '#211F1C', fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center' },
   variableText: { color: '#68615B' },
   activeText: { color: '#FFFFFF' },

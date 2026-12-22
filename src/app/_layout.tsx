@@ -1,4 +1,5 @@
 import { loadHaptics } from '@/services/haptics';
+import { MotionEnabled, useSystemMotion } from '@/design/Motion';
 import * as Sentry from '@sentry/react-native';
 import { sentryEnabled } from '@/services/telemetry/initialize';
 import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
@@ -17,6 +18,7 @@ import { colors, fontFamily, glass } from '@/design/tokens';
 import '@/application/backgroundGpsTask';
 
 function RootLayout() {
+  const motion = useSystemMotion();
   useEffect(() => {
     void loadHaptics();
     if (channel === 'tester') console.info('Torto tester update', isEmbeddedLaunch ? 'embedded' : updateId);
@@ -34,19 +36,20 @@ function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
+    <MotionEnabled.Provider value={motion}>
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <AuthProvider><ReminderLifecycle /><AuthBoundary><Stack screenOptions={{ contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerBackground: () => <View style={styles.header} />, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
+      <AuthProvider><ReminderLifecycle /><AuthBoundary><Stack screenOptions={{ animation: motion ? 'default' : 'none', contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerBackground: () => <View style={styles.header} />, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[sessionId]" options={{ title: 'Workout detail' }} />
         <Stack.Screen name="training/[sessionId]" options={{ title: 'Start workout' }} />
-        <Stack.Screen name="run" options={{ headerShown: false }} />
+        <Stack.Screen name="run" options={{ animation: motion ? 'fade_from_bottom' : 'none', headerShown: false }} />
         <Stack.Screen name="activity/[activityId]" options={{ headerShown: false }} />
         <Stack.Screen name="research-guided/[blockId]/[assignmentId]" options={{ title: 'Guided workout' }} />
         <Stack.Screen name="integrations/strava" options={{ title: 'Connected apps' }} />
         <Stack.Screen name="log/[sessionId]" options={{ title: 'Record activity' }} />
-        <Stack.Screen name="onboarding/[step]" options={{ headerShown: false, statusBarStyle: 'dark', contentStyle: {backgroundColor: '#FCFAF6'} }} />
-        <Stack.Screen name="replay-onboarding" options={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#FCFAF6' } }} />
+        <Stack.Screen name="onboarding/[step]" options={{ animation: motion ? 'fade' : 'none', headerShown: false, statusBarStyle: 'dark', contentStyle: {backgroundColor: '#FCFAF6'} }} />
+        <Stack.Screen name="replay-onboarding" options={{ animation: motion ? 'slide_from_bottom' : 'none', headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#FCFAF6' } }} />
         <Stack.Screen name="settings" options={{ ...accountHeader, title: 'Settings' }} />
         <Stack.Screen name="auth" options={{ headerShown: false, statusBarStyle: 'dark' }} />
         <Stack.Screen name="profile" options={{ ...accountHeader, title: 'Profile' }} />
@@ -57,6 +60,7 @@ function RootLayout() {
       </Stack></AuthBoundary></AuthProvider>
       <AppUpdatePrompt />
     </SafeAreaProvider>
+    </MotionEnabled.Provider>
   );
 }
 

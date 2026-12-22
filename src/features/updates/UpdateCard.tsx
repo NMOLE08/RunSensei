@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MotionPressable, Reveal } from '@/design/Motion';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const FAILURE = 'Torto couldn’t restart. Try again, or close and reopen Torto to finish updating.';
 
@@ -9,7 +10,7 @@ export function UpdateCard({ restarting, failed, onRestart, onLater }: { restart
   const actionLabel = restarting ? 'Restarting Torto' : failed ? 'Try restarting Torto' : 'Restart Torto now';
 
   return (
-    <View style={styles.card} accessibilityViewIsModal>
+    <Reveal variant="dialog" style={styles.card} accessibilityViewIsModal>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} bounces={false}>
         <View style={styles.mark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View style={styles.glow} />
@@ -24,7 +25,7 @@ export function UpdateCard({ restarting, failed, onRestart, onLater }: { restart
         >
           {body}
         </Text>
-        <Pressable
+        <MotionPressable
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
           accessibilityState={{ disabled: restarting, busy: restarting }}
@@ -33,8 +34,8 @@ export function UpdateCard({ restarting, failed, onRestart, onLater }: { restart
           style={({ pressed }) => [styles.primary, pressed && styles.pressed, restarting && styles.disabled]}
         >
           <Text style={styles.primaryText}>{action}</Text>
-        </Pressable>
-        <Pressable
+        </MotionPressable>
+        <MotionPressable
           accessibilityRole="button"
           accessibilityLabel="Later, update next time I open Torto"
           accessibilityState={{ disabled: restarting }}
@@ -43,9 +44,9 @@ export function UpdateCard({ restarting, failed, onRestart, onLater }: { restart
           style={({ pressed }) => [styles.later, pressed && styles.pressed, restarting && styles.disabled]}
         >
           <Text style={styles.laterText}>Later</Text>
-        </Pressable>
+        </MotionPressable>
       </ScrollView>
-    </View>
+    </Reveal>
   );
 }
 

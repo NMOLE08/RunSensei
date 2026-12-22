@@ -1,5 +1,6 @@
+import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 const COLORS = {
   page: '#FCFAF6',
@@ -45,7 +46,7 @@ export function DayGrid({
     const isSelected = chosen.has(index);
 
     return (
-      <Pressable
+      <MotionPressable
         key={index}
         accessibilityRole="checkbox"
         accessibilityLabel={fullName}
@@ -70,7 +71,7 @@ export function DayGrid({
             {isSelected ? '✓' : '+'}
           </Text>
         </View>
-      </Pressable>
+      </MotionPressable>
     );
   };
 
@@ -141,7 +142,7 @@ export function FrequencyCards({
         const isSelected = selected === option;
 
         return (
-          <Pressable
+          <MotionPressable
             key={option}
             accessibilityRole="radio"
             accessibilityLabel={`${option} days a week`}
@@ -167,7 +168,7 @@ export function FrequencyCards({
             <View style={[styles.radio, isSelected && styles.radioSelected]} accessible={false}>
               {isSelected ? <View style={styles.radioDot} /> : null}
             </View>
-          </Pressable>
+          </MotionPressable>
         );
       })}
     </View>
@@ -316,11 +317,9 @@ const styles = StyleSheet.create({
   },
   dayKeyPressed: {
     backgroundColor: COLORS.pressedSurface,
-    transform: [{ scale: 0.97 }],
   },
   dayKeySelectedPressed: {
     backgroundColor: COLORS.activePressed,
-    transform: [{ scale: 0.97 }],
   },
   dayName: {
     color: COLORS.ink,
@@ -398,11 +397,9 @@ const styles = StyleSheet.create({
   },
   frequencyCardPressed: {
     backgroundColor: COLORS.pressedSurface,
-    transform: [{ scale: 0.99 }],
   },
   frequencyCardSelectedPressed: {
     backgroundColor: COLORS.peachPressed,
-    transform: [{ scale: 0.99 }],
   },
   frequencyNumber: {
     width: 46,

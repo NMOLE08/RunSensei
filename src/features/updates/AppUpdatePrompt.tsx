@@ -1,3 +1,4 @@
+import { useMotionEnabled } from '@/design/Motion';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Modal, StyleSheet, View } from 'react-native';
 import { useSegments } from 'expo-router';
@@ -7,6 +8,7 @@ import { subscribeTracker } from '@/application/workoutTracker';
 import { UpdateCard } from './UpdateCard';
 
 export function AppUpdatePrompt() {
+  const motion = useMotionEnabled();
   const { isUpdatePending, isRestarting } = useUpdates();
   const [section] = useSegments();
   const insets = useSafeAreaInsets();
@@ -48,7 +50,7 @@ export function AppUpdatePrompt() {
   if (!canPrompt && restartState !== 'restarting') return null;
 
   return (
-    <Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={dismiss}>
+    <Modal transparent animationType={motion ? 'fade' : 'none'} statusBarTranslucent navigationBarTranslucent onRequestClose={dismiss}>
       <View style={[styles.backdrop, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
         <UpdateCard restarting={restarting} failed={restartState === 'failed'} onRestart={restart} onLater={dismiss} />
       </View>
