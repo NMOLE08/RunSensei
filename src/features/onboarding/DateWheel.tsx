@@ -209,6 +209,9 @@ export const DateWheel = memo(function DateWheel({ options, index, onChange, lab
             <Pressable key={option} accessible={false} onPress={() => goTo(row)} style={styles.row}>
               <Text
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                maxFontSizeMultiplier={1.3}
                 style={[
                   styles.rowText,
                   distance === 0 && styles.selectedText,
@@ -237,12 +240,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowText: {
-    color: '#68615B',
+    color: '#807B76',
     textAlign: 'center',
     includeFontPadding: false,
     fontVariant: ['tabular-nums'],
   },
-  selectedText: { color: '#211F1C', fontSize: 21, lineHeight: 26, fontWeight: '700' },
-  nearText: { color: '#4A443F', fontSize: 18, lineHeight: 24, fontWeight: '500', opacity: 0.55 },
-  farText: { color: '#68615B', fontSize: 15, lineHeight: 20, fontWeight: '500', opacity: 0.28 },
+  selectedText: {
+    color: '#211F1C',
+    fontSize: 27,
+    lineHeight: 32,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    opacity: 1,
+  },
+  nearText: { color: '#807B76', fontSize: 18, lineHeight: 23, fontWeight: '400', opacity: 0.82 },
+  farText: { color: '#8A837E', fontSize: 16, lineHeight: 20, fontWeight: '400', opacity: 0.4 },
 });

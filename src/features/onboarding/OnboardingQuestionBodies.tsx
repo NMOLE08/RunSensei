@@ -210,7 +210,7 @@ function Running({
         />
         <OnboardingDateInput
           error={fieldError('longest_session_date')}
-          accessibilityHint="Opens the calendar for the longest recent session."
+          accessibilityHint="Opens the date picker for the longest recent session."
           label="Date of that session"
           placeholder="Choose the session date"
           value={draft.longestSessionDate}
@@ -253,7 +253,7 @@ function Running({
         />
         {draft.currentTrainingStatus !== 'unknown' && draft.currentTrainingStatus !== 'first_time_runner' && (
           <OnboardingDateInput
-            accessibilityHint="Opens the calendar for the most recent run or walk-run."
+            accessibilityHint="Opens the date picker for the most recent run or walk-run."
             label="Last run or walk-run (optional)"
             placeholder="Choose a date"
             value={draft.lastRunningDate}
@@ -522,7 +522,7 @@ function Performance({ draft, update, part }: OnboardingQuestionBodyProps) {
         }}
       />
       <OnboardingDateInput
-        accessibilityHint="Opens the calendar for this performance."
+        accessibilityHint="Opens the date picker for this performance."
         label="Date"
         placeholder="Choose the performance date"
         value={draft.performanceDate}
@@ -654,7 +654,7 @@ function Goal({ draft, update, focus, part, fieldError = () => null }: Onboardin
         {draft.goalDateFixed && (
           <>
             <OnboardingDateInput
-              accessibilityHint="Opens the calendar for the saved event date."
+              accessibilityHint="Opens the date picker for the saved event date."
               label="Event date"
               placeholder="Choose an event date"
               value={draft.goalDate}
@@ -822,7 +822,7 @@ function Availability({ draft, update, focus, part }: OnboardingQuestionBodyProp
   return (
     <Card>
       <OnboardingDateInput
-        accessibilityHint="Opens a calendar to add an unavailable date."
+        accessibilityHint="Opens a date picker to add an unavailable date."
         label="Keep this date free"
         placeholder="Choose a date to add"
         value=""

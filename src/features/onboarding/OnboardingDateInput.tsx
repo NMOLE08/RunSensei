@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { displayDate } from './journeyPresentation';
 import { AppText } from './JourneyKit';
+import { DatePickerDialog } from './DatePickerDialog';
 
-import { dateAfterPickerEvent, dateFromDateOnly } from './dateOnly';
+import { dateFromDateOnly, formatLocalDateOnly } from './dateOnly';
 
 export function OnboardingDateInput({
   label,
@@ -22,9 +22,14 @@ export function OnboardingDateInput({
   error?: string | null;
 }) {
   const [open, setOpen] = useState(false);
-  const select = (event: DateTimePickerEvent, selected?: Date) => {
+  const [initialDate, setInitialDate] = useState<Date>(() => dateFromDateOnly(value));
+  const openPicker = () => {
+    setInitialDate(dateFromDateOnly(value));
+    setOpen(true);
+  };
+  const select = (date: Date) => {
     setOpen(false);
-    const next = dateAfterPickerEvent(value, event.type, selected);
+    const next = formatLocalDateOnly(date);
     if (next !== value) onChange(next);
   };
   return (
@@ -35,12 +40,13 @@ export function OnboardingDateInput({
       <Pressable
         accessibilityHint={
           error
-            ? `${accessibilityHint ?? 'Opens a calendar date picker.'} ${error}`
-            : (accessibilityHint ?? 'Opens a calendar date picker.')
+            ? `${accessibilityHint ?? 'Opens a scrolling date picker.'} ${error}`
+            : (accessibilityHint ?? 'Opens a scrolling date picker.')
         }
         accessibilityLabel={`${label}. ${displayDate(value) || placeholder}`}
         accessibilityRole="button"
-        onPress={() => setOpen(true)}
+        accessibilityState={{ expanded: open }}
+        onPress={openPicker}
         style={[styles.input, error && styles.inputError]}
       >
         <AppText style={[styles.value, !value && styles.placeholder]}>{displayDate(value) || placeholder}</AppText>
@@ -53,16 +59,7 @@ export function OnboardingDateInput({
           {error}
         </AppText>
       )}
-      {open && (
-        <DateTimePicker
-          display="default"
-          mode="date"
-          themeVariant="light"
-          accentColor="#C44209"
-          value={dateFromDateOnly(value)}
-          onChange={select}
-        />
-      )}
+      {open && <DatePickerDialog initialDate={initialDate} onCancel={() => setOpen(false)} onDone={select} />}
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { MotionPressable, Reveal, useMotionEnabled } from '@/design/Motion';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -14,6 +14,7 @@ import {
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Button, ExitPreviewButton } from './JourneyKit';
 import { onboardingProgressPercent } from './journeyProgress';
+import { DatePickerBackdropContext, supportsDatePickerBlur } from './datePickerBackdrop';
 
 type Props = PropsWithChildren<{
   title: string;
@@ -40,13 +41,7 @@ const BORDER = '#E9E2D9';
 const ACTIVE = '#C44209';
 const PEACH = '#FFF0E3';
 
-function ProgressFill({
-  target,
-  initialProgressPercent,
-}: {
-  target: number;
-  initialProgressPercent?: number;
-}) {
+function ProgressFill({ target, initialProgressPercent }: { target: number; initialProgressPercent?: number }) {
   const motionEnabled = useMotionEnabled();
   const width = useSharedValue(motionEnabled ? (initialProgressPercent ?? target) : target);
   useLayoutEffect(() => {
@@ -82,6 +77,7 @@ export function JourneyFrame({
   children,
 }: Props) {
   const { height, fontScale } = useWindowDimensions();
+  const [datePickerMounted, setDatePickerMounted] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -94,84 +90,97 @@ export function JourneyFrame({
   const errorInScroll = !!error && (!onContinue || inlineActions);
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={styles.column}>
-        <View style={[styles.progressRow, compact && { minHeight: 44, paddingVertical: 3 }]}>
-          {onBack ? (
-            <MotionPressable
-              onPress={onBack}
-              disabled={busy}
-              accessibilityState={{ disabled: busy }}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              hitSlop={8}
-              style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
-            >
-              <View style={styles.chevron} />
-            </MotionPressable>
-          ) : null}
-          <View
-            style={styles.track}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Onboarding progress"
-            accessibilityValue={{ min: 0, max: 100, now: Math.round(progressPercent) }}
-          >
-            <ProgressFill target={progressPercent} initialProgressPercent={initialProgressPercent} />
-          </View>
-          {onExitPreview && <ExitPreviewButton onPress={onExitPreview} />}
-        </View>
-
-        <Reveal style={styles.animated} replayKey={position}>
-          <ScrollView
-            ref={scrollRef}
-            style={styles.scroll}
-            contentContainerStyle={[styles.content, compact && { paddingTop: 3, paddingBottom: 8 }]}
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.headerRow}>
-              <View style={styles.headerText}>
-                {!compact && <Text style={styles.chapter}>{chapter}</Text>}
-                <Text style={[styles.title, compact && { fontSize: 28, lineHeight: 32 }]} accessibilityRole="header">
-                  {title}
-                </Text>
+    <DatePickerBackdropContext.Provider value={setDatePickerMounted}>
+      <View style={styles.root}>
+        <KeyboardAvoidingView
+          style={[
+            styles.root,
+            datePickerMounted && supportsDatePickerBlur ? { filter: [{ blur: 7 }] } : undefined,
+          ]}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={styles.column}>
+            <View style={[styles.progressRow, compact && { minHeight: 44, paddingVertical: 3 }]}>
+              {onBack ? (
+                <MotionPressable
+                  onPress={onBack}
+                  disabled={busy}
+                  accessibilityState={{ disabled: busy }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
+                >
+                  <View style={styles.chevron} />
+                </MotionPressable>
+              ) : null}
+              <View
+                style={styles.track}
+                accessibilityRole="progressbar"
+                accessibilityLabel="Onboarding progress"
+                accessibilityValue={{ min: 0, max: 100, now: Math.round(progressPercent) }}
+              >
+                <ProgressFill target={progressPercent} initialProgressPercent={initialProgressPercent} />
               </View>
-              {aside ? <View style={styles.aside}>{aside}</View> : null}
+              {onExitPreview && <ExitPreviewButton onPress={onExitPreview} />}
             </View>
 
-            <Text style={[styles.description, compact && { fontSize: 15, lineHeight: 20, marginTop: 6 }]}>
-              {description}
-            </Text>
+            <Reveal style={styles.animated} replayKey={position}>
+              <ScrollView
+                ref={scrollRef}
+                style={styles.scroll}
+                contentContainerStyle={[styles.content, compact && { paddingTop: 3, paddingBottom: 8 }]}
+                nestedScrollEnabled
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                <View style={styles.headerRow}>
+                  <View style={styles.headerText}>
+                    {!compact && <Text style={styles.chapter}>{chapter}</Text>}
+                    <Text
+                      style={[styles.title, compact && { fontSize: 28, lineHeight: 32 }]}
+                      accessibilityRole="header"
+                    >
+                      {title}
+                    </Text>
+                  </View>
+                  {aside ? <View style={styles.aside}>{aside}</View> : null}
+                </View>
 
-            <View style={[styles.body, compact && { gap: 10, marginTop: 10 }]}>{children}</View>
+                <Text style={[styles.description, compact && { fontSize: 15, lineHeight: 20, marginTop: 6 }]}>
+                  {description}
+                </Text>
 
-            {errorInScroll ? (
-              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                {error}
-              </Text>
-            ) : null}
+                <View style={[styles.body, compact && { gap: 10, marginTop: 10 }]}>{children}</View>
 
-            {cramped && onContinue ? (
-              <View style={styles.inlineAction}>
+                {errorInScroll ? (
+                  <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                    {error}
+                  </Text>
+                ) : null}
+
+                {cramped && onContinue ? (
+                  <View style={styles.inlineAction}>
+                    <Button label={continueLabel ?? 'Continue'} onPress={onContinue} disabled={continueDisabled} />
+                  </View>
+                ) : null}
+              </ScrollView>
+            </Reveal>
+
+            {onContinue && !cramped ? (
+              <View style={[styles.footer, compact && { paddingVertical: 6 }]}>
+                {error ? (
+                  <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                    {error}
+                  </Text>
+                ) : null}
                 <Button label={continueLabel ?? 'Continue'} onPress={onContinue} disabled={continueDisabled} />
               </View>
             ) : null}
-          </ScrollView>
-        </Reveal>
-
-        {onContinue && !cramped ? (
-          <View style={[styles.footer, compact && { paddingVertical: 6 }]}>
-            {error ? (
-              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                {error}
-              </Text>
-            ) : null}
-            <Button label={continueLabel ?? 'Continue'} onPress={onContinue} disabled={continueDisabled} />
           </View>
-        ) : null}
+        </KeyboardAvoidingView>
       </View>
-    </KeyboardAvoidingView>
+    </DatePickerBackdropContext.Provider>
   );
 }
 

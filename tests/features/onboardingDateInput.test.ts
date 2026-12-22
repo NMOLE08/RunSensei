@@ -1,15 +1,14 @@
-import { dateAfterPickerEvent, dateFromDateOnly, formatLocalDateOnly, isDateOnly } from '@/features/onboarding/dateOnly';
+import { dateFromClampedParts, dateFromDateOnly, formatLocalDateOnly, isDateOnly } from '@/features/onboarding/dateOnly';
 
 describe('onboarding date-only picker behavior', () => {
   it('formats a selected local calendar date without a UTC date shift', () => {
     const selected = new Date(2026, 10, 9, 0, 5, 0);
     expect(formatLocalDateOnly(selected)).toBe('2026-11-09');
-    expect(dateAfterPickerEvent('', 'set', selected)).toBe('2026-11-09');
   });
 
-  it('preserves the stored date when the native picker is cancelled', () => {
-    expect(dateAfterPickerEvent('2026-11-09', 'dismissed')).toBe('2026-11-09');
-    expect(dateAfterPickerEvent('2026-11-09', undefined, new Date(2026, 10, 10))).toBe('2026-11-09');
+  it('clamps day 31 in February to Feb 29 in 2028 and Feb 28 in 2027', () => {
+    expect(formatLocalDateOnly(dateFromClampedParts(2028, 1, 31))).toBe('2028-02-29');
+    expect(formatLocalDateOnly(dateFromClampedParts(2027, 1, 31))).toBe('2027-02-28');
   });
 
   it('uses date-only values when reopening the picker and does not coerce invalid strings', () => {

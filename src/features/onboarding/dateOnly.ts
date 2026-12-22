@@ -25,12 +25,6 @@ export function formatLocalDateOnly(value: Date): string {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 }
 
-/** Android sends `dismissed`; preserving the former value makes cancellation a no-op. */
-export function dateAfterPickerEvent(current: string, eventType: string | undefined, selected?: Date): string {
-  if (eventType !== 'set' || !selected) return current;
-  return formatLocalDateOnly(selected);
-}
-
 /** Keep the three shortcuts distinct even on Sundays. Never change a draft until a runner taps. */
 export function startDateOptions(now: Date) {
   const offset = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12);
