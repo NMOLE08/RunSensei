@@ -10,6 +10,17 @@ export function dateFromDateOnly(value: string, fallback = new Date()): Date {
   return Number.isNaN(date.getTime()) ? fallback : date;
 }
 
+/** Number of days in a local calendar month (monthIndex is 0-based). */
+export function daysInMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+/** Local-noon date for the given parts, clamping the day to the month (31 Jan -> 28/29 Feb). */
+export function dateFromClampedParts(year: number, monthIndex: number, day: number): Date {
+  const clampedDay = Math.min(Math.max(day, 1), daysInMonth(year, monthIndex));
+  return new Date(year, monthIndex, clampedDay, 12, 0, 0, 0);
+}
+
 export function formatLocalDateOnly(value: Date): string {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 }
