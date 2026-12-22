@@ -1070,3 +1070,23 @@ it('persists native speed and recovers a short delivery gap in a new workout', a
   expect(snapshot?.track.lastPoint?.speedMetersPerSecond).toBe(1);
   expect(mockMetricEdges.at(-1)?.cumulative_distance_meters).toBeCloseTo(11, 5);
 });
+
+it.each(['run', 'walk'] as const)('persists reconnection metres once and keeps gap evidence when finishing a %s', async mode => {
+  jest.useFakeTimers();
+  jest.setSystemTime(13000000);
+  await startTracker({ mode });
+  const started = await syncTrackerFromPersistence();
+  const sessionId = started!.session.id;
+  Object.assign(mockRows.get(sessionId)!, { metric_version: 11 });
+  jest.setSystemTime(13060000);
+  const fix = { coords: { latitude: 0, longitude: 100 / 6378137 * 180 / Math.PI, accuracy: 3 }, timestamp: Date.now() } as LocationObject;
+  expect(await persistLocationBatch([fix, fix])).toMatchObject({ acceptedEvidence: true });
+  const live = await syncTrackerFromPersistence();
+  expect(live?.session.distanceMeters).toBeCloseTo(100, 5);
+  const gaps = mockMetricEdges.filter(edge => edge.session_id === sessionId && edge.edge_kind === 'gap');
+  expect(gaps).toHaveLength(1);
+  expect(gaps[0]?.distance_increment_meters).toBeCloseTo(100, 5);
+  const saved = await finishTracker();
+  expect(saved.session).toMatchObject({ status: 'saved', mode, metricVersion: 11 });
+  expect(saved.session.distanceMeters).toBeCloseTo(100, 5);
+});

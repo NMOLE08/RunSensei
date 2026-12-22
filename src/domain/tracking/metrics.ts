@@ -1,4 +1,4 @@
-import { hybridDistanceEdge, hybridWindow } from './hybridDistance.ts';
+import { GPS_RECONNECTION_INTERVAL_MS, hybridDistanceEdge, hybridWindow } from './hybridDistance.ts';
 import type { TrackingMetricVersion } from './session';
 import { gnssDistanceEdge, gnssElapsedMs } from './gnssDistance.ts';
 import { wgs84Distance } from './wgs84.ts';
@@ -95,6 +95,9 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
   if (state.lastValidObservationTimestampMs !== null && point.timestampMs <= state.lastValidObservationTimestampMs) return rejected(metricVersion === 1 ? 'stale' : 'out_of_order');
   let trendSpeed: number | null = null;
   const previousObservation = metricVersion === 11 ? state.coordinateWindow?.at(-1) ?? state.lastPoint : null;
+  const hybridObservationInterval = previousObservation && previousObservation.timestampMs === state.lastValidObservationTimestampMs
+    ? gnssElapsedMs(previousObservation, point) : null;
+  if (hybridObservationInterval !== null && hybridObservationInterval <= 0) return rejected('out_of_order');
   if (previousObservation) {
     const intervalMs = gnssElapsedMs(previousObservation, point);
     const positionUncertainty = Math.hypot(previousObservation.accuracyMeters ?? 0, pointAccuracy);
@@ -103,9 +106,7 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
       return rejected('jump');
     }
   }
-  if (metricVersion === 11) {
-    state = { ...state, coordinateWindow: hybridWindow(state.coordinateWindow ?? [], point) };
-  }
+  const hybridFixes = metricVersion === 11 ? hybridWindow(state.coordinateWindow ?? [], point) : [];
   if (metricVersion === 10) {
     const smoothed = smoothCoordinateFix(state.coordinateWindow ?? [], point);
     if (smoothed.jump) return rejected('jump');
@@ -114,15 +115,23 @@ export function acceptTrackPoint(state: TrackState, point: TrackPoint, processin
     trendSpeed = smoothed.trendSpeed;
   }
   const observationGap = state.lastValidObservationTimestampMs !== null && point.timestampMs - state.lastValidObservationTimestampMs > GPS_FILTER.maxGapMs;
-  if (!state.lastPoint || observationGap) return { state: { ...state, lastPoint: point, lastValidObservationTimestampMs: point.timestampMs, recent: [{ timestampMs: point.timestampMs, distanceMeters: state.distanceMeters }], acceptedPoints: state.acceptedPoints + 1 }, accepted: true, reason: observationGap ? 'gap' : 'first', distanceIncrementMeters: 0 };
+  if (!state.lastPoint || (observationGap && metricVersion !== 11)) {
+    return { state: { ...state, ...(metricVersion === 11 ? { coordinateWindow: hybridFixes } : {}), lastPoint: point, lastValidObservationTimestampMs: point.timestampMs, recent: [{ timestampMs: point.timestampMs, distanceMeters: state.distanceMeters }], acceptedPoints: state.acceptedPoints + 1 }, accepted: true, reason: observationGap ? 'gap' : 'first', distanceIncrementMeters: 0 };
+  }
   if (metricVersion >= 8) {
-    const observedIntervalMs = state.lastPoint.timestampMs === state.lastValidObservationTimestampMs
+    const observedIntervalMs = hybridObservationInterval ?? (state.lastPoint.timestampMs === state.lastValidObservationTimestampMs
       ? gnssElapsedMs(state.lastPoint, point)
-      : point.timestampMs - (state.lastValidObservationTimestampMs ?? state.lastPoint.timestampMs);
+      : point.timestampMs - (state.lastValidObservationTimestampMs ?? state.lastPoint.timestampMs));
     const edge = metricVersion === 10 ? coordinateDistanceEdge(state.lastPoint, point, observedIntervalMs, trendSpeed)
-      : metricVersion === 11 ? hybridDistanceEdge(state.lastPoint, point, observedIntervalMs, state.coordinateWindow ?? [])
+      : metricVersion === 11 ? hybridDistanceEdge(state.lastPoint, point, observedIntervalMs, hybridFixes)
       : metricVersion === 9 ? gnssDistanceEdge(state.lastPoint, point, observedIntervalMs)
         : directGnssEdge(state.lastPoint, point);
+    if (metricVersion === 11 && observedIntervalMs > GPS_RECONNECTION_INTERVAL_MS && (edge.reason === 'jump' || edge.reason === 'accuracy')) {
+      return rejected(edge.reason);
+    }
+    if (metricVersion === 11) {
+      state = { ...state, coordinateWindow: edge.reason === 'gap' ? [point] : hybridFixes };
+    }
     if (edge.reason === 'jump' || edge.reason === 'jitter') {
       return { ...rejected(edge.reason), state: { ...state, lastValidObservationTimestampMs: point.timestampMs, rejectedPoints: state.rejectedPoints + 1 } };
     }

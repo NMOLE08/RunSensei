@@ -3,6 +3,9 @@ import type { TrackPoint } from './metrics.ts';
 import type { RecordedDistanceSample } from './distanceCalibration.ts';
 import { wgs84Distance } from './wgs84.ts';
 
+export const GPS_RECONNECTION_INTERVAL_MS = 10000;
+const MAX_RECONNECTION_ACCURACY_METERS = 15;
+
 export function hybridWindow(previous: readonly TrackPoint[], point: TrackPoint) {
   const last = previous.at(-1);
   const elapsed = last ? gnssElapsedMs(last, point) : 0;
@@ -126,20 +129,22 @@ function coordinateIncrement(fixes: readonly TrackPoint[], speedDistance: number
 }
 
 export function hybridDistanceEdge(previous: TrackPoint, point: TrackPoint, intervalMs: number, fixes: readonly TrackPoint[]) {
-  const edge = gnssDistanceEdge(previous, point, intervalMs);
-  const elapsed = gnssElapsedMs(previous, point);
-  if (edge.reason === 'gap' && intervalMs > 4000 && intervalMs <= 15000 && elapsed === intervalMs) {
+  if (intervalMs > GPS_RECONNECTION_INTERVAL_MS) {
+    const gap = { reason: 'gap', distanceIncrementMeters: 0 } as const;
+    const elapsed = gnssElapsedMs(previous, point);
+    if (elapsed <= 0) return gap;
     const chord = wgs84Distance(previous, point);
-    const noise = Math.hypot(previous.accuracyMeters ?? Infinity, point.accuracyMeters ?? Infinity);
-    const pair = [previous, point];
-    if (!pair.every(fix => fix.speedMetersPerSecond != null && Number.isFinite(fix.speedMetersPerSecond)
-      && fix.speedMetersPerSecond >= 0 && fix.speedMetersPerSecond <= 12
-      && (fix.speedAccuracyMetersPerSecond == null || (fix.speedAccuracyMetersPerSecond >= 0 && fix.speedAccuracyMetersPerSecond <= 1)))) return edge;
-    const speed = (previous.speedMetersPerSecond! + point.speedMetersPerSecond!) / 2;
-    if (chord > noise && speed > 0 && Math.abs(chord - speed * elapsed / 1000) <= noise && chord < 12 * elapsed / 1000) {
-      return { reason: 'accepted', distanceMethod: 'coordinate', distanceIncrementMeters: chord } as const;
-    }
+    if (chord > 12 * elapsed / 1000) return { reason: 'jump', distanceIncrementMeters: 0 } as const;
+    const beforeAccuracy = previous.accuracyMeters ?? Infinity;
+    const afterAccuracy = point.accuracyMeters ?? Infinity;
+    if (afterAccuracy > MAX_RECONNECTION_ACCURACY_METERS) return { reason: 'accuracy', distanceIncrementMeters: 0 } as const;
+    if (beforeAccuracy > MAX_RECONNECTION_ACCURACY_METERS || chord <= Math.max(6, 2 * Math.hypot(beforeAccuracy, afterAccuracy))) return gap;
+    // Endpoints give a straight-line estimate. Keep the gap in the evidence
+    // so this distance cannot stand in for continuous movement or pace.
+    return { ...gap, distanceMethod: 'coordinate', distanceIncrementMeters: chord } as const;
   }
+  const edge = gnssDistanceEdge(previous, point, intervalMs);
+  if (edge.reason === 'gap') return edge;
   // Do not turn a tentative zero or a stationary jitter fix into a
   // committed anchor merely because a positive length is numerically tiny.
   if ((edge.reason !== 'accepted' || edge.distanceIncrementMeters === 0)
@@ -173,7 +178,7 @@ export function finalizeHybridIncrements(samples: readonly RecordedDistanceSampl
     }
     if (i > 0 && samples[i].kind === 'movement' && samples[i - 1].segment === samples[i].segment && window.length === 1) {
       const edge = hybridDistanceEdge(samples[i - 1], samples[i], gnssElapsedMs(samples[i - 1], samples[i]), window);
-      if (edge.distanceMethod === 'coordinate') result[i] = edge.distanceIncrementMeters;
+      if ('distanceMethod' in edge && edge.distanceMethod === 'coordinate') result[i] = edge.distanceIncrementMeters;
     }
   }
   return result;

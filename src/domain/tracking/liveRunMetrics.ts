@@ -90,7 +90,7 @@ export interface MetricsRefreshHealth {
   errorCode: string | null;
 }
 
-/** Splits derive only from accepted, versioned movement evidence. */
+/** Splits use recorded movement and mark interpolated GPS gaps as estimates. */
 export function completedKmSplits(sessionId: string, edges: readonly MetricEdgeEvidence[], initialCrossingActiveMs = 0): CompletedKmSplit[] {
   const ordered = [...edges].sort((a, b) => a.observationTimestampMs - b.observationTimestampMs);
   const result: CompletedKmSplit[] = [];
@@ -98,8 +98,9 @@ export function completedKmSplits(sessionId: string, edges: readonly MetricEdgeE
   let gapsSinceBoundary = false;
   let previousCrossingActiveMs = initialCrossingActiveMs;
   for (const edge of ordered) {
-    if (edge.kind === 'gap') gapsSinceBoundary = true;
-    if (!previous || previous.segment !== edge.segment || edge.kind !== 'movement' || edge.cumulativeDistanceMeters <= previous.cumulativeDistanceMeters) {
+    const isGap = edge.kind === 'gap';
+    if (isGap) gapsSinceBoundary = true;
+    if (!previous || previous.segment !== edge.segment || edge.kind === 'anchor' || edge.cumulativeDistanceMeters <= previous.cumulativeDistanceMeters) {
       previous = edge;
       continue;
     }
@@ -116,13 +117,14 @@ export function completedKmSplits(sessionId: string, edges: readonly MetricEdgeE
         crossingActiveMs,
         durationMs,
         paceSecPerKm: durationMs / 1000,
-        gpsCoverage: gapsSinceBoundary ? 'gaps' : 'continuous',
+        gpsCoverage: gapsSinceBoundary || isGap ? 'gaps' : 'continuous',
         metricVersion: edge.metricVersion,
         splitVersion: 1,
       });
       previousCrossingActiveMs = crossingActiveMs;
       gapsSinceBoundary = false;
     }
+    if (isGap && edge.cumulativeDistanceMeters > lastBoundary * 1000) gapsSinceBoundary = true;
     previous = edge;
   }
   return result;
@@ -135,7 +137,7 @@ export function rollingPaceFromEdges(edges: readonly MetricEdgeEvidence[], obser
   if (!last || observedAtMs - last.observationTimestampMs > GPS_FILTER.smoothingWindowMs) return null;
   const selectedSegment = last.segment;
   const recent = accepted.filter(edge => edge.segment === selectedSegment && last.observationTimestampMs - edge.observationTimestampMs <= GPS_FILTER.smoothingWindowMs);
-  const first = recent[0];
+  const first = recent[Math.max(0, recent.findLastIndex(edge => edge.kind === 'gap'))];
   if (!first || last.observationTimestampMs <= first.observationTimestampMs || last.cumulativeDistanceMeters - first.cumulativeDistanceMeters < GPS_FILTER.minDisplacementMeters) return null;
   return (last.observationTimestampMs - first.observationTimestampMs) / 1000 / (last.cumulativeDistanceMeters - first.cumulativeDistanceMeters) * 1000;
 }
@@ -162,7 +164,9 @@ export function selectLiveRunMetrics(input: {
   const distance = input.distanceMeters;
   const partialDistance = distance === null ? null : Math.max(0, distance - (lastSplit?.kilometre ?? 0) * 1000);
   const partialStartsAt = (lastSplit?.kilometre ?? 0) * 1000;
-  const partialHasGap = supportedEdges?.some(edge => edge.kind === 'gap' && edge.cumulativeDistanceMeters >= partialStartsAt) ?? false;
+  const partialHasGap = supportedEdges?.some(edge => edge.kind === 'gap'
+    && (edge.cumulativeDistanceMeters > partialStartsAt
+      || (edge.cumulativeDistanceMeters === partialStartsAt && edge.distanceIncrementMeters === 0))) ?? false;
   const refreshHealth: MetricsRefreshHealth = input.refreshHealth ?? {
     status: 'current', lastAttemptMs: null, lastSuccessMs: null, snapshotCheckpointAtMs: null, snapshotAgeMs: null, errorStage: null, errorCode: null,
   };

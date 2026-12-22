@@ -68,3 +68,34 @@ describe('GPS metric version 2', () => {
     expect(selectLiveRunMetrics({ ...base, refreshHealth: { status: 'recovered', lastAttemptMs: 60000, lastSuccessMs: 60000, snapshotCheckpointAtMs: 60000, snapshotAgeMs: 0, errorStage: null, errorCode: null } }).averagePaceSecPerKm).toBeCloseTo(300);
   });
 });
+
+test('distance recovered across two kilometre boundaries marks both splits as GPS gaps', () => {
+  const evidence = [
+    edge(900, 300000, 300000),
+    { ...edge(2100, 700000, 700000, 0, 'gap'), distanceIncrementMeters: 1200 },
+    edge(3000, 1000000, 1000000),
+    edge(4000, 1300000, 1300000),
+  ];
+  expect(completedKmSplits('session', evidence)).toMatchObject([
+    { kilometre: 1, crossingActiveMs: 333333, gpsCoverage: 'gaps' },
+    { kilometre: 2, crossingActiveMs: 666667, gpsCoverage: 'gaps' },
+    { kilometre: 3, gpsCoverage: 'gaps' },
+    { kilometre: 4, gpsCoverage: 'continuous' },
+  ]);
+});
+
+test('a gap ending at a kilometre boundary does not affect the next split', () => {
+  const before = edge(950, 300000, 300000);
+  const gap = { ...edge(1000, 320000, 320000, 0, 'gap'), distanceIncrementMeters: 50 };
+  const after = edge(1020, 330000, 330000);
+  expect(rollingPaceFromEdges([before, gap], 320000, 'recording')).toBeNull();
+  expect(rollingPaceFromEdges([before, gap, after], 330000, 'recording')).toBe(500);
+  const splits = completedKmSplits('session', [before, gap]);
+  expect(splits).toMatchObject([{ kilometre: 1, gpsCoverage: 'gaps' }]);
+  const metrics = selectLiveRunMetrics({
+    sessionId: 'session', ownerId: 'owner', metricVersion: 11, observedAtMs: 330000, activeElapsedMs: 330000,
+    distanceMeters: 1020, recordingState: 'recording', edges: [before, gap, after], persistedSplits: splits,
+    quality: { state: 'reliable', reasonCodes: [], lastReceivedTimestampMs: 330000, lastAcceptedTimestampMs: 330000, accuracyMeters: 3 },
+  });
+  expect(metrics.currentPartialKm).toMatchObject({ kilometre: 2, distanceMeters: 20, gpsCoverage: 'continuous' });
+});
