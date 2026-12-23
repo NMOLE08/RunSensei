@@ -17,7 +17,7 @@
         "backgroundColor": "#65735B"
       },
       "versionCode": 15,
-      "runtimeVersion": "torto-android-tester-7"
+      "runtimeVersion": "torto-android-tester-8"
     },
     "ios": {
       "bundleIdentifier": "com.aisensei.app"

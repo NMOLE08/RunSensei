@@ -1,10 +1,13 @@
 import { savedWorkoutLookup } from './savedWorkoutLookup.ts';
 import { CHAT_LIMITS, chatSystemPrompt, validateChatAnswer, validateChatEvidence, type ChatAnswer, type ChatEvidence } from './coachChat.ts';
+import { SubscriptionQuotaError, type QuotaProfile } from './subscriptionQuota.ts';
 
 export type Reservation = { kind: 'reserved' | 'running' | 'failed' | 'conflict' | 'quota' | 'deleted' | 'complete'; answer?: unknown };
-export type ChatReservationInput = { ownerId: string; conversationId: string; requestId: string; fingerprint: string; message: string; evidence: ChatEvidence };
+export type ChatReservationInput = { ownerId: string; conversationId: string; requestId: string; fingerprint: string; message: string; evidence: ChatEvidence; tier: QuotaProfile };
 export type CoachChatDependencies = {
   verify: (bearer: string) => Promise<string | null>; configured: () => boolean;
+  /** Verified RevenueCat profile for the authenticated owner; never supplied by the client. */
+  subscriptionTier: (ownerId: string) => Promise<QuotaProfile>;
   reserve: (input: ChatReservationInput) => Promise<Reservation>;
   history: (ownerId: string, conversationId: string) => Promise<{ message: string; answer: ChatAnswer }[]>;
   complete: (ownerId: string, requestId: string, answer: ChatAnswer) => Promise<boolean>;
@@ -58,13 +61,23 @@ export function createCoachChatHandler(deps: CoachChatDependencies): (request: R
     let evidence: ChatEvidence;
     try { evidence = validateChatEvidence(input.evidence); } catch { return reply(400, { code: 'invalid_evidence', message: 'Refresh your running data before sending again.' }); }
     if (!deps.configured()) return reply(503, { code: 'coach_not_configured', message: 'The cloud coach is not configured yet. Your runs remain available.' });
+    // The tier is resolved server-side before any reservation, so a failed entitlement
+    // read is never mistaken for the free tier or for an exhausted quota.
+    let tier: QuotaProfile;
+    try { tier = await deps.subscriptionTier(ownerId); }
+    catch (error) {
+      const code = error instanceof SubscriptionQuotaError ? error.code : 'entitlement_unavailable';
+      return reply(503, { code, message: code === 'entitlement_not_configured'
+        ? 'Membership checks are not configured yet. Your runs remain available.'
+        : 'Your membership could not be verified right now. Try again shortly.' });
+    }
     const message = input.message.trim(); const conversationId = input.conversationId; const requestId = input.requestId;
     const lookup = savedWorkoutLookup(message, evidence);
     let prefetchedHistory: Promise<Awaited<ReturnType<CoachChatDependencies['history']>> | null> | null = null;
     let reservation: Reservation;
     try {
       const fingerprint = await chatFingerprint({ conversationId, message, evidence });
-      const reserving = deps.reserve({ ownerId, conversationId, requestId, fingerprint, message, evidence });
+      const reserving = deps.reserve({ ownerId, conversationId, requestId, fingerprint, message, evidence, tier });
       // Both operations are owner-scoped; generation still waits for reservation approval.
       if (!lookup) prefetchedHistory = (async () => { try { return await deps.history(ownerId, conversationId); } catch { return null; } })();
       reservation = await reserving;

@@ -132,7 +132,7 @@ android {
         manifestPlaceholders = [
             tortoAndroidMapsApiKey: tortoMapsApiKey,
             tortoExpoUpdateHeaders: '{"expo-channel-name":"tester"}',
-            tortoExpoRuntimeVersion: 'torto-android-tester-7',
+            tortoExpoRuntimeVersion: 'torto-android-tester-8',
             tortoAuthLinkHost: authAppLink?.host ?: 'torto.invalid',
             tortoAuthLinkPath: authAppLink?.path ?: '/auth/callback/',
         ]
@@ -180,7 +180,7 @@ android {
             } else {
                 if (hasUploadSigning) signingConfig signingConfigs.upload
                 manifestPlaceholders.tortoExpoUpdateHeaders = '{"expo-channel-name":"production"}'
-                manifestPlaceholders.tortoExpoRuntimeVersion = 'torto-android-play-1'
+                manifestPlaceholders.tortoExpoRuntimeVersion = 'torto-android-play-2'
             }
             def shrinkOverride = findProperty('android.enableShrinkResourcesInReleaseBuilds')
             def shrinkReleaseResources = shrinkOverride == null ? !localReleaseSigning : shrinkOverride.toBoolean()

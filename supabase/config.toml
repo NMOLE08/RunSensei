@@ -418,3 +418,7 @@ enabled = true
 # User-session JWT required; the handler also validates the user through Auth.
 [functions.coach-chat]
 verify_jwt = true
+
+# Live-session quota reservation; the handler validates the runner's session.
+[functions.coach-voice]
+verify_jwt = true

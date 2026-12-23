@@ -15,7 +15,7 @@ import java.io.ByteArrayInputStream
 internal object ReminderWebView {
   fun create(context: Context, overlay: Boolean, payload: () -> ReminderPayload?, action: (String) -> Unit): WebView {
     return WebView(context).apply {
-      setBackgroundColor(if (overlay) Color.TRANSPARENT else Color.rgb(26, 33, 28))
+      setBackgroundColor(if (overlay) Color.TRANSPARENT else Color.rgb(252, 250, 246))
       settings.javaScriptEnabled = true
       settings.domStorageEnabled = false
       settings.allowFileAccess = false

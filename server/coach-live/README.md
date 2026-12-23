@@ -18,3 +18,7 @@ Use `adb reverse tcp:4798 tcp:4798` for an Android emulator, and run Expo with `
 ## Release configuration
 
 Run the relay from the repository behind HTTPS with WebSocket upgrade support and set `EXPO_PUBLIC_COACH_LIVE_URL` to its `wss://…/live` address. The relay can bind to `0.0.0.0` inside a managed container using `HOST`. Keep the Google Cloud credential in the server environment.
+
+## Session quota
+
+After Google Cloud confirms the model setup, the relay reserves one live session through the `coach-voice` Supabase function before it sends `ready`, and closes the session after five minutes. Failed connects are never charged. Deploy the `coach-voice` function before rolling out this relay; `docs/subscription-quota-setup.md` lists the secrets and the rollout switch.

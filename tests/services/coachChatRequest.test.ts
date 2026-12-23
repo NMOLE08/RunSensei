@@ -1,10 +1,11 @@
 import { buildChatEvidence } from '../../supabase/functions/_shared/coachChat';
 import { createCoachChatHandler, type CoachChatDependencies } from '../../supabase/functions/_shared/coachChatRequest';
+import { SubscriptionQuotaError } from '../../supabase/functions/_shared/subscriptionQuota';
 const evidence = buildChatEvidence([], { coach: 'moss', units: 'metric', timezone: 'UTC', goal: null, goalDate: null, healthConcern: false, plan: null }, Date.now());
 const answer = { paragraphs: ['Record a run and I can help you review it.'], factIds: [], sourceIds: ['context'], suggestedQuestions: [] };
 const payload = { action: 'send', conversationId: 'chat_one', requestId: 'request_one', message: 'Review my running', evidence };
 function deps(changes: Partial<CoachChatDependencies> = {}): CoachChatDependencies {
-  return { verify: async () => 'runner-a', configured: () => true, reserve: jest.fn(async () => ({ kind: 'reserved' as const })), history: async () => [], complete: jest.fn(async () => true), fail: async () => undefined, remove: async () => undefined, generate: jest.fn(async () => answer), ...changes };
+  return { verify: async () => 'runner-a', configured: () => true, subscriptionTier: async () => 'legacy', reserve: jest.fn(async () => ({ kind: 'reserved' as const })), history: async () => [], complete: jest.fn(async () => true), fail: jest.fn(async () => undefined), remove: jest.fn(async () => undefined), generate: jest.fn(async () => answer), ...changes };
 }
 const request = (body: unknown = payload, auth = true) => new Request('http://localhost/coach-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: 'Bearer example-token' } : {}) }, body: JSON.stringify(body) });
 test('denies missing or invalid authentication before invoking the model', async () => {
@@ -41,4 +42,30 @@ test('account cleanup is bound to the authenticated owner and cannot reset owner
   expect((await handler(request({ action: 'purge' }))).status).toBe(200);
   expect(purge).toHaveBeenCalledWith('runner-a');
   expect((await handler(request({ action: 'purge', ownerId: 'runner-b' }))).status).toBe(400);
+});
+test('reserves with the verified tier and refuses a client-supplied one', async () => {
+  const d = deps({ subscriptionTier: async () => 'pro' });
+  expect((await createCoachChatHandler(d)(request())).status).toBe(200);
+  expect(d.reserve).toHaveBeenCalledWith(expect.objectContaining({ ownerId: 'runner-a', tier: 'pro' }));
+  const forged = deps({ subscriptionTier: async () => 'pro' });
+  expect((await createCoachChatHandler(forged)(request({ ...payload, tier: 'free' }))).status).toBe(400);
+  expect(forged.reserve).not.toHaveBeenCalled();
+});
+test.each([
+  ['entitlement_unavailable', 'transient RevenueCat failure'],
+  ['entitlement_not_configured', 'missing RevenueCat secret'],
+] as const)('reports %s without reserving or generating', async (code, reason) => {
+  const d = deps({ subscriptionTier: async () => { throw new SubscriptionQuotaError(code, reason); } });
+  const res = await createCoachChatHandler(d)(request());
+  expect(res.status).toBe(503);
+  expect((await res.json()).code).toBe(code);
+  expect(d.reserve).not.toHaveBeenCalled();
+  expect(d.generate).not.toHaveBeenCalled();
+});
+test('treats an unexpected entitlement failure as unavailable rather than the free tier', async () => {
+  const d = deps({ subscriptionTier: async () => { throw new Error('socket hang up'); } });
+  const res = await createCoachChatHandler(d)(request());
+  expect(res.status).toBe(503);
+  expect((await res.json()).code).toBe('entitlement_unavailable');
+  expect(d.reserve).not.toHaveBeenCalled();
 });
