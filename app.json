@@ -16,8 +16,8 @@
         "foregroundImage": "./assets/images/torto-icon.png",
         "backgroundColor": "#65735B"
       },
-      "versionCode": 13,
-      "runtimeVersion": "torto-android-tester-6"
+      "versionCode": 15,
+      "runtimeVersion": "torto-android-tester-7"
     },
     "ios": {
       "bundleIdentifier": "com.aisensei.app"
