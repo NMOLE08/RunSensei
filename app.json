@@ -16,7 +16,7 @@
         "foregroundImage": "./assets/images/torto-icon.png",
         "backgroundColor": "#65735B"
       },
-      "versionCode": 15,
+      "versionCode": 16,
       "runtimeVersion": "torto-android-tester-8"
     },
     "ios": {
