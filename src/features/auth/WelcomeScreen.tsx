@@ -50,9 +50,10 @@ function Introduction() {
   return (
     <>
       <View style={styles.scene} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Image source={poster} resizeMode="contain" fadeDuration={0} style={styles.still} />
         {motion && !failed && <VideoView player={player} nativeControls={false} surfaceType="textureView"
-          style={StyleSheet.absoluteFill} onFirstFrameRender={() => setReady(true)} />}
-        {!playing && <Image source={poster} style={styles.still} />}
+          style={[StyleSheet.absoluteFill, styles.video, !ready && styles.hiddenVideo]}
+          onFirstFrameRender={() => setReady(true)} />}
       </View>
       <View style={styles.caption} accessible accessibilityLabel="Moss and Jett welcome you to Torto">
         <AppText variant="label" style={styles.speaker}>{speaker}</AppText>
@@ -128,8 +129,10 @@ const styles = StyleSheet.create({
   logo: { width: 35, height: 32, alignItems: 'center', justifyContent: 'center', transform: [{ scale: 0.21 }] },
   wordmark: { marginLeft: 7, fontWeight: '800', fontSize: 28, lineHeight: 36, letterSpacing: -1 },
   art: { maxWidth: '100%', alignItems: 'center', zIndex: 1, marginBottom: -40 },
-  scene: { width: '100%', aspectRatio: 16 / 11, overflow: 'hidden' },
-  still: { width: '100%', height: '100%' },
+  scene: { width: '100%', aspectRatio: 16 / 11, overflow: 'hidden', backgroundColor: '#FCF5EB' },
+  still: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  video: { width: '100%', height: '100%' },
+  hiddenVideo: { opacity: 0 },
   caption: { marginTop: -40, minHeight: 80, justifyContent: 'center', width: '84%', padding: 12, alignItems: 'center',
     backgroundColor: '#FFF', borderRadius: 21, borderWidth: 1, borderColor: '#E9E2D9', gap: 3 },
   line: { textAlign: 'center', fontWeight: '600' },
