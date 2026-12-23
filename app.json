@@ -3,7 +3,7 @@
     "name": "Torto",
     "slug": "aisensei",
     "owner": "nmole",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "aisensei",
@@ -16,7 +16,7 @@
         "foregroundImage": "./assets/images/torto-icon.png",
         "backgroundColor": "#65735B"
       },
-      "versionCode": 12,
+      "versionCode": 13,
       "runtimeVersion": "torto-android-tester-6"
     },
     "ios": {
