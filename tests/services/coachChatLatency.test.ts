@@ -5,7 +5,7 @@ import { savedWorkoutLookup } from '../../supabase/functions/_shared/savedWorkou
 const evidence = buildSeededChatEvidence(Date.now());
 const answer = { paragraphs: ['Keep your next run comfortable.'], factIds: ['next_duration'], sourceIds: ['workout:demo_next'], suggestedQuestions: [] };
 function dependencies(): CoachChatDependencies {
-  return { verify: async () => 'runner', configured: () => true, reserve: async () => ({ kind: 'reserved' }), history: jest.fn(async () => []), complete: jest.fn(async () => true), fail: jest.fn(async () => undefined), remove: async () => undefined, generate: jest.fn(async (_system, _input, _signal, onText) => { onText?.('Keep your next run'); return answer; }) };
+  return { verify: async () => 'runner', configured: () => true, subscriptionTier: async () => 'legacy', reserve: async () => ({ kind: 'reserved' }), history: jest.fn(async () => []), complete: jest.fn(async () => true), fail: jest.fn(async () => undefined), remove: async () => undefined, generate: jest.fn(async (_system, _input, _signal, onText) => { onText?.('Keep your next run'); return answer; }) };
 }
 const request = (message: string, stream = false) => new Request('https://example.test/chat', { method: 'POST', headers: { Authorization: 'Bearer test', 'Content-Type': 'application/json', ...(stream ? { Accept: 'text/event-stream' } : {}) }, body: JSON.stringify({ action: 'send', conversationId: 'chat', requestId: 'request', message, evidence }) });
 test('defaults chat to Flash-Lite while preserving an explicit server override', () => {

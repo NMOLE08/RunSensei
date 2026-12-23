@@ -1,7 +1,7 @@
 // This snapshot belongs to one authenticated socket. Reopening Live reads history again.
 export const runningContextTool = {
   name: 'get_running_context',
-  description: 'Read the relevant part of the saved training snapshot. Use plan for the unlocked prescription, latest for the last run, trends for comparisons, history for specific older activities.',
+  description: 'Read the relevant part of the saved training snapshot. Use plan for the unlocked prescription only, latest for the last run, trends for comparisons, history for specific older activities. Locked future weeks are unavailable: never reveal or guess them.',
   parameters: {
     type: 'OBJECT',
     properties: {topic: {type: 'STRING', enum: ['plan', 'latest', 'trends', 'history']}},

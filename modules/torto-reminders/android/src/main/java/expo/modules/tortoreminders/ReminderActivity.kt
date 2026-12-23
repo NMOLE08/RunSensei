@@ -61,7 +61,7 @@ class ReminderActivity : Activity() {
     if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
     else window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     val root = FrameLayout(this).apply {
-      setBackgroundColor(if (overlayMode) Color.TRANSPARENT else Color.rgb(26, 33, 28))
+      setBackgroundColor(if (overlayMode) Color.TRANSPARENT else Color.rgb(252, 250, 246))
       addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
       setOnApplyWindowInsetsListener { view, insets ->
         if (Build.VERSION.SDK_INT >= 30) {

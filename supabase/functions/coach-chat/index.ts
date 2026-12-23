@@ -3,6 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 import { generateVertexChat, resolveChatModel } from '../_shared/vertexChat.ts';
 import { createCoachChatHandler } from '../_shared/coachChatRequest.ts';
+import { quotaEnforcementEnabled, resolveSubscriptionTier } from '../_shared/subscriptionQuota.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
@@ -13,8 +14,13 @@ const handler = createCoachChatHandler({
     const client = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
     const { data, error } = await client.auth.getUser(); return error ? null : data.user?.id ?? null;
   },
+  subscriptionTier: ownerId => resolveSubscriptionTier({
+    enabled: quotaEnforcementEnabled(Deno.env.get('SUBSCRIPTION_QUOTA_ENFORCEMENT')),
+    secretKey: Deno.env.get('REVENUECAT_SECRET_API_KEY') ?? '',
+    userId: ownerId,
+  }),
   reserve: async input => {
-    const { data, error } = await admin.rpc('reserve_coach_chat', { p_owner: input.ownerId, p_conversation: input.conversationId, p_request: input.requestId, p_fingerprint: input.fingerprint, p_message: input.message, p_evidence: input.evidence });
+    const { data, error } = await admin.rpc('reserve_coach_chat', { p_owner: input.ownerId, p_conversation: input.conversationId, p_request: input.requestId, p_fingerprint: input.fingerprint, p_message: input.message, p_evidence: input.evidence, p_tier: input.tier });
     if (error) throw new Error('chat_storage_unavailable'); return data;
   },
   history: async (owner, conversation) => {

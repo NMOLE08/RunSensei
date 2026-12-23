@@ -138,6 +138,7 @@ export default function SettingsScreen() {
           <Row label="Privacy policy" onPress={() => openPolicyLink(privacyPolicyUrl)} />
           <Rule />
           <Row label="Account deletion help" onPress={() => openPolicyLink(accountDeletionUrl)} />
+          <Row label="Membership" detail="Manage your subscription" onPress={() => router.push('/membership' as Href)} />
         </Group>
 
         <View style={styles.version}>

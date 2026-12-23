@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { compactHistory, summarizeEvidence } from '../../chatSummary';
 import { createChatRedis } from '../../redisTransport';
 import { createCoachChatHandler, type CoachChatDependencies } from '../../../../../supabase/functions/_shared/coachChatRequest';
+import { quotaEnforcementEnabled, resolveSubscriptionTier } from '../../../../../supabase/functions/_shared/subscriptionQuota';
 
 type History = Awaited<ReturnType<CoachChatDependencies['history']>>;
 type Entry = { conversation: string; history: History; summary: ReturnType<typeof summarizeEvidence>; revision: string };
@@ -41,8 +42,13 @@ export async function POST(request: Request): Promise<Response> {
       const { data, error } = await timed('auth', () => client.auth.getUser());
       return error ? null : data.user?.id ?? null;
     },
+    subscriptionTier: ownerId => timed('entitlement', () => resolveSubscriptionTier({
+      enabled: quotaEnforcementEnabled(process.env.SUBSCRIPTION_QUOTA_ENFORCEMENT),
+      secretKey: process.env.REVENUECAT_SECRET_API_KEY ?? '',
+      userId: ownerId,
+    })),
     reserve: async input => {
-      const { data, error } = await timed('reserve', () => admin.rpc('reserve_coach_chat', { p_owner: input.ownerId, p_conversation: input.conversationId, p_request: input.requestId, p_fingerprint: input.fingerprint, p_message: input.message, p_evidence: input.evidence }));
+      const { data, error } = await timed('reserve', () => admin.rpc('reserve_coach_chat', { p_owner: input.ownerId, p_conversation: input.conversationId, p_request: input.requestId, p_fingerprint: input.fingerprint, p_message: input.message, p_evidence: input.evidence, p_tier: input.tier }));
       if (error) throw new Error('chat_storage_unavailable');
       return data;
     },

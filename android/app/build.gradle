@@ -132,7 +132,7 @@ android {
         manifestPlaceholders = [
             tortoAndroidMapsApiKey: tortoMapsApiKey,
             tortoExpoUpdateHeaders: '{"expo-channel-name":"tester"}',
-            tortoExpoRuntimeVersion: 'torto-android-tester-6',
+            tortoExpoRuntimeVersion: 'torto-android-tester-7',
             tortoAuthLinkHost: authAppLink?.host ?: 'torto.invalid',
             tortoAuthLinkPath: authAppLink?.path ?: '/auth/callback/',
         ]

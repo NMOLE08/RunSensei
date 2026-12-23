@@ -35,6 +35,7 @@ import {
   trainingProfileExitTarget,
 } from '@/features/onboarding/onboardingNavigation';
 import { onboardingProgressPercent, parseOnboardingProgress } from '@/features/onboarding/journeyProgress';
+import { finishOnboarding } from '@/features/paywall/onboardingPaywall';
 import {
   indexOfOnboardingQuestionScreen,
   onboardingQuestionScreens,
@@ -90,6 +91,7 @@ export default function OnboardingScreen() {
   const navigationPending = useRef(false);
   const auth = useAuth();
   const [welcome, setWelcome] = useState<CoachId | null>(null);
+  const [completedFirstOnboarding, setCompletedFirstOnboarding] = useState(false);
   useEffect(() => {
     if (!draft || welcome) return;
     const screens = onboardingQuestionScreens(draft, flowMode, experimental5kPreviewEnabled, focus);
@@ -124,8 +126,16 @@ export default function OnboardingScreen() {
     if (submitting.current) return;
     submitting.current = true;
     try {
-      await auth.retry();
-      router.replace(path as Href);
+      await finishOnboarding({
+        ownerId: auth.user?.id ?? null,
+        onboardingStatus: auth.onboarding?.status ?? null,
+        justCompleted: completedFirstOnboarding,
+        flowMode,
+        returnTo,
+        destination: path,
+        retry: () => auth.retry(),
+        navigate: (destination) => router.replace(destination as Href),
+      });
     } finally {
       submitting.current = false;
     }
@@ -245,12 +255,15 @@ export default function OnboardingScreen() {
     try {
       const completed = await completeWithCoach(coachId);
       if (!completed) return;
+      const firstCompletion =
+        auth.onboarding?.status === 'not_started' || auth.onboarding?.status === 'in_progress';
       if (auth.user && auth.onboarding?.status !== 'completed') {
         trackEvent('onboarding_completed', {});
         await queueNewUserTour(auth.user.id).catch(() => undefined);
       }
       // Refreshing auth remounts the stack. Let the runner choose their destination first.
       haptic('success');
+      setCompletedFirstOnboarding(firstCompletion);
       setWelcome(coachId);
     } catch (error) {
       reportAppIssue('onboarding_completion', error);
