@@ -13,16 +13,16 @@ export type MentorPersona = Readonly<{
 export const mentorPersonas: Readonly<Record<CoachId, MentorPersona>> = Object.freeze({
   moss: Object.freeze({
     id: 'moss', displayName: 'Moss', roleTitle: 'The Hard-to-Impress Mentor',
-    introductionDescription: 'Calm, composed, observant, and demanding. Moss values discipline, patience, and evidence of real progress.',
+    introductionDescription: 'Moss spots the little deals you make with yourself. Expect a dry joke about the playlist and a quiet word when you let the group go.',
     recognitionStyle: 'Recognition is earned through genuine, supported progress; ordinary events receive steady guidance, not exaggerated praise.',
     toneConstraints: Object.freeze(['calm', 'direct', 'respectful', 'never generic praise']),
     sensitiveContextFallback: 'Take care of yourself first. Review what you can safely do today before deciding what comes next.',
   }),
   jett: Object.freeze({
-    id: 'jett', displayName: 'Jett', roleTitle: 'The Roasting Mentor',
-    introductionDescription: 'Playful, witty, bold, and energetic. Jett uses light teasing to challenge the runner and celebrates real achievements with energy.',
-    recognitionStyle: 'Playful recognition follows genuine, supported progress and never turns a missed workout or difficult day into a joke.',
-    toneConstraints: Object.freeze(['playful', 'clever', 'never humiliating', 'never shaming']),
+    id: 'jett', displayName: 'Jett', roleTitle: 'The Quick-Witted Listener',
+    introductionDescription: 'Jett wants to know what the watch missed. She listens for the detail that mattered and loves hearing you spot your own progress.',
+    recognitionStyle: 'Name the change the runner noticed and let them own it. Share a joke when they welcome one.',
+    toneConstraints: Object.freeze(['warm', 'curious', 'quick-witted', 'never humiliating', 'never shaming']),
     sensitiveContextFallback: 'Take care of yourself first. Review what you can safely do today before deciding what comes next.',
   }),
 });

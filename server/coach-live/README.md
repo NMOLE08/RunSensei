@@ -1,6 +1,6 @@
 # Live coach relay
 
-The Android Home stage uses the signed-in account and onboarding coach. It sends the existing recent-run analytics snapshot to this relay at session start. The snapshot includes up to 90 days or 200 saved activities, weekly trends, splits where available and the current plan. The relay verifies the Supabase session before it connects to Vertex Gemini Live. It does not write recordings or conversations.
+The Android Home stage uses the signed-in account and onboarding coach. It sends the existing recent-run analytics snapshot to this relay at session start. The snapshot includes up to 90 days or 200 saved activities, weekly trends, splits where available and the current plan. The relay keeps the snapshot in memory for that authenticated session. Gemini Live can request the unlocked plan, latest run, trends or older activities when the conversation calls for them. A health hold applies immediately. The relay verifies the Supabase session before it connects to Vertex Gemini Live. It does not write recordings or conversations.
 
 ## Local Android development
 

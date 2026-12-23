@@ -30,7 +30,7 @@ describe('coach asset presentation', () => {
   it('keeps asset mappings attached to the same two persisted coach IDs', () => {
     expect(Object.keys(coachDefinitions).sort()).toEqual(['jett', 'moss']);
     expect(coachDefinitions.moss.title).toBe('The Hard-to-Impress Mentor');
-    expect(coachDefinitions.jett.title).toBe('The Roasting Mentor');
+    expect(coachDefinitions.jett.title).toBe('The Quick-Witted Listener');
     for (const coach of Object.values(coachDefinitions)) {
       expect(coach.poster).toBeDefined();
       expect(coach.video).toBeDefined();

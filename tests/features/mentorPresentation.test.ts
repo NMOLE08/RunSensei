@@ -5,7 +5,7 @@ describe('mentor presentation', () => {
     const moss = presentMentor('moss', 'selection');
     const jett = presentMentor('jett', 'selection');
     expect(moss.title).toBe('The Hard-to-Impress Mentor');
-    expect(jett.title).toBe('The Roasting Mentor');
+    expect(jett.title).toBe('The Quick-Witted Listener');
     expect(moss.description).not.toBe(jett.description);
     expect(moss.sharedCoachingNote).toBe('Different personalities. The same training decisions.');
     expect(jett.sharedCoachingNote).toBe(moss.sharedCoachingNote);

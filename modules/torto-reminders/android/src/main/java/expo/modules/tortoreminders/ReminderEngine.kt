@@ -23,6 +23,9 @@ internal class ReminderEngine(context: Context) {
   private val prefs = this.context.getSharedPreferences("torto_reminders_v1", Context.MODE_PRIVATE)
   private val alarms = this.context.getSystemService(AlarmManager::class.java)
   private val notifications = this.context.getSystemService(NotificationManager::class.java)
+  private val notificationOnly = this.context.packageManager
+    .getApplicationInfo(this.context.packageName, PackageManager.GET_META_DATA)
+    .metaData?.getBoolean("expo.modules.tortoreminders.NOTIFICATION_ONLY") == true
   companion object {
     private const val CHANNEL = "torto-workout-reminders"
     const val CHANGED = "expo.modules.tortoreminders.CHANGED"
@@ -47,11 +50,11 @@ internal class ReminderEngine(context: Context) {
   fun capabilities(): Map<String, Boolean> {
     channel()
     val permitted = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    return mapOf("available" to true,
-      "overlays" to (Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)),
+    return mapOf("available" to true, "notificationOnly" to notificationOnly,
+      "overlays" to (!notificationOnly && Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)),
       "notifications" to (permitted && notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 || notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)),
-      "exactAlarms" to (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()),
-      "fullScreen" to (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()))
+      "exactAlarms" to (!notificationOnly && (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms())),
+      "fullScreen" to (!notificationOnly && (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent())))
   }
   fun setAlarmStyle(enabled: Boolean, expectedOwner: String? = null) = synchronized(lock) {
     val currentOwner = owner() ?: error("No current reminder owner")
@@ -60,6 +63,7 @@ internal class ReminderEngine(context: Context) {
     if (!enabled) changed()
   }
   fun alarmStyle(): Boolean {
+    if (notificationOnly) return false
     val currentOwner = owner() ?: return false
     return prefs.getBoolean(ReminderPolicy.nativeId(currentOwner, "alarm-style"), false)
   }
@@ -98,7 +102,7 @@ internal class ReminderEngine(context: Context) {
     val at = record.getJSONObject("payload").getLong("scheduledAtMs")
     val pending = broadcast(id, record)
     try {
-      if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+      if (!notificationOnly && (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms())) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
       else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
     } catch (_: SecurityException) { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
   }

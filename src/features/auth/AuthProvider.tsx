@@ -1,17 +1,17 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as Linking from 'expo-linking';
-import type { Session, User } from '@supabase/supabase-js';
+import { isAuthError, isAuthSessionMissingError, type Session, type User } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 import { clearActiveAccount, getPersistedActiveAccountId, purgeLegacyPlaintextSessionTokens, refreshLocalAccount } from '@/application/localAccount';
 import { bootstrapAccount, type RemoteOnboardingProgress } from '@/services/account/onboardingProgress';
-import { cacheOnboardingState, readCachedOnboardingState } from '@/services/account/accountStateCache';
+import { cacheOnboardingState } from '@/services/account/accountStateCache';
 import { completeAuthRedirect, supabase } from '@/services/auth/supabase';
 import { pendingTrackerAccountTransitionOwner, prepareTrackerForAccountExit } from '@/application/workoutTracker';
 import { initializeAccountBackup, syncAccountData } from '@/services/account/accountCloudBackup';
 import { archiveOldActivities } from '@/services/account/accountActivityRetention';
 
 export type AuthStatus = 'initializing' | 'signed_out' | 'ready' | 'network_error' | 'account_transition_blocked';
-type AuthContextValue = { status: AuthStatus; user: User | null; onboarding: RemoteOnboardingProgress | null; offline: boolean; error: string | null; cloudBackupError: string | null; retry: () => Promise<void>; continueOffline: () => void; signOut: () => Promise<void> };
+type AuthContextValue = { status: AuthStatus; user: User | null; onboarding: RemoteOnboardingProgress | null; error: string | null; cloudBackupError: string | null; retry: () => Promise<void>; signOut: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const localAccount = (user: User) => ({ id: user.id, email: user.email ?? '', displayName: typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : typeof user.user_metadata?.name === 'string' ? user.user_metadata.name : null });
@@ -33,11 +33,20 @@ export async function preparePersistedAccountExit(
   catch (error) { return { ownerId, error }; }
 }
 
+const rejectedSessionCodes = new Set([
+  'user_not_found', 'session_not_found', 'session_expired',
+  'refresh_token_not_found', 'refresh_token_already_used', 'bad_jwt',
+]);
+
+function isRejectedSession(error: unknown): boolean {
+  return isAuthSessionMissingError(error) ||
+    (isAuthError(error) && rejectedSessionCodes.has(error.code ?? ''));
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('initializing');
   const [user, setUser] = useState<User | null>(null);
   const [onboarding, setOnboarding] = useState<RemoteOnboardingProgress | null>(null);
-  const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cloudBackupError, setCloudBackupError] = useState<string | null>(null);
   const running = useRef(false);
@@ -55,30 +64,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     userRef.current = null;
     setUser(null);
     setOnboarding(null);
-    setOffline(false);
     setError(caught instanceof Error ? caught.message : 'The active workout could not be secured before changing accounts.');
     setStatus('account_transition_blocked');
   }, []);
 
-  const restore = useCallback(async () => {
+  const finishSignedOut = useCallback(async () => {
+    const { ownerId, error: exitError } = await preparePersistedAccountExit(transitionOwnerRef.current, userRef.current?.id ?? null);
+    try {
+      if (exitError) throw exitError;
+      await clearActiveAccount();
+      transitionOwnerRef.current = null;
+      userRef.current = null;
+      setUser(null);
+      setOnboarding(null);
+      setCloudBackupError(null);
+      setError(null);
+      setStatus('signed_out');
+    } catch (caught) {
+      if (ownerId) blockAccountTransition(ownerId, caught);
+      else {
+        setUser(null);
+        setOnboarding(null);
+        setError(caught instanceof Error ? caught.message : 'Recording ownership could not be verified.');
+        setStatus('account_transition_blocked');
+      }
+    }
+  }, [blockAccountTransition]);
+
+  const restore = useCallback(async (inForeground = false) => {
     if (running.current) return;
     running.current = true;
-    setStatus('initializing'); setError(null); setCloudBackupError(null); setOffline(false);
+    if (!inForeground) {
+      setStatus('initializing');
+      setCloudBackupError(null);
+    }
+    setError(null);
     try {
       await purgeLegacyPlaintextSessionTokens();
       const { data, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
+      if (sessionError && !isRejectedSession(sessionError)) {
+        setStatus('network_error');
+        return;
+      }
+      const session = data.session;
+      if (sessionError || !session?.user) {
+        await finishSignedOut();
+        return;
+      }
+
+      // The locally stored session can outlive a web account deletion.
+      const { data: verified, error: verificationError } = await supabase.auth.getUser(session.access_token);
+      if (isRejectedSession(verificationError)) {
+        // The SDK clears the stored session on local sign-out, even if the
+        // remote logout request fails. The rejected account must stay closed.
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        await finishSignedOut();
+        return;
+      }
+      if (verificationError || verified.user?.id !== session.user.id) {
+        setStatus('network_error');
+        return;
+      }
+      const currentUser = verified.user;
+      if (inForeground && userRef.current?.id === currentUser.id && !transitionOwnerRef.current) return;
       const pendingOwnerId = await pendingTrackerAccountTransitionOwner();
       const previousOwnerId = resolveTransitionOwnerId(pendingOwnerId ?? transitionOwnerRef.current, userRef.current?.id ?? null, await getPersistedActiveAccountId());
-      if (!data.session?.user) {
-        if (previousOwnerId) {
-          try { await prepareTrackerForAccountExit(previousOwnerId); }
-          catch (caught) { blockAccountTransition(previousOwnerId, caught); return; }
-        }
-        transitionOwnerRef.current = null;
-        await clearActiveAccount(); setUser(null); setOnboarding(null); setStatus('signed_out'); return;
-      }
-      const currentUser = data.session.user;
       // A blocked owner is a pending tracker-cleanup obligation even when the
       // refreshed Supabase identity is the same account.
       if (previousOwnerId && (previousOwnerId !== currentUser.id || transitionOwnerRef.current === previousOwnerId || pendingOwnerId === previousOwnerId)) {
@@ -95,9 +145,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // copies exist, leave sync paused and open the authenticated account.
         setCloudBackupError(await initializeAccountBackup(currentUser.id));
         setOnboarding(remote); setStatus('ready');
-      } catch (remoteError) {
-        const cached = await readCachedOnboardingState(currentUser.id);
-        setOnboarding(cached); setError(remoteError instanceof Error ? remoteError.message : 'Your account could not be refreshed.'); setStatus('network_error');
+      } catch {
+        setStatus('network_error');
       }
     } catch (caught) {
       if (transitionOwnerRef.current) {
@@ -106,35 +155,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null); setOnboarding(null); setError(caught instanceof Error ? caught.message : 'Your session could not be restored.'); setStatus('signed_out');
       }
     } finally { running.current = false; }
-  }, [blockAccountTransition]);
+  }, [blockAccountTransition, finishSignedOut]);
 
   useEffect(() => {
     const initialRestore = setTimeout(() => { void restore(); }, 0);
     const listener = supabase.auth.onAuthStateChange((event, session: Session | null) => {
+      if (event === 'INITIAL_SESSION') return;
       if (session?.user.id === userRef.current?.id && statusRef.current === 'ready' && !transitionOwnerRef.current
         && (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')) return;
-      if (!session) { void (async () => {
-        const prepared = await preparePersistedAccountExit(transitionOwnerRef.current, userRef.current?.id ?? null);
-        const ownerId = prepared.ownerId;
-        try {
-          if (prepared.error) throw prepared.error;
-          transitionOwnerRef.current = null;
-          await clearActiveAccount(); setUser(null); setOnboarding(null); setOffline(false); setStatus('signed_out');
-        } catch (caught) {
-          if (ownerId) blockAccountTransition(ownerId, caught);
-          else { setUser(null); setOnboarding(null); setError(caught instanceof Error ? caught.message : 'Recording ownership could not be verified.'); setStatus('account_transition_blocked'); }
-        }
-      })(); return; }
+      if (!session) {
+        // Restore handles terminal errors and sign-out notifications from its own SDK calls.
+        if (!running.current) void finishSignedOut();
+        return;
+      }
       setTimeout(() => { void restore(); }, 0);
     });
     const receive = ({ url }: { url: string }) => { void completeAuthRedirect(url).then((handled) => { if (handled) return restore(); }).catch((caught) => { setError(caught instanceof Error ? caught.message : 'Google sign-in could not be completed.'); setStatus('signed_out'); }); };
     void Linking.getInitialURL().then((url) => { if (url) receive({ url }); });
     const subscription = Linking.addEventListener('url', receive);
-    return () => { clearTimeout(initialRestore); listener.data.subscription.unsubscribe(); subscription.remove(); };
-  }, [restore, blockAccountTransition]);
+    const foreground = AppState.addEventListener('change', state => {
+      if (state === 'active' && statusRef.current === 'ready') void restore(true);
+    });
+    return () => {
+      clearTimeout(initialRestore);
+      listener.data.subscription.unsubscribe();
+      subscription.remove();
+      foreground.remove();
+    };
+  }, [restore, finishSignedOut]);
 
   useEffect(() => {
-    if (!user || status !== 'ready' || offline) return;
+    if (!user || status !== 'ready') return;
     let busy = false;
     const sync = () => {
       if (busy) return;
@@ -153,9 +204,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const interval = setInterval(sync, 60_000);
     const listener = AppState.addEventListener('change', (state) => { if (state === 'active' || state === 'background') sync(); });
     return () => { clearInterval(interval); listener.remove(); };
-  }, [user, status, offline]);
+  }, [user, status]);
 
-  const continueOffline = useCallback(() => { if (onboarding?.status === 'completed') { setOffline(true); setStatus('ready'); } }, [onboarding]);
   const signOut = useCallback(async () => {
     const prepared = await preparePersistedAccountExit(transitionOwnerRef.current, userRef.current?.id ?? null);
     if (prepared.error) {
@@ -166,9 +216,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
     if (signOutError) throw signOutError;
     transitionOwnerRef.current = null;
-    await clearActiveAccount(); setUser(null); setOnboarding(null); setCloudBackupError(null); setOffline(false); setStatus('signed_out');
+    await clearActiveAccount(); setUser(null); setOnboarding(null); setCloudBackupError(null); setStatus('signed_out');
   }, [blockAccountTransition]);
-  const value = useMemo<AuthContextValue>(() => ({ status, user, onboarding, offline, error, cloudBackupError, retry: restore, continueOffline, signOut }), [status, user, onboarding, offline, error, cloudBackupError, restore, continueOffline, signOut]);
+  const value = useMemo<AuthContextValue>(() => ({ status, user, onboarding, error, cloudBackupError, retry: restore, signOut }), [status, user, onboarding, error, cloudBackupError, restore, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

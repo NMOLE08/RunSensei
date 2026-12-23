@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
-export type ReminderCapabilities = { available: boolean; notifications: boolean; exactAlarms: boolean; fullScreen: boolean; overlays?: boolean };
+export type ReminderCapabilities = { available: boolean; notifications: boolean; exactAlarms: boolean; fullScreen: boolean; overlays?: boolean; notificationOnly?: boolean };
 export type NativeReminderPayload = { id:string; ownerId:string; sessionId:string; revisionId:string; coach:'moss'|'jett'; scheduledAtMs:number; title:string; durationSeconds?:number; timezone:string; preview?:boolean; mossTimerVariant?:'redrawn'|'wrist' };
 export interface ReminderNativeAPI {
  getCapabilities():Promise<ReminderCapabilities>;setOwner(ownerId:string|null):Promise<void>;setForeground(active:boolean):Promise<void>;

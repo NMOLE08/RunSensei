@@ -14,6 +14,7 @@ import { ReminderSettingsCard } from '@/features/reminders/ReminderSettingsCard'
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { channel, isEmbeddedLaunch, updateId } from 'expo-updates';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { accountDeletionUrl, openPolicyLink, privacyPolicyUrl } from '@/features/auth/PrivacyPolicyLink';
 import { requestAccountDeletion } from '@/services/account/deleteAccount';
 import { syncAccountData } from '@/services/account/accountCloudBackup';
 import { archiveOldActivities } from '@/services/account/accountActivityRetention';
@@ -130,6 +131,10 @@ export default function SettingsScreen() {
           <Row danger label={`Delete ${TORTO_NAME} account`} disabled={working}
             detail="Permanently delete your account and cloud data." onPress={confirmDeleteAccount} />
           {notice === 'account' && status && <Note>{status}</Note>}
+          <Rule />
+          <Row label="Privacy policy" onPress={() => openPolicyLink(privacyPolicyUrl)} />
+          <Rule />
+          <Row label="Account deletion help" onPress={() => openPolicyLink(accountDeletionUrl)} />
         </Group>
 
         <View style={styles.version}>

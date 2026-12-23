@@ -1,28 +1,26 @@
 import {speechMotion} from './speech-motion.js';
 import {createPuppet, fitCoachFallback} from './puppet.js';
 import {CoachSocket as WebSocket, post} from './transport.js';
-import {workoutIntent} from './run-intent.js';
 
 const $ = id => document.getElementById(id);
 const voice = $('voice');
 const end = $('end');
 const feed = $('feed');
-const input = $('message');
 const canvas = $('puppet');
 const fallback = $('puppet-fallback');
 const latest = $('latest-line');
 const names = {moss:'Moss', jett:'Jett'};
 const openings = {
-  moss:'How did your last run feel?',
-  jett:'What’s on your mind today?',
+  moss:'Which part of your last run deserves a note in my book?',
+  jett:'What’s one thing about your run the watch missed?',
 };
 const config = await fetch('/coach.json').then(response => response.json());
 const coach = config.coach === 'jett' ? 'jett' : 'moss';
 const voiceEnabled = config.voiceEnabled === true;
-$('compose').hidden = !voiceEnabled;
 voice.hidden = !voiceEnabled;
 $('captions').hidden = !voiceEnabled;
-$('text-chat').setAttribute('aria-label', 'Message ' + names[coach]);
+$('text-chat').setAttribute('aria-label', 'Talk to ' + names[coach]);
+$('chat-label').textContent = 'Talk to ' + names[coach] + '…';
 $('text-chat').onclick = () => post({type:'text-chat'});
 let session;
 let puppet;
@@ -36,35 +34,11 @@ function mountPuppet() {
   }
 }
 canvas.addEventListener('webglcontextrestored',mountPuppet);
-const coachView = canvas.parentElement;
-const stage = coachView.parentElement;
-let restingStage;
-
 function layoutCoach() {
-  const stageHeight = stage.clientHeight;
-  const viewHeight = window.visualViewport?.height ?? stageHeight;
-  const availableHeight = Math.min(stageHeight, viewHeight);
-  const keyboardOpen = restingStage && restingStage.width === stage.clientWidth
-    && restingStage.height - availableHeight > 100;
-  document.body.classList.toggle('keyboard-open', Boolean(keyboardOpen));
-  if (keyboardOpen) {
-    stage.style.setProperty('--coach-top', restingStage.top + 'px');
-    stage.style.setProperty('--coach-height', restingStage.coachHeight + 'px');
-    stage.style.setProperty('--visible-height', availableHeight + 'px');
-  } else {
-    restingStage = {
-      width: stage.clientWidth,
-      height: availableHeight,
-      top: coachView.offsetTop,
-      coachHeight: coachView.offsetHeight,
-    };
-  }
-  if (!fallback.hidden) fitCoachFallback(fallback,coach);
+  if (!fallback.hidden) fitCoachFallback(fallback, coach);
 }
 
-layoutCoach();
 window.addEventListener('resize', layoutCoach);
-window.visualViewport?.addEventListener('resize', layoutCoach);
 
 let caption;
 let workoutPending = false;
@@ -75,7 +49,7 @@ function setStatus(message, error = false) {
   $('status').classList.toggle('error', error);
 }
 
-function addTurn(speaker, text) {
+function addTurn(speaker, text, generated = false) {
   const turn = document.createElement('div');
   turn.className = 'turn ' + speaker;
   const label = document.createElement('span');
@@ -86,6 +60,15 @@ function addTurn(speaker, text) {
   bubble.textContent = text;
   if (speaker === 'coach') latest.textContent = text;
   turn.append(label, bubble);
+  if (speaker === 'coach' && generated) {
+    const replyId = globalThis.crypto?.randomUUID?.() ?? `live-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const report = document.createElement('button');
+    report.type = 'button';
+    report.className = 'report-reply';
+    report.textContent = 'Report reply';
+    report.addEventListener('click', () => post({type:'report-reply', replyId, data:bubble.textContent.trim().slice(0, 6000)}));
+    turn.append(report);
+  }
   feed.append(turn);
   while (feed.children.length > 80) feed.firstElementChild.remove();
   feed.scrollTop = feed.scrollHeight;
@@ -95,7 +78,7 @@ function addTurn(speaker, text) {
 function updateCaption(speaker, text) {
   const follow = feed.scrollHeight - feed.clientHeight - feed.scrollTop < 40;
   if (caption?.speaker === speaker) caption.bubble.textContent += text;
-  else caption = {speaker, bubble:addTurn(speaker, text)};
+  else caption = {speaker, bubble:addTurn(speaker, text, true)};
   if (speaker === 'coach') {
     const spoken = caption.bubble.textContent.trim();
     const tail = spoken.slice(-162);
@@ -124,9 +107,8 @@ function showState() {
   $('stage-status').textContent = speaking ? names[coach] + ' is speaking' : micOn ? 'Listening' :
     openingMic ? 'Starting microphone…' : current && !live ? 'Connecting…' : live ? 'Mic off' : '';
   if (live) setStatus(speaking ? names[coach] + ' is speaking' :
-    current.replying ? names[coach] + ' is replying…' :
       current.startingMic ? 'Waiting for microphone access…' :
-      micOn ? 'Listening. Speak naturally or cut in anytime.' : 'Mic off. Turn it on or type below.');
+      micOn ? 'Listening. Speak naturally or cut in anytime.' : 'Mic off. Turn it on to speak.');
 }
 
 function stopAudio(current) {
@@ -210,7 +192,7 @@ function startSession() {
   const output = audio.createAnalyser();
   output.fftSize = 256;
   output.connect(audio.destination);
-  const current = {audio, output, ws, ready:false, sources:new Set(), nextTime:0, pending:[], earlyAudio:[], captureAllowed:false, wantsMic:false,
+  const current = {audio, output, ws, ready:false, sources:new Set(), nextTime:0, earlyAudio:[], captureAllowed:false, wantsMic:false,
     timer:setTimeout(() => {
       if (session === current) endSession('Connection timed out. Try again.', true);
     }, 26000)};
@@ -227,19 +209,15 @@ function startSession() {
     } else if (event.type === 'ready') {
       clearTimeout(current.timer);
       current.ready = true;
-      for (const text of current.pending) sendText(current, text);
-      current.pending.length = 0;
       for (const frame of current.earlyAudio) current.ws.send(frame);
       current.earlyAudio.length = 0;
       showState();
     } else if (event.type === 'caption') {
       updateCaption(event.speaker, event.text);
     } else if (event.type === 'turn-end') {
-      current.replying = false;
       if (caption?.speaker === 'coach') caption = undefined;
       showState();
     } else if (event.type === 'interrupted') {
-      current.replying = false;
       stopAudio(current);
       // Gemini may close the interrupted turn and deliver the runner transcript in the same message.
       if (caption?.speaker === 'coach') caption = undefined;
@@ -317,10 +295,10 @@ async function startMic(current) {
   } catch (error) {
     if (current === session) {
       const message = error.name === 'NotAllowedError'
-        ? 'Microphone permission was denied. Allow it in your browser, or type below.'
+        ? 'Microphone permission was denied. Allow it in your browser.'
         : error.name === 'TimeoutError'
-          ? 'Microphone access timed out. Check the browser prompt, or type below.'
-          : 'Microphone unavailable. Check your input device, or type below.';
+          ? 'Microphone access timed out. Check the browser prompt.'
+          : 'Microphone unavailable. Check your input device.';
       current.micError = message;
     }
   } finally {
@@ -332,15 +310,6 @@ async function startMic(current) {
       if (current.micError) { setStatus(current.micError, true); current.micError = undefined; }
     }
   }
-}
-
-function sendText(current, text) {
-  stopAudio(current);
-  current.replying = true;
-  caption = undefined;
-  addTurn('runner', text);
-  current.ws.send(JSON.stringify({type:'text', text}));
-  setStatus(names[coach] + ' is replying…');
 }
 
 voice.onclick = () => {
@@ -358,19 +327,6 @@ voice.onclick = () => {
   }
 };
 end.onclick = () => endSession('Session ended. Start again anytime.');
-$('compose').onsubmit = event => {
-  event.preventDefault();
-  const text = input.value.trim();
-  if (!text) return;
-  const mode = workoutIntent(text);
-  if (mode) { input.value = ''; beginWorkout(mode); return; }
-  const current = startSession();
-  if (!current) return;
-  if (current.ready) sendText(current, text);
-  else if (!current.pending.length) current.pending.push(text);
-  else { setStatus('The session is still connecting. Try sending in a moment.'); return; }
-  input.value = '';
-};
 
 function beginWorkout(mode) {
   if (workoutPending) return;
@@ -394,7 +350,6 @@ function selectPuppet() {
   const label = names[coach] + (coach === 'moss' ? ', the tortoise running coach' : ', the hare running coach');
   canvas.setAttribute('aria-label', label);
   fallback.setAttribute('aria-label', label);
-  input.placeholder = 'Talk to ' + names[coach] + '…';
   mountPuppet();
 }
 function toggleTranscript(open) {

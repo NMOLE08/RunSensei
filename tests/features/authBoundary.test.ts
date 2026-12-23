@@ -13,6 +13,7 @@ describe('account-first route decisions', () => {
   });
   it('does not permit a protected route without a valid session', () => {
     expect(requiredAccountRoute('signed_out', null)).toBe('/auth');
+    expect(requiredAccountRoute('network_error', null)).toBe('/auth');
   });
   it('does not route through authenticated screens while account recovery is blocked', () => {
     expect(requiredAccountRoute('account_transition_blocked', null)).toBeNull();

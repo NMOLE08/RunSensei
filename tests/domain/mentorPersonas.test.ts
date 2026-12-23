@@ -5,7 +5,7 @@ describe('mentor personas', () => {
     expect(mentorIds).toEqual(['moss', 'jett']);
     expect(Object.keys(mentorPersonas).sort()).toEqual(['jett', 'moss']);
     expect(mentorPersonaFor('moss').roleTitle).toBe('The Hard-to-Impress Mentor');
-    expect(mentorPersonaFor('jett').roleTitle).toBe('The Roasting Mentor');
+    expect(mentorPersonaFor('jett').roleTitle).toBe('The Quick-Witted Listener');
   });
 
   it('requires the same respectful fallback for sensitive situations', () => {

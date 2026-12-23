@@ -11,7 +11,7 @@ import type { RemoteOnboardingProgress } from '@/services/account/onboardingProg
 const onboardingSteps = new Set(['running', 'performance', 'goal', 'availability', 'assessment', 'coach']);
 
 export function requiredAccountRoute(status: AuthStatus, onboarding: RemoteOnboardingProgress | null): string | null {
-  if (status === 'signed_out') return '/auth';
+  if (status === 'signed_out' || status === 'network_error') return '/auth';
   if (status !== 'ready') return null;
   if (onboarding?.status !== 'completed') return `/onboarding/${onboardingSteps.has(onboarding?.currentStep ?? '') ? onboarding?.currentStep : 'goal'}`;
   return '/';
@@ -26,7 +26,6 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
   useEffect(() => { if (required && !editingCompletedOnboarding && !(required === '/auth' && isAuth) && !(required.startsWith('/onboarding/') && isOnboarding) && !(required === '/' && !isAuth && !isOnboarding)) router.replace(required as never); }, [required, isAuth, isOnboarding, editingCompletedOnboarding]);
   if (auth.status === 'initializing') return <Loading title="Checking your account…" />;
   if (auth.status === 'account_transition_blocked') return <AccountTransitionRecovery />;
-  if (auth.status === 'network_error') return <NetworkRecovery />;
   if (required && ((required === '/auth' && !isAuth) || (required.startsWith('/onboarding/') && !isOnboarding))) return <Loading title={required === '/auth' ? 'Opening sign-in…' : 'Getting started…'} />;
   return <>{children}</>;
 }
@@ -61,5 +60,4 @@ function Loading({ title }: { title: string }) {
   );
 }
 
-function NetworkRecovery() { const auth = useAuth(); const canContinue = auth.onboarding?.status === 'completed'; return <Screen><Card><AppText variant="title">Account needs a connection</AppText><AppText>{auth.error ?? 'We could not refresh your account.'}</AppText><Button label="Try again" onPress={() => { void auth.retry(); }} />{canContinue && <Button label="Continue offline" tone="secondary" onPress={auth.continueOffline} />}</Card></Screen>; }
 function AccountTransitionRecovery() { const auth = useAuth(); return <Screen><Card><AppText variant="title">Workout needs recovery</AppText><AppText>{auth.error ?? 'Torto could not safely secure the active recording before the account changed.'}</AppText><AppText>Your recording remains attached to its original account. Retry to secure it before continuing.</AppText><Button label="Try recovery again" onPress={() => { void auth.retry(); }} /></Card></Screen>; }

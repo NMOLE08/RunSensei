@@ -52,6 +52,7 @@ function RootLayout() {
         <Stack.Screen name="replay-onboarding" options={{ animation: motion ? 'slide_from_bottom' : 'none', headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#FCFAF6' } }} />
         <Stack.Screen name="settings" options={{ ...accountHeader, title: 'Settings' }} />
         <Stack.Screen name="auth" options={{ headerShown: false, statusBarStyle: 'dark' }} />
+        <Stack.Screen name="chat" options={{ headerShown: false, statusBarStyle: 'dark', contentStyle: { backgroundColor: '#FCFAF6' } }} />
         <Stack.Screen name="profile" options={{ ...accountHeader, title: 'Profile' }} />
         <Stack.Screen name="plan-review" options={{ title: 'Plan review' }} />
         <Stack.Screen name="developer/training-lab" options={{ title: 'Training Lab' }} />

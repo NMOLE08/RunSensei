@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Group, Row, Rule, Toggle, Note } from '@/features/settings/SettingsKit';
 import { ReminderTime } from '@/features/settings/ReminderTime';
@@ -27,9 +27,10 @@ export function ReminderSettingsCard(){
        onSave={localTime => { void perform(() => saveReminderSettings({ localTime }), 'Reminder time updated.'); }} />
      {Platform.OS === 'android' && <>
        <Rule />
-       <Row label="Coach reminders" detail="Display, timing and test reminder" expanded={expanded}
+       <Row label="Coach reminders" detail={caps?.notificationOnly ? 'Notifications and test reminder' : 'Display, timing and test reminder'} expanded={expanded}
          onPress={() => setExpanded(value => !value)} />
        {expanded && <>
+         {!caps?.notificationOnly && <>
          <Rule />
          <Row label="Alarm-style display" detail="Show your coach on the lock screen and over other apps."
            right={<Toggle label="Alarm-style display" value={!!prefs?.alarmStyle} disabled={busy || !caps?.available || !prefs}
@@ -48,6 +49,12 @@ export function ReminderSettingsCard(){
            {caps.exactAlarms ? 'Precise timing available.' : 'Android may delay reminders without precise timing access.'}
            {caps.overlays ? ' Display over other apps is allowed.' : ' Automatic coach reminders need permission to display over other apps.'}
          </Note>}
+         </>}
+         {caps?.available && !caps.notifications && <>
+           <Rule />
+           <Row label="Open notification settings" detail="Allow Torto to send workout reminders."
+             disabled={busy} onPress={() => { void perform(() => Linking.openSettings()); }} />
+         </>}
          <Rule />
          <Row label="Test reminder in 1 minute" disabled={busy || !caps?.available || !coach}
            onPress={() => { if (coach) void perform(() => previewCoachReminder(coach, true), 'Test reminder scheduled for one minute from now.'); }} />

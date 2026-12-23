@@ -8,6 +8,8 @@
     "userInterfaceStyle": "dark",
     "scheme": "aisensei",
     "android": {
+      "allowBackup": false,
+      "blockedPermissions": ["android.permission.ACCESS_BACKGROUND_LOCATION"],
       "package": "com.aisensei.app",
       "icon": "./assets/images/torto-icon.png",
       "adaptiveIcon": {
@@ -15,7 +17,7 @@
         "backgroundColor": "#65735B"
       },
       "versionCode": 12,
-      "runtimeVersion": "torto-android-tester-5"
+      "runtimeVersion": "torto-android-tester-6"
     },
     "ios": {
       "bundleIdentifier": "com.aisensei.app"
@@ -35,7 +37,7 @@
         {
           "locationWhenInUsePermission": "Allow Torto to record your location during a workout.",
           "locationAlwaysAndWhenInUsePermission": "Allow Torto to keep recording your workout when the app is in the background.",
-          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": true
         }
       ]

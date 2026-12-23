@@ -61,7 +61,7 @@ $env:Path = "$(Split-Path $node.Source -Parent);$(Split-Path $pnpm.Source -Paren
 $shortAndroidDir = "$driveName`:\android"
 Push-Location $shortAndroidDir
 try {
-  & '.\gradlew.bat' app:assembleRelease -x lint -x test --configure-on-demand --build-cache "-PreactNativeArchitectures=$Architecture" --console=plain
+  & '.\gradlew.bat' app:assembleRelease -PtortoLocalReleaseSigning=true -x lint -x test --configure-on-demand --build-cache "-PreactNativeArchitectures=$Architecture" --console=plain
   if ($LASTEXITCODE -ne 0) { throw 'Android build failed.' }
 } finally {
   Pop-Location

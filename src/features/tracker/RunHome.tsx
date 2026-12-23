@@ -1,18 +1,17 @@
-import { useMotionEnabled } from '@/design/Motion';
 import TodayWorkoutCard from './TodayWorkoutCard';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Keyboard, Modal, PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
+import { Alert, AppState, PermissionsAndroid, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getItemAsync, setItemAsync } from 'expo-secure-store';
 import { AppText, Button, Card, Screen } from '@/design/components';
-import { colors, glass, spacing } from '@/design/tokens';
+import { colors } from '@/features/auth/AuthBrand';
 import { CoachRiveAnimation } from '@/features/coaches/CoachRiveAnimation';
 import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { loadChatEvidence } from '@/features/chat/chatEvidence';
-import ChatScreen from '@/features/chat/ChatScreen';
+import { confirmCoachReplyReport } from '@/features/chat/reportCoachReply';
 import { resolveCoachLiveUrl } from '@/config/coachLive';
 import { requestCoachRun } from '@/application/coachRunIntent';
 import { supabase } from '@/services/auth/supabase';
@@ -20,7 +19,7 @@ import { CoachHomeView, type CoachHomeHandle } from './CoachHomeView';
 
 type StartMode = 'run' | 'walk';
 type Transport = { id: number; ws?: WebSocket };
-type Message = { type?: string; id?: number; data?: string; mode?: unknown };
+type Message = { type?: string; id?: number; data?: string; mode?: unknown; replyId?: unknown };
 
 const liveUrl = resolveCoachLiveUrl(process.env.EXPO_PUBLIC_COACH_LIVE_URL, __DEV__ && Platform.OS === 'android');
 
@@ -44,20 +43,6 @@ export function RunHome() {
   const transport = useRef<Transport | null>(null);
   const active = useRef(false);
   const microphonePending = useRef(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
-
-  useEffect(() => {
-    const onShow = () => setKeyboardVisible(true);
-    const onHide = () => setKeyboardVisible(false);
-    const showSub = Keyboard.addListener('keyboardDidShow', onShow);
-    const hideSub = Keyboard.addListener('keyboardDidHide', onHide);
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-  const [chatOwner, setChatOwner] = useState<string | null>(null);
-  const textChatOpen = !!owner && owner === chatOwner;
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
 
   function deliver(message: object) {
@@ -77,12 +62,12 @@ export function RunHome() {
   }, []);
 
   useEffect(() => {
-    active.current = focused && foreground && !textChatOpen;
+    active.current = focused && foreground;
     return () => {
       active.current = false;
       disconnect();
     };
-  }, [focused, foreground, owner, coach, textChatOpen]);
+  }, [focused, foreground, owner, coach]);
 
   function start(mode: StartMode) {
     if (!active.current) return;
@@ -148,9 +133,12 @@ export function RunHome() {
     try { packet = JSON.parse(raw); } catch { return; }
     if (packet.type === 'workout' && (packet.mode === 'run' || packet.mode === 'walk')) {
       start(packet.mode);
+    } else if (packet.type === 'report-reply' && owner && typeof packet.replyId === 'string' && typeof packet.data === 'string') {
+      confirmCoachReplyReport(owner, 'live', packet.replyId, packet.data);
     } else if (packet.type === 'text-chat' && owner) {
+      active.current = false;
       disconnect();
-      setChatOwner(owner);
+      router.navigate('/chat');
     } else if (packet.type === 'microphone' && liveUrl && transport.current) {
       if (microphonePending.current) return;
       microphonePending.current = true;
@@ -179,39 +167,36 @@ export function RunHome() {
     }
   }
 
-  const closeTextChat = () => setChatOwner(null);
-  const motion = useMotionEnabled();
-  const chat = textChatOpen && <Modal visible animationType={motion ? 'slide' : 'none'} onRequestClose={closeTextChat}>
-    <SafeAreaView style={styles.fill}>
-      <View style={styles.chatHeader}><Button label="Back to Home" tone="quiet" onPress={closeTextChat} /></View>
-      <ChatScreen />
-    </SafeAreaView>
-  </Modal>;
-
   if (CoachHomeView && coach && owner) {
     return <SafeAreaView edges={['top','left','right']} style={{ flex: 1, backgroundColor: '#FFE1C6' }}>
-      {focused && !textChatOpen && <StatusBar style="dark" />}
-      {focused && foreground && !textChatOpen && <CoachHomeView
+      {focused && <StatusBar style="dark" />}
+      {focused && foreground && <CoachHomeView
       key={owner + coach} ref={view} configuration={JSON.stringify({ coach, voiceEnabled: !!liveUrl })} style={{ flex: 1, backgroundColor: '#FFE1C6' }}
       onCoachMessage={event => onMessage(event.nativeEvent.message)}
     />}
-    {owner && focused && foreground && !textChatOpen && !keyboardVisible && <View style={{ backgroundColor: '#FCFAF6' }}><TodayWorkoutCard key={owner} owner={owner} /></View>}
-    {chat}</SafeAreaView>;
+    {owner && focused && foreground && <View style={{ backgroundColor: '#FCFAF6' }}><TodayWorkoutCard key={owner} owner={owner} /></View>}
+    </SafeAreaView>;
   }
   return <Screen><Card>
     <AppText variant="title">{coach ? `Your coach, ${coach === 'jett' ? 'Jett' : 'Moss'}` : 'Meet your coach'}</AppText>
     {coach && <View pointerEvents="none" style={styles.mascot}><CoachRiveAnimation coach={coach} kind="waiting" active={focused && foreground} /></View>}
     {!owner && <Button label="Sign in" onPress={() => router.push('/auth')} />}
     {owner && !coach && <AppText>Your coach appears here when your onboarding choice is available.</AppText>}
-    {owner && coach && <Button label="Message your coach" onPress={() => setChatOwner(owner)} />}
-    {owner && focused && foreground && !textChatOpen && <TodayWorkoutCard key={owner} owner={owner} />}
+    {owner && coach && (
+      <Pressable accessibilityRole="button" onPress={() => router.navigate('/chat')} style={styles.chatBar}>
+        <AppText style={styles.chatLabel}>Talk to {coach === 'jett' ? 'Jett' : 'Moss'}…</AppText>
+        <AppText style={styles.chatArrow} accessible={false}>→</AppText>
+      </Pressable>
+    )}
+    {owner && focused && foreground && <TodayWorkoutCard key={owner} owner={owner} />}
     <Button label="Profile" tone="quiet" onPress={() => router.push('/profile')} />
     <Button label="Settings" tone="quiet" onPress={() => router.push('/settings')} />
-  </Card>{chat}</Screen>;
+  </Card></Screen>;
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.canvas, backgroundImage: glass.gradient },
-  chatHeader: { paddingHorizontal: spacing.md },
+  chatBar: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 5, borderRadius: 26, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
+  chatLabel: { flexShrink: 1, color: colors.muted },
+  chatArrow: { padding: 12, borderRadius: 22, overflow: 'hidden', backgroundColor: '#FFE6D8', color: '#B74108' },
   mascot: { alignSelf: 'center', width: '100%', maxWidth: 320, height: 240 },
 });

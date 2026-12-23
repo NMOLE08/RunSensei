@@ -9,5 +9,7 @@ export function savedWorkoutLookup(message: string, evidence: ChatEvidence): Cha
   if (/hold|blocked|paused/i.test(context.plan?.state ?? '')) return { paragraphs: [say('your plan is on hold. Open Plan to review it before starting another workout.')], factIds: [], sourceIds: ['context'], suggestedQuestions: [] };
   const next = context.plan?.sessions[0];
   if (!next) return { paragraphs: [say('there is no next workout in the supplied saved plan. Open Plan to check your schedule.')], factIds: [], sourceIds: ['context'], suggestedQuestions: [] };
-  return { paragraphs: [say('your next saved workout is shown below. Open its Plan entry for the authored session and guidance.')], factIds: evidence.facts.filter(f => ['next_duration', 'next_distance'].includes(f.id) && f.value !== null).map(f => f.id), sourceIds: [`workout:${next.id}`], suggestedQuestions: ['How should I approach that workout?'] };
+  return { paragraphs: [say(context.coach === 'moss'
+    ? 'here’s the session in the notebook. Open Plan for the details.'
+    : 'here’s what you have coming up. Open Plan and we can talk through any part of it.')], factIds: evidence.facts.filter(f => ['next_duration', 'next_distance'].includes(f.id) && f.value !== null).map(f => f.id), sourceIds: [`workout:${next.id}`], suggestedQuestions: ['How should I approach that workout?'] };
 }

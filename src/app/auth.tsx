@@ -5,6 +5,7 @@ import { signInWithGoogle } from '@/services/auth/supabase';
 
 export default function AuthScreen() {
   const auth = useAuth();
+  const retryingConnection = auth.status === 'network_error';
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -13,7 +14,7 @@ export default function AuthScreen() {
     setBusy(true);
     setMessage(null);
     try {
-      await signInWithGoogle();
+      if (!retryingConnection) await signInWithGoogle();
       await auth.retry();
     } catch (error) {
       setMessage(
@@ -29,7 +30,8 @@ export default function AuthScreen() {
   return (
     <Login
       busy={busy}
-      message={message}
+      actionLabel={retryingConnection ? 'Try again' : undefined}
+      message={retryingConnection ? 'Torto couldn’t connect. Check your internet connection and try again.' : message ?? auth.error}
       onPress={() => {
         void submit();
       }}
