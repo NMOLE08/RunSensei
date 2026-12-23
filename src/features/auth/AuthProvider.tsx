@@ -161,6 +161,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initialRestore = setTimeout(() => { void restore(); }, 0);
     const listener = supabase.auth.onAuthStateChange((event, session: Session | null) => {
       if (event === 'INITIAL_SESSION') return;
+      if (event === 'USER_UPDATED' && session && session.user.id === userRef.current?.id
+        && statusRef.current === 'ready' && !transitionOwnerRef.current && session.user.user_metadata?.torto_welcomed === true
+        && !userRef.current.user_metadata?.torto_welcomed) {
+        setUser(session.user);
+        return;
+      }
       if (session?.user.id === userRef.current?.id && statusRef.current === 'ready' && !transitionOwnerRef.current
         && (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')) return;
       if (!session) {

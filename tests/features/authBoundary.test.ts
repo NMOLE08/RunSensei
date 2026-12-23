@@ -40,6 +40,13 @@ describe('account-first route decisions', () => {
     expect(result).toEqual({ ownerId: 'account-recording', error: null });
     expect(prepare).toHaveBeenCalledWith('account-recording');
   });
+  it('keeps the first welcome outside assessment steps and skips it once acknowledged', () => {
+    const fresh = { status: 'not_started' as const, currentStep: null, schemaVersion: 1, answers: {} };
+    expect(requiredAccountRoute('ready', fresh)).toBe('/welcome');
+    expect(requiredAccountRoute('ready', fresh, true)).toBe('/onboarding/goal');
+    expect(requiredAccountRoute('signed_out', fresh)).toBe('/auth');
+    expect(requiredAccountRoute('initializing', fresh)).toBeNull();
+  });
   it('resumes an incomplete account at its saved onboarding step', () => {
     expect(requiredAccountRoute('ready', { status: 'in_progress', currentStep: 'goal', schemaVersion: 3, answers: {} })).toBe('/onboarding/goal');
     expect(requiredAccountRoute('ready', { status: 'in_progress', currentStep: 'coach', schemaVersion: 7, answers: { coachId: 'jett' } })).toBe('/onboarding/coach');

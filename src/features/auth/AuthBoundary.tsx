@@ -10,9 +10,10 @@ import type { RemoteOnboardingProgress } from '@/services/account/onboardingProg
 
 const onboardingSteps = new Set(['running', 'performance', 'goal', 'availability', 'assessment', 'coach']);
 
-export function requiredAccountRoute(status: AuthStatus, onboarding: RemoteOnboardingProgress | null): string | null {
+export function requiredAccountRoute(status: AuthStatus, onboarding: RemoteOnboardingProgress | null, welcomed = false): string | null {
   if (status === 'signed_out' || status === 'network_error') return '/auth';
   if (status !== 'ready') return null;
+  if (onboarding?.status === 'not_started' && !welcomed) return '/welcome';
   if (onboarding?.status !== 'completed') return `/onboarding/${onboardingSteps.has(onboarding?.currentStep ?? '') ? onboarding?.currentStep : 'goal'}`;
   return '/';
 }
@@ -20,13 +21,21 @@ export function requiredAccountRoute(status: AuthStatus, onboarding: RemoteOnboa
 export function AuthBoundary({ children }: { children: ReactNode }) {
   const auth = useAuth(); const segments = useSegments();
   const isAuth = segments[0] === 'auth'; const isOnboarding = segments[0] === 'onboarding';
-  const required = requiredAccountRoute(auth.status, auth.onboarding);
+  const isWelcome = segments[0] === 'welcome';
+  const required = requiredAccountRoute(auth.status, auth.onboarding, auth.user?.user_metadata?.torto_welcomed === true);
   // Completed runners may re-open an onboarding section to edit saved facts.
   const editingCompletedOnboarding = auth.status === 'ready' && auth.onboarding?.status === 'completed' && isOnboarding;
-  useEffect(() => { if (required && !editingCompletedOnboarding && !(required === '/auth' && isAuth) && !(required.startsWith('/onboarding/') && isOnboarding) && !(required === '/' && !isAuth && !isOnboarding)) router.replace(required as never); }, [required, isAuth, isOnboarding, editingCompletedOnboarding]);
+  const redirect = required && !editingCompletedOnboarding && (
+    required === '/auth' ? !isAuth :
+    required === '/welcome' ? !isWelcome :
+    required === '/' ? isAuth || isWelcome || isOnboarding : !isOnboarding
+  );
+  useEffect(() => {
+    if (redirect && required) router.replace(required as never);
+  }, [redirect, required]);
   if (auth.status === 'initializing') return <Loading title="Checking your account…" />;
   if (auth.status === 'account_transition_blocked') return <AccountTransitionRecovery />;
-  if (required && ((required === '/auth' && !isAuth) || (required.startsWith('/onboarding/') && !isOnboarding))) return <Loading title={required === '/auth' ? 'Opening sign-in…' : 'Getting started…'} />;
+  if (redirect && (required !== '/' || isWelcome)) return <Loading title={required === '/auth' ? 'Opening sign-in…' : 'Getting started…'} />;
   return <>{children}</>;
 }
 
