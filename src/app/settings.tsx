@@ -72,6 +72,9 @@ export default function SettingsScreen() {
         />
 
         <Group title="Preferences">
+          <Row label="Replay welcome screen" detail="Meet Moss and Jett again. Your name won’t change."
+            onPress={() => router.push('/replay-welcome' as Href)} />
+          <Rule />
           <Row label="Replay onboarding" detail="Try every step without changing your profile or plan."
             onPress={() => router.push('/replay-onboarding' as Href)} />
           <Rule />
