@@ -1,4 +1,5 @@
 import { SelectionPulse } from './Motion';
+import { fontFamily } from './tokens';
 import { usePathname } from 'expo-router';
 import { Image } from 'react-native';
 
@@ -34,7 +35,7 @@ export const dockOptions = {
   tabBarInactiveBackgroundColor: 'transparent',
   tabBarLabelStyle: {
     fontSize: 11.5,
-    fontWeight: '600',
+    fontFamily: fontFamily.semiBold,
   },
 } as const;
 

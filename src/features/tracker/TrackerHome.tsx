@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useRouter, type Href } from 'expo-router';
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
+import { Text } from '@/design/Text';
 import { useTrackerHistory } from './useTrackerHistory';
 import { PendingResearchCheckinCard } from './PendingResearchCheckinCard';
 import { weeklyStats } from './weeklyStats';

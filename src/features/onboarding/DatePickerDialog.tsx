@@ -1,7 +1,8 @@
 import { MotionPressable, useMotionEnabled } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '@/design/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DateWheel, WHEEL_HEIGHT } from './DateWheel';
 import { dateFromClampedParts, daysInMonth } from './dateOnly';

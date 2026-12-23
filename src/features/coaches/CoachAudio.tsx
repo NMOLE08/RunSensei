@@ -1,5 +1,6 @@
 import { MotionPressable } from '@/design/Motion';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 
 const BARS = [
   12, 22, 34, 18, 28, 46, 38, 20, 14, 30, 52, 44, 26, 34, 16, 24, 40, 58, 48, 30, 18, 36, 56, 42, 28, 16, 24, 44, 34,

@@ -1,7 +1,8 @@
 import { MotionPressable, useMotionEnabled } from '@/design/Motion';
 import { requiredDynamicTrainingDays } from '@/domain/coaching/workloadEngine';
 import { haptic } from '@/services/haptics';
-import { Image, LayoutAnimation, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Image, LayoutAnimation, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { Text } from '@/design/Text';
 
 type Value = 'finish' | 'improve_performance';
 

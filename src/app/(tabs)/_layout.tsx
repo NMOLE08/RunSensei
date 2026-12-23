@@ -46,7 +46,7 @@ export default function TabLayout() {
       tabBarHideOnKeyboard: true,
       headerStyle: { backgroundColor: colors.canvas },
       headerBackground: () => <View style={[styles.header, lightHeader && styles.homeShell]} />,
-      headerTitleStyle: { color: lightHeader ? '#241F1B' : colors.ink, fontFamily: lightHeader ? undefined : fontFamily.body, fontSize: 26, fontWeight: '800' },
+      headerTitleStyle: { color: lightHeader ? '#241F1B' : colors.ink, fontFamily: fontFamily.semiBold, fontSize: 28 },
       ...dockOptions,
       tabBarStyle: [dockOptions.tabBarStyle, {
         marginBottom: insets.bottom + 6,

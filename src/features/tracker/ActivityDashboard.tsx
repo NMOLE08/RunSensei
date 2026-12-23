@@ -5,10 +5,10 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '@/design/Text';
 
 type ActivityMode = 'run' | 'walk';
 type DashboardStatus = 'ready' | 'loading' | 'unavailable';

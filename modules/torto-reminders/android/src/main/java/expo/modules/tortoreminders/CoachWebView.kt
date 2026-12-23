@@ -17,6 +17,13 @@ import expo.modules.kotlin.views.ExpoView
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
+internal val coachFontFiles = setOf(
+  "BeVietnamPro-Regular.ttf",
+  "BeVietnamPro-Medium.ttf",
+  "BeVietnamPro-SemiBold.ttf",
+  "BeVietnamPro-Bold.ttf",
+)
+
 internal const val COACH_ORIGIN = "https://torto-coach.invalid"
 
 internal fun bundledCoachAsset(context: Context, file: String): WebResourceResponse? {
@@ -24,12 +31,12 @@ internal fun bundledCoachAsset(context: Context, file: String): WebResourceRespo
     "index.html" -> "text/html"
     "style.css" -> "text/css"
     "app.js", "transport.js", "run-intent.js", "mic.js", "puppet.js", "speech-motion.js" -> "application/javascript"
-    "inter.ttf" -> "font/ttf"
+    in coachFontFiles -> "font/ttf"
     "art/moss.jpg", "art/track.jpg", "art/bridge.jpg" -> "image/jpeg"
     "art/jett-portrait.png", "art/moss-matte.png", "art/torto-logo.png" -> "image/png"
     else -> return null
   }
-  return runCatching { WebResourceResponse(mime, null, context.assets.open("torto-coach/$file")) }.getOrNull()
+  return runCatching { WebResourceResponse(mime, null, context.assets.open(if (file in coachFontFiles) file else "torto-coach/$file")) }.getOrNull()
 }
 
 internal fun blockedWebResource() =

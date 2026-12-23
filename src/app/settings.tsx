@@ -1,6 +1,7 @@
 import { setHapticsEnabled, useHapticsPreference } from '@/services/haptics';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { getLocalAccount } from '@/application/localAccount';

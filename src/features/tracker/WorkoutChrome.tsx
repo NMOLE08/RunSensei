@@ -1,6 +1,7 @@
 import { MotionPressable } from '@/design/Motion';
 import React from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/design/Text';
 
 export type WorkoutHeaderProps = {
   title: string; status: string; quality: string;

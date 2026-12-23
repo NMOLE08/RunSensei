@@ -1,7 +1,8 @@
 import { MotionPressable, SegmentIndicator } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 
 const gradient = {
   backgroundImage: 'linear-gradient(125deg, #FFF0DC, #FFD3AD)',

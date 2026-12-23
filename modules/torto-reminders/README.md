@@ -18,7 +18,7 @@ Notification Snooze and Dismiss actions are native BroadcastReceivers. Snooze ro
 
 The Activity chooses its theme before creation from Android keyguard state: locked reminders stay opaque, and unlocked reminders show a rounded card over the actual underlying screen with native dim-behind. System bars and display cutouts pad the WebView viewport. The display mode is native-owned metadata, and an unlocked card recreates as opaque if it resumes while locked.
 
-WebView requests are limited to an exact synthetic HTTPS host and an asset allowlist. Network/file/content access, extra windows and navigation are blocked. Metadata is served as JSON and rendered with `textContent`, never injected into HTML or JavaScript. Moss defaults to Redrawn Hands, with `mossTimerVariant:'wrist'` available. Timer signals play once and hold the last frame; reduced motion displays a still pose. Assets and Inter font were extracted from the approved local reminder preview.
+WebView requests are limited to an exact synthetic HTTPS host and an asset allowlist. Network/file/content access, extra windows and navigation are blocked. Metadata is served as JSON and rendered with `textContent`, never injected into HTML or JavaScript. Moss defaults to Redrawn Hands, with `mossTimerVariant:'wrist'` available. Timer signals play once and hold the last frame; reduced motion displays a still pose. Artwork comes from the approved local reminder preview. Both offline views use the app’s bundled Be Vietnam Pro fonts.
 
 Validation:
 

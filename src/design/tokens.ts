@@ -64,14 +64,26 @@ export const journey = {
 export const spacing = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 24, xl: 32, xxl: 48, section: 40 } as const;
 export const radius = { small: 8, medium: 12, large: 18, pill: 999 } as const;
 export const premiumRadius = { control: 16, card: 24, hero: 32 } as const;
-export const fontFamily = { body: 'Inter', mono: 'IBMPlexMono', display: 'PixelifySans' } as const;
+export const fontFamily = {
+  regular: 'BeVietnamPro-Regular',
+  medium: 'BeVietnamPro-Medium',
+  semiBold: 'BeVietnamPro-SemiBold',
+  bold: 'BeVietnamPro-Bold',
+} as const;
+
 export const typography = {
-  hero: { fontSize: 40, lineHeight: 44, letterSpacing: -1.3 },
-  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.7 },
-  section: { fontSize: 21, lineHeight: 27, letterSpacing: -0.25 },
-  body: { fontSize: 16, lineHeight: 24 },
-  small: { fontSize: 14, lineHeight: 20 },
-  meta: { fontSize: 11, lineHeight: 16, letterSpacing: 0.8 },
+  hero: { fontSize: 32, lineHeight: 40, letterSpacing: -1, fontWeight: '700' },
+  title: { fontSize: 28, lineHeight: 34, letterSpacing: -0.7, fontWeight: '600' },
+  section: { fontSize: 20, lineHeight: 27, letterSpacing: -0.4, fontWeight: '600' },
+  workout: { fontSize: 18, lineHeight: 24, letterSpacing: -0.3, fontWeight: '600' },
+  body: { fontSize: 16, lineHeight: 24, fontWeight: '400' },
+  coach: { fontSize: 15, lineHeight: 23, fontWeight: '400' },
+  button: { fontSize: 16, lineHeight: 22, letterSpacing: -0.2, fontWeight: '600' },
+  small: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
+  meta: { fontSize: 11, lineHeight: 16, letterSpacing: 1.2, fontWeight: '600' },
+  metric: { fontSize: 34, lineHeight: 42, letterSpacing: -1.4, fontWeight: '700' },
+  timer: { fontSize: 56, lineHeight: 68, letterSpacing: -2, fontWeight: '700' },
+  unit: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
 } as const;
 export const elevation = {
   card: { shadowColor: '#111612', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 18, elevation: 2 },

@@ -1,13 +1,13 @@
+import { typography } from '@/design/tokens';
 import { MotionPressable, Reveal } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/design/Text';
 import { useRouter } from 'expo-router';
 
 import { isDateOnly } from '@/domain/calendar/dateOnly';
@@ -29,11 +29,6 @@ const INK = '#1D1917';
 const MUTED = '#67615B';
 const BORDER = '#EADFD6';
 
-const fontFamily = Platform.select({
-  ios: 'System',
-  android: 'Inter',
-  default: 'System',
-});
 
 export async function readTodayWorkout(owner: string): Promise<TodayWorkout> {
   const facts = await loadCurrentAccountPlanFacts();
@@ -263,23 +258,15 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   eyebrow: {
-    fontFamily,
     fontSize: 12,
     fontWeight: '600',
     color: BURNT,
     letterSpacing: 0.2,
     marginBottom: 4,
   },
-  title: {
-    fontFamily,
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 23,
-    color: INK,
-  },
+  title: { ...typography.workout, color: INK },
   detail: {
-    fontFamily,
-    fontSize: 13,
+    ...typography.small,
     color: MUTED,
     marginTop: 4,
   },
@@ -296,7 +283,6 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   capsuleText: {
-    fontFamily,
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '600',

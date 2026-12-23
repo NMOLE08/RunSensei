@@ -1,6 +1,7 @@
 import { MotionPressable } from '@/design/Motion';
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text, TextInput } from '@/design/Text';
 
 export type Details = { name: string; email: string; phone: string; dob: string };
 

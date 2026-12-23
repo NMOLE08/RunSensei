@@ -1,4 +1,5 @@
-import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { Text } from '@/design/Text';
 import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import type { CurrentTrainingStatus } from '@/domain/assessment/types';

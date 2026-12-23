@@ -4,13 +4,13 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/design/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrivacyPolicyLink } from './PrivacyPolicyLink';
-import { TrackMark, colors, fontFamily } from './AuthBrand';
+import { TrackMark, colors } from './AuthBrand';
 
 type LoginProps = {
   busy: boolean;
@@ -125,7 +125,6 @@ const styles = StyleSheet.create({
     marginTop: 36,
     maxWidth: 360,
     color: colors.ink,
-    fontFamily,
     fontSize: 32,
     fontWeight: '700',
     lineHeight: 39,
@@ -136,7 +135,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
     maxWidth: 242,
     color: colors.muted,
-    fontFamily,
     fontSize: 17,
     fontWeight: '400',
     lineHeight: 23,
@@ -171,7 +169,6 @@ const styles = StyleSheet.create({
   buttonLabel: {
     flexShrink: 1,
     color: colors.black,
-    fontFamily,
     fontSize: 17,
     fontWeight: '600',
     lineHeight: 22,
@@ -182,7 +179,6 @@ const styles = StyleSheet.create({
     marginTop: 14,
     maxWidth: 340,
     color: colors.error,
-    fontFamily,
     fontSize: 15,
     lineHeight: 20,
     textAlign: 'center',
@@ -192,7 +188,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     maxWidth: 300,
     color: colors.muted,
-    fontFamily,
     fontSize: 13,
     fontWeight: '400',
     lineHeight: 18,

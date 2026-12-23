@@ -3,13 +3,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Text } from '@/design/Text';
 
 export const WHEEL_ROW_HEIGHT = 46;
 export const WHEEL_HEIGHT = WHEEL_ROW_HEIGHT * 5;

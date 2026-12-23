@@ -3,14 +3,14 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '@/design/Text';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TrackMark, colors, fontFamily } from './AuthBrand';
+import { TrackMark, colors } from './AuthBrand';
 
 const HORIZONTAL_PADDING = 16;
 const VERTICAL_PADDING = 20;
@@ -183,7 +183,6 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   title1: {
-    fontFamily,
     fontWeight: '700',
     marginTop: 24,
     color: colors.ink,
@@ -193,7 +192,6 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   title2: {
-    fontFamily,
     fontWeight: '600',
     marginTop: 30,
     color: colors.ink,
@@ -210,7 +208,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   subheadline: {
-    fontFamily,
     fontWeight: '400',
     marginLeft: 9,
     color: colors.muted,

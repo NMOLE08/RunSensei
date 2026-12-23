@@ -1,6 +1,8 @@
+import { typography } from '@/design/tokens';
 import { Reveal, useMotionEnabled } from '@/design/Motion';
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ExitPreviewButton } from './JourneyKit';
 
@@ -196,22 +198,16 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: {
+    ...typography.hero,
     color: '#211F1C',
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.7,
-    lineHeight: 34,
     textAlign: 'center',
   },
   body: {
+    ...typography.body,
     alignSelf: 'center',
     maxWidth: 330,
     marginTop: 8,
     color: '#68615B',
-    fontSize: 15,
-    fontWeight: '400',
-    letterSpacing: 0.1,
-    lineHeight: 22,
     textAlign: 'center',
   },
   actions: {

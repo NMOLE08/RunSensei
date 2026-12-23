@@ -58,13 +58,13 @@ internal object ReminderWebView {
             "index.html" -> "text/html"
             "app.js" -> "application/javascript"
             "style.css" -> "text/css"
-            "inter.ttf" -> "font/ttf"
+            in coachFontFiles -> "font/ttf"
             "lines.json" -> "application/json"
             "moss-0.mp3", "moss-1.mp3", "moss-2.mp3", "moss-3.mp3", "jett-0.mp3", "jett-1.mp3", "jett-2.mp3", "jett-3.mp3" -> "audio/mpeg"
             "moss-animation.webp", "moss-first.webp", "moss-last.webp", "moss_wrist-animation.webp", "moss_wrist-first.webp", "moss_wrist-last.webp", "jett-animation.webp", "jett-first.webp", "jett-last.webp" -> "image/webp"
             else -> return blocked()
           }
-          return runCatching { WebResourceResponse(mime, if(mime.startsWith("text") || mime == "application/javascript") "UTF-8" else null, context.assets.open("torto-reminders/$file")) }.getOrElse { blocked() }
+          return runCatching { WebResourceResponse(mime, if(mime.startsWith("text") || mime == "application/javascript") "UTF-8" else null, context.assets.open(if (file in coachFontFiles) file else "torto-reminders/$file")) }.getOrElse { blocked() }
         }
       }
     }

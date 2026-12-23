@@ -1,5 +1,6 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 const parse = (v: string) => {
