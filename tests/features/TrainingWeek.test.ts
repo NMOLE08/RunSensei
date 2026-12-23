@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
-import { DayGrid } from '@/features/onboarding/TrainingWeek';
+import { DayGrid, TrainingDayAction } from '@/features/onboarding/TrainingWeek';
 import { haptic } from '@/services/haptics';
 
 jest.mock('react-native-reanimated', () => ({
@@ -103,6 +103,31 @@ describe('DayGrid', () => {
     expect(films()).toHaveLength(0);
   });
 
+  it('enables the embedded action only at the target and respects the parent save state', async () => {
+    root = createRoot();
+    const onPress = jest.fn();
+    const action = () => root!.container.queryAll((node: TestInstance) => node.props.accessibilityRole === 'button')[0]!;
+    const show = async (selected: number[], disabled = false) => {
+      await act(async () => {
+        root!.render(React.createElement(
+          TrainingDayAction.Provider,
+          { value: { onPress, disabled, label: 'Review my choices' } },
+          React.createElement(DayGrid, { names: DAYS, selected, target: 3, onToggle: jest.fn() }),
+        ));
+      });
+    };
+    await show([0, 2]);
+    expect(action().props.disabled).toBe(true);
+    expect(action().props.children.props.children).toBe('Choose 1 more day');
+    await show([0, 2, 4]);
+    expect(action().props.disabled).toBe(false);
+    expect(action().props.children.props.children).toBe('Review my choices');
+    action().props.onPress();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    await show([0, 2, 4], true);
+    expect(action().props.disabled).toBe(true);
+  });
+
   it('maps the measured layout to bubble launch origins', async () => {
     const onToggle = jest.fn();
     root = createRoot();
@@ -114,7 +139,7 @@ describe('DayGrid', () => {
     )[0]!;
     await act(async () => {
       measured.props.onLayout({
-        nativeEvent: { layout: { x: 0, y: 0, width: 350, height: 310 } },
+        nativeEvent: { layout: { x: 12, y: 64, width: 350, height: 69 } },
       });
     });
 
@@ -129,9 +154,12 @@ describe('DayGrid', () => {
       null,
       null,
     ]);
-    expect(nodes[0]!.props.originX).toBe(25);
-    expect(nodes[0]!.props.originY).toBe(286);
-    expect(nodes[2]!.props.originX).toBe(125);
-    expect(nodes[2]!.props.originY).toBe(286);
+    // The two resting spots straddle the stage midpoint. The row sits below that stage.
+    const stageHeight = nodes[0]!.props.spot.y + nodes[2]!.props.spot.y;
+    const circleCenter = stageHeight + 64 + 69 - 42 / 2;
+    expect(nodes[0]!.props.originX).toBe(12 + 25);
+    expect(nodes[0]!.props.originY).toBeCloseTo(circleCenter);
+    expect(nodes[2]!.props.originX).toBe(12 + 125);
+    expect(nodes[2]!.props.originY).toBeCloseTo(circleCenter);
   });
 });

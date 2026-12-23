@@ -1,6 +1,6 @@
 import { MotionPressable, useMotionEnabled } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import LottieView from 'lottie-react-native';
@@ -25,7 +25,13 @@ const COLORS = {
 const ghostIn = FadeIn.delay(170).duration(165);
 const ghostOut = FadeOut.duration(120);
 
-const DAY_BUTTON_HEIGHT = 48;
+export const TrainingDayAction = createContext<{
+  onPress: () => void;
+  disabled: boolean;
+  label: string;
+} | null>(null);
+
+const ROW_INSET = 12;
 
 const STAGE_MIN = 184;
 const STAGE_MAX = 274;
@@ -53,7 +59,8 @@ export function DayGrid({
 }) {
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const motion = useMotionEnabled();
-  const [area, setArea] = useState<{ width: number; height: number } | null>(null);
+  const action = useContext(TrainingDayAction);
+  const [row, setRow] = useState<{ width: number; bottom: number } | null>(null);
 
   const stageHeight = Math.round(
     Math.max(
@@ -63,21 +70,20 @@ export function DayGrid({
     ),
   );
 
-  const contentWidth = area ? area.width : Math.min(560, viewportWidth - 40);
+  const contentWidth = row ? row.width + ROW_INSET * 2 : Math.min(560, viewportWidth - 40);
 
+  const diameter = Math.max(22, Math.min(42, Math.floor((contentWidth - 2 * ROW_INSET) / 7) - 5));
   const chosen = new Set(selected.filter((day) => Number.isInteger(day) && day >= 0 && day < 7));
   const ordered = Array.from(chosen).sort((a, b) => a - b);
   const count = ordered.length;
   const remaining = target - count;
   const over = remaining < 0;
 
-  const countText = over ? `${count} selected` : `${count} of ${target} days`;
-  const hint =
-    remaining === 0
-      ? 'Tap a selected day to swap it.'
-      : over
-        ? `Deselect ${Math.abs(remaining)} ${Math.abs(remaining) === 1 ? 'day' : 'days'} to fit your new schedule.`
-        : null;
+  const daysLeft = Math.abs(remaining);
+  const prompt = over
+    ? `Remove ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
+    : `Choose ${daysLeft} more ${daysLeft === 1 ? 'day' : 'days'}`;
+  const disabledAction = remaining !== 0 || !action || action.disabled;
 
   const renderStage = () => (
     <View
@@ -147,9 +153,9 @@ export function DayGrid({
         }}
         style={({ pressed }) => [
           styles.dayButton,
-          isSelected && styles.dayButtonSelected,
+
           disabled && styles.dayButtonDisabled,
-          pressed && (isSelected ? styles.dayButtonSelectedPressed : styles.dayButtonPressed),
+          pressed && styles.pressed,
         ]}
       >
         <Text
@@ -166,56 +172,82 @@ export function DayGrid({
         >
           {shortName}
         </Text>
+        <View
+          style={[
+            styles.circle,
+            { width: diameter, height: diameter },
+            isSelected && styles.selectedCircle,
+          ]}
+        >
+          {isSelected ? (
+            <View style={styles.tick} />
+          ) : (
+            <>
+              <View style={styles.plus} />
+              <View style={[styles.plus, styles.vertical]} />
+            </>
+          )}
+        </View>
       </MotionPressable>
     );
   };
 
   return (
     <View style={styles.dayRoot}>
-      <View
-        style={styles.pickerArea}
-        onLayout={(event) => {
-          const { width, height } = event.nativeEvent.layout;
-          setArea((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
-        }}
-      >
-        {renderStage()}
-
-        <View style={styles.row}>{names.map((name, index) => renderDay(name, index))}</View>
-
-        {area ? (
-          <View
-            style={styles.bubbleLayer}
-            pointerEvents="none"
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            {names.map((name, index) => {
-              const rank = ordered.indexOf(index);
-              const spot = rank >= 0 ? bubbleSpot(area.width, stageHeight, count, rank) : null;
-              return (
-                <WeekBubble
-                  key={index}
-                  day={index}
-                  label={name.slice(0, 3)}
-                  originX={(index + 0.5) * (area.width / 7)}
-                  originY={area.height - DAY_BUTTON_HEIGHT / 2}
-                  spot={spot}
-                  motion={motion}
-                />
-              );
-            })}
-          </View>
-        ) : null}
+      {renderStage()}
+      <View style={styles.dayCard}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>Training days</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.progressCount}>
+            {count} of {target}
+          </Text>
+        </View>
+        <View
+          style={styles.row}
+          onLayout={({ nativeEvent: { layout } }) => {
+            setRow({ width: layout.width, bottom: layout.y + layout.height });
+          }}
+        >
+          {names.map(renderDay)}
+        </View>
+        <Text style={styles.progressHint}>You can change these days later.</Text>
+        <MotionPressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: disabledAction }}
+          disabled={disabledAction}
+          onPress={action?.onPress}
+          style={({ pressed }) => [styles.action, disabledAction && styles.waiting, pressed && styles.pressed]}
+        >
+          <Text style={[styles.actionLabel, disabledAction && styles.waitingLabel]}>
+            {remaining === 0 ? action?.label ?? 'Continue' : prompt}
+          </Text>
+        </MotionPressable>
       </View>
-
-      <View style={styles.progress}>
-        <Text accessibilityLiveRegion="polite" style={styles.progressCount}>
-          {countText}
-        </Text>
-        {hint ? <Text style={styles.progressHint}>{hint}</Text> : null}
-      </View>
+      {row ? (
+        <View
+          style={styles.bubbleLayer}
+          pointerEvents="none"
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {names.map((name, index) => {
+            const rank = ordered.indexOf(index);
+            const spot = rank >= 0 ? bubbleSpot(contentWidth, stageHeight, count, rank) : null;
+            return (
+              <WeekBubble
+                key={index}
+                day={index}
+                label={name.slice(0, 3)}
+                originX={ROW_INSET + (index + 0.5) * (row.width / 7)}
+                originY={stageHeight + row.bottom - diameter / 2}
+                spot={spot}
+                motion={motion}
+              />
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -275,13 +307,28 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
-    gap: 4,
     backgroundColor: COLORS.page,
   },
-  pickerArea: {
-    width: '100%',
-    position: 'relative',
+  dayCard: {
+    backgroundColor: COLORS.panel,
+    borderRadius: 28,
+    paddingVertical: 22,
+    shadowColor: '#63351D',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: COLORS.border,
   },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 22,
+    marginBottom: 20,
+    gap: 8,
+  },
+  cardTitle: { flexShrink: 1, fontSize: 18, fontWeight: '700', letterSpacing: -0.5, color: COLORS.ink },
   stage: {
     width: '100%',
     position: 'relative',
@@ -299,37 +346,43 @@ const styles = StyleSheet.create({
     opacity: 0.31,
   },
   row: {
-    width: '100%',
+    marginHorizontal: ROW_INSET,
     flexDirection: 'row',
     direction: 'ltr',
-    alignItems: 'stretch',
   },
   dayButton: {
     flex: 1,
     minWidth: 0,
-    minHeight: DAY_BUTTON_HEIGHT,
-    marginHorizontal: 2,
-    paddingHorizontal: 0,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 9,
+  },
+  circle: {
+    borderRadius: 32,
+    backgroundColor: '#F4F1EC',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.panel,
   },
-  dayButtonSelected: {
+  selectedCircle: {
     backgroundColor: COLORS.active,
-    borderColor: COLORS.active,
+    shadowColor: COLORS.active,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 3,
   },
-  dayButtonDisabled: {
-    opacity: 0.68,
+  plus: { position: 'absolute', width: 12, height: 1.6, borderRadius: 1, backgroundColor: '#796A5E' },
+  vertical: { transform: [{ rotate: '90deg' }] },
+  tick: {
+    width: 8,
+    height: 14,
+    borderBottomWidth: 2.5,
+    borderRightWidth: 2.5,
+    borderColor: COLORS.white,
+    transform: [{ translateY: -1.5 }, { rotate: '45deg' }],
   },
-  dayButtonPressed: {
-    backgroundColor: COLORS.pressedSurface,
-  },
-  dayButtonSelectedPressed: {
-    backgroundColor: 'rgba(196, 66, 9, 0.82)',
-  },
+  dayButtonDisabled: { opacity: 0.72 },
+  pressed: { opacity: 0.78 },
   dayLabel: {
     color: COLORS.ink,
     fontSize: 14,
@@ -339,7 +392,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   dayLabelSelected: {
-    color: COLORS.white,
+    color: COLORS.active,
     fontWeight: '700',
   },
   dayLabelDisabled: {
@@ -350,31 +403,27 @@ const styles = StyleSheet.create({
     direction: 'ltr',
     overflow: 'visible',
   },
-  progress: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: 12,
-    paddingTop: 14,
-    paddingBottom: 2,
-  },
-  progressCount: {
-    color: COLORS.active,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
+  progressCount: { color: COLORS.active, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   progressHint: {
     color: COLORS.muted,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-    letterSpacing: -0.1,
+    fontSize: 14,
+    lineHeight: 20,
     textAlign: 'center',
+    marginHorizontal: 16,
+    marginTop: 22,
+    marginBottom: 32,
   },
+  action: {
+    marginHorizontal: 18,
+    padding: 12,
+    minHeight: 54,
+    borderRadius: 18,
+    backgroundColor: COLORS.active,
+    justifyContent: 'center',
+  },
+  actionLabel: { fontSize: 16, fontWeight: '700', color: COLORS.white, textAlign: 'center' },
+  waiting: { backgroundColor: '#FFEAD8' },
+  waitingLabel: { color: '#9C3509' },
 
   frequencyRoot: {
     width: '100%',

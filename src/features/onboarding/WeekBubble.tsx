@@ -44,14 +44,14 @@ type DropletSpec = {
 };
 
 const DROPLETS: DropletSpec[] = [
-  { angleDeg: -92, startRadius: 37, travel: 15, width: 6, height: 8.5, color: '#FFAFCC' },
-  { angleDeg: -46, startRadius: 35, travel: 19, width: 5, height: 7, color: '#8CE8FF' },
-  { angleDeg: -4, startRadius: 38, travel: 14, width: 6.5, height: 6.5, color: '#FFE29A' },
-  { angleDeg: 38, startRadius: 36, travel: 18, width: 5, height: 8, color: '#C3A6FF' },
-  { angleDeg: 84, startRadius: 37, travel: 16, width: 4.5, height: 6.5, color: '#A8D8FF' },
-  { angleDeg: 130, startRadius: 35, travel: 20, width: 6, height: 8.5, color: '#FFC2D4' },
-  { angleDeg: 172, startRadius: 38, travel: 14, width: 5, height: 6, color: '#95EFFF' },
-  { angleDeg: 222, startRadius: 36, travel: 18, width: 4.5, height: 7.5, color: '#D3B8FF' },
+  { angleDeg: -92, startRadius: 37, travel: 15, width: 6, height: 8.5, color: '#FFA571' },
+  { angleDeg: -46, startRadius: 35, travel: 19, width: 5, height: 7, color: '#FFD1AA' },
+  { angleDeg: -4, startRadius: 38, travel: 14, width: 6.5, height: 6.5, color: '#FFE1AA' },
+  { angleDeg: 38, startRadius: 36, travel: 18, width: 5, height: 8, color: '#F29666' },
+  { angleDeg: 84, startRadius: 37, travel: 16, width: 4.5, height: 6.5, color: '#FFC591' },
+  { angleDeg: 130, startRadius: 35, travel: 20, width: 6, height: 8.5, color: '#FFB68F' },
+  { angleDeg: 172, startRadius: 38, travel: 14, width: 5, height: 6, color: '#FFE5BC' },
+  { angleDeg: 222, startRadius: 36, travel: 18, width: 4.5, height: 7.5, color: '#F0A066' },
 ];
 
 type DropletProps = DropletSpec & { pop: { get(): number } };
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   },
   labelWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   label: {
-    color: '#302935',
+    color: '#42291B',
     fontSize: 21,
     fontWeight: '700',
     letterSpacing: -0.5,
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
     height: BASE_SIZE,
     borderRadius: HALF,
     borderWidth: 1.5,
-    borderColor: 'rgba(140, 155, 255, 0.6)',
+    borderColor: 'rgba(238, 138, 78, 0.6)',
   },
   droplet: { position: 'absolute' },
 });
