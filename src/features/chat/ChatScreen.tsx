@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type PropsWithChildren } from 'react';
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable,
@@ -8,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useAuth } from '@/features/auth/AuthProvider';
+import type { CoachId } from '@/domain/coachSelection';
 import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
 import { colors, fontFamily } from '@/features/auth/AuthBrand';
 import { useCoachChat } from './useCoachChat';
@@ -62,8 +64,12 @@ function ChatCard({ children }: PropsWithChildren) {
 export default function ChatScreen() {
   const ownerId = useAuth().user?.id ?? null;
   const selectedCoach = useSelectedCoach();
-  const chat = useCoachChat(ownerId);
-  const coach = portraits[chat.evidence?.context.coach ?? selectedCoach ?? 'moss'];
+  return <TextConversation key={JSON.stringify([ownerId, selectedCoach])} ownerId={ownerId} selectedCoach={selectedCoach} />;
+}
+
+function TextConversation({ ownerId, selectedCoach }: { ownerId: string | null; selectedCoach: CoachId | null }) {
+  const chat = useCoachChat(ownerId, selectedCoach);
+  const coach = portraits[selectedCoach ?? chat.evidence?.context.coach ?? 'moss'];
   const [showHistory, setShowHistory] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -124,6 +130,7 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <StatusBar style="dark" />
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.toolbar}>
           <Pressable
@@ -134,7 +141,10 @@ export default function ChatScreen() {
           >
             <Text style={styles.icon}>‹</Text>
           </Pressable>
-          <Text accessibilityRole="header" style={styles.coachName}>{coach.name}</Text>
+          <View style={styles.toolbarTitle}>
+            <Text accessibilityRole="header" style={styles.coachName}>Text chat</Text>
+            <Text style={styles.caption}>With {coach.name}</Text>
+          </View>
           {chat.phase === 'ready' && (
             <>
               <Pressable
@@ -378,7 +388,8 @@ const styles = StyleSheet.create({
   newButton: { backgroundColor: peach, borderColor: peach },
   icon: { color: colors.ink, fontFamily, fontSize: 32, lineHeight: 35, marginTop: -3 },
   actionIcon: { color: inkOrange, fontFamily, fontSize: 23, lineHeight: 27 },
-  coachName: { flex: 1, color: colors.ink, fontFamily, fontSize: 22, fontWeight: '700', letterSpacing: -0.6 },
+  toolbarTitle: { flex: 1, gap: 1 },
+  coachName: { color: colors.ink, fontFamily, fontSize: 22, fontWeight: '700', letterSpacing: -0.6 },
   historyButton: { minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 14 },
   historySelected: { backgroundColor: peach },
   content: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 16, paddingTop: 10, gap: 12 },

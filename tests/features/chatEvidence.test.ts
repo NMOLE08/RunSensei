@@ -6,6 +6,7 @@ let mockArchives: ActivityArchiveMetadata[] = [];
 let mockArchiveUnavailable = false;
 let mockPlanState = 'active';
 let mockFirstCompleted = false;
+let mockDraftCoach: 'moss' | 'jett' | null = null;
 jest.mock('@/services/account/accountActivityArchive', () => ({ listArchivedActivities: async () => {
   if (mockArchiveUnavailable) throw new Error('Archive offline');
   return mockArchives;
@@ -16,9 +17,23 @@ jest.mock('@/application/localAccount', () => ({ getAuthenticatedAccountId: asyn
 jest.mock('@/application/trackerPreferences', () => ({ getTrackerUnits: async () => 'imperial' }));
 jest.mock('@/data/expoSqliteDatabase', () => ({ openAppDatabase: async () => mockDb }));
 jest.mock('@/data/migrations', () => ({ migrate: async () => undefined }));
-jest.mock('@/data/fitnessAssessmentRepository', () => ({ FitnessAssessmentRepository: class { async loadDraft() { return null; } } }));
+jest.mock('@/data/fitnessAssessmentRepository', () => ({ FitnessAssessmentRepository: class { async loadDraft() { return mockDraftCoach ? { coachId: mockDraftCoach } : null; } } }));
 jest.mock('@/data/repositories', () => ({ TrainingRepository: class { async getActiveExecution() { return { snapshot: { plan: { mode: 'real', recommendationState: mockPlanState }, assignments: [{ id: mockPrivateSessionId, logicalSessionId: 'logical-private', plannedDate: '2026-12-06', role: 'Easy run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 1200 }, purpose: 'Comfortable aerobic running', effortCue: 'Conversational effort', steps: [{ label: 'Easy run', instruction: 'x'.repeat(900), durationSeconds: 1200, paceRange: { label: 'easy', description: null, minSecondsPerKm: 390, maxSecondsPerKm: 420 } }], approvedAlternatives: [] }) }, { logicalSessionId: 'past-private', plannedDate: '2026-12-01', role: 'Easy run', prescriptionJson: '{}' }, { id: 'locked-private', logicalSessionId: 'later-private', plannedDate: '2026-12-08', role: 'Tempo run', prescriptionJson: JSON.stringify({ target: { durationSeconds: 2200 }, purpose: 'Hidden speed session', effortCue: 'Hidden effort cue', steps: [{ label: 'Tempo', durationSeconds: 2200, instruction: 'Settle into a steady tempo' }], approvedAlternatives: [] }) }] }, resolutions: mockFirstCompleted ? [{ id: 'result-1', sessionId: 'logical-private', kind: 'completed', createdAt: '2026-12-05T11:00:00Z' }] : [] }; } } }));
 jest.mock('@/data/trackingMetricsRepository', () => ({ loadKmSplits: async () => [] }));
+
+test.each([false, true])('uses the selected Jett in provider evidence when a local draft says Moss (recorded only: %s)', async recordedOnly => {
+  jest.spyOn(Date, 'now').mockReturnValue(now);
+  mockDraftCoach = 'moss';
+  mockFirstCompleted = true;
+  try {
+    const { evidence } = await loadChatEvidence('private-owner-uuid', { recordedOnly, coach: 'jett' });
+    expect(evidence.context.coach).toBe('jett');
+  } finally {
+    mockDraftCoach = null;
+    mockFirstCompleted = false;
+    jest.restoreAllMocks();
+  }
+});
 
 test('keeps internal plan/account IDs out of provider evidence while preserving local workout links and manual logs', async () => {
   jest.spyOn(Date, 'now').mockReturnValue(now);

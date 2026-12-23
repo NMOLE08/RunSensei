@@ -78,6 +78,12 @@ export function RunHome() {
     router.push({ pathname: '/run', params: { mode, autostart: '1' } });
   }
 
+  function openTextChat() {
+    if (!focused || !foreground || !owner || !coach) return;
+    disconnect();
+    router.navigate('/chat');
+  }
+
   async function open(id: number) {
     if (!active.current || !coach || !owner || !liveUrl || transport.current) return;
     const ticket: Transport = { id };
@@ -97,7 +103,7 @@ export function RunHome() {
       deliver({ type:'packet', id, data:JSON.stringify({ type:'capture-allowed' }) });
       const [{ data, error }, evidence] = await Promise.all([
         supabase.auth.getSession(),
-        loadChatEvidence(owner, { recordedOnly: true })
+        loadChatEvidence(owner, { recordedOnly: true, coach })
           .then(bundle => bundle.evidence)
           .catch(() => { throw new Error('Couldn’t load your plan and workout history. Try again.'); }),
       ]);
@@ -131,14 +137,12 @@ export function RunHome() {
     if (!active.current) return;
     let packet: Message;
     try { packet = JSON.parse(raw); } catch { return; }
-    if (packet.type === 'workout' && (packet.mode === 'run' || packet.mode === 'walk')) {
+    if (packet.type === 'text-chat') {
+      openTextChat();
+    } else if (packet.type === 'workout' && (packet.mode === 'run' || packet.mode === 'walk')) {
       start(packet.mode);
     } else if (packet.type === 'report-reply' && owner && typeof packet.replyId === 'string' && typeof packet.data === 'string') {
       confirmCoachReplyReport(owner, 'live', packet.replyId, packet.data);
-    } else if (packet.type === 'text-chat' && owner) {
-      active.current = false;
-      disconnect();
-      router.navigate('/chat');
     } else if (packet.type === 'microphone' && liveUrl && transport.current) {
       if (microphonePending.current) return;
       microphonePending.current = true;
@@ -183,8 +187,8 @@ export function RunHome() {
     {!owner && <Button label="Sign in" onPress={() => router.push('/auth')} />}
     {owner && !coach && <AppText>Your coach appears here when your onboarding choice is available.</AppText>}
     {owner && coach && (
-      <Pressable accessibilityRole="button" onPress={() => router.navigate('/chat')} style={styles.chatBar}>
-        <AppText style={styles.chatLabel}>Talk to {coach === 'jett' ? 'Jett' : 'Moss'}…</AppText>
+      <Pressable accessibilityRole="button" onPress={openTextChat} style={styles.chatBar}>
+        <AppText style={styles.chatLabel}>Text chat with {coach === 'jett' ? 'Jett' : 'Moss'}</AppText>
         <AppText style={styles.chatArrow} accessible={false}>→</AppText>
       </Pressable>
     )}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { ChatEvidence } from '../../../supabase/functions/_shared/coachChat';
+import type { ChatContext, ChatEvidence } from '../../../supabase/functions/_shared/coachChat';
 import { openChatRepository, loadChatEvidence, type ChatEvidenceBundle } from './chatEvidence';
 import { ChatRepository, newChatId, type ChatConversation, type ChatMessage } from './chatRepository';
 import { canPublishChatReply, type ChatTicket } from './chatLifecycle';
@@ -11,7 +11,7 @@ type State = { ownerId: string | null; phase: 'loading' | 'ready' | 'unavailable
 const initial = (ownerId: string | null): State => ({ ownerId, phase: 'loading', conversations: [], hasMoreConversations: false, active: null, evidence: null, consent: { enabled: false, revision: 0 }, busy: false, streamingText: '', error: null, cleanupPending: false });
 const interrupted = (c: ChatConversation): ChatConversation => ({ ...c, messages: c.messages.map(m => m.state === 'sending' ? { ...m, state: 'failed', error: 'This request was interrupted. Retry it to check for a saved reply.' } : m) });
 
-export function useCoachChat(ownerId: string | null) {
+export function useCoachChat(ownerId: string | null, selectedCoach: ChatContext['coach'] | null) {
   const [state, setState] = useState<State>(() => initial(ownerId));
   const current = useRef(state); const owner = useRef(ownerId);
   const epoch = useRef(0); const repository = useRef<ChatRepository | null>(null);
@@ -35,7 +35,7 @@ export function useCoachChat(ownerId: string | null) {
     const generation = ++epoch.current; const focus = focusGeneration.current; pending.current?.controller.abort(); pending.current = null;
     repository.current = null; update(initial(owner.current)); const id = owner.current; if (!id) return;
     try {
-      const repo = await openChatRepository(id); const [list, consent, bundle] = await Promise.all([repo.list(), repo.readConsent(), loadChatEvidence(id).catch(() => null)]);
+      const repo = await openChatRepository(id); const [list, consent, bundle] = await Promise.all([repo.list(), repo.readConsent(), loadChatEvidence(id, { coach: selectedCoach }).catch(() => null)]);
       if (owner.current !== id || epoch.current !== generation) return;
       const conversations = list; const active = (list[0] ? await repo.load(list[0].id) : null) ?? await repo.create();
       if (owner.current !== id || epoch.current !== generation) return;
@@ -86,7 +86,7 @@ export function useCoachChat(ownerId: string | null) {
   const refreshEvidence = async () => {
     const id = owner.current; if (!id || current.current.busy) return;
     const focus = focusGeneration.current;
-    try { const bundle = await loadChatEvidence(id); if (owner.current === id) { if (focusGeneration.current === focus) cachedEvidence.current = { ownerId: id, bundle }; update({ evidence: bundle.evidence, error: null }); } }
+    try { const bundle = await loadChatEvidence(id, { coach: selectedCoach }); if (owner.current === id) { if (focusGeneration.current === focus) cachedEvidence.current = { ownerId: id, bundle }; update({ evidence: bundle.evidence, error: null }); } }
     catch { if (owner.current === id) update({ error: 'Running data could not be refreshed.' }); }
   };
 
@@ -104,7 +104,7 @@ export function useCoachChat(ownerId: string | null) {
     try {
       const cached = cachedEvidence.current;
       const reusable = !retry?.evidence && cached && cached.ownerId === repo.ownerId && Date.now() - cached.bundle.evidence.capturedAtMs < 60000 ? cached.bundle : null;
-      const bundle = retry?.evidence ? { evidence: retry.evidence, sourceRoutes: retry.sourceRoutes ?? {} } : reusable ?? await loadChatEvidence(repo.ownerId);
+      const bundle = retry?.evidence ? { evidence: retry.evidence, sourceRoutes: retry.sourceRoutes ?? {} } : reusable ?? await loadChatEvidence(repo.ownerId, { coach: selectedCoach });
       if (!retry?.evidence && !reusable && focusGeneration.current === focusAt && matches(ticket)) cachedEvidence.current = { ownerId: repo.ownerId, bundle };
       const { evidence, sourceRoutes } = bundle;
       if (!matches(ticket)) return;
