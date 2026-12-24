@@ -11,7 +11,7 @@ node scripts/build-privacy-site.mjs --preview
 python3 -m http.server 8126 --directory dist-privacy
 ```
 
-Visit `http://localhost:8126/privacy/` and `http://localhost:8126/delete-account/`. Preview mode disables sign-in and deletion so the pages can be reviewed without using a real account.
+Visit `http://localhost:8126/privacy/`, `http://localhost:8126/delete-account/` and `http://localhost:8126/terms/`. Preview mode disables sign-in and deletion so the pages can be reviewed without using a real account.
 
 ## Publish
 
