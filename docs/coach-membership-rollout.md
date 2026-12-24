@@ -12,3 +12,17 @@
 - The hosted privacy and deletion pages return HTTP 200. Production Play App Links require publishing the association on the real HTTPS callback host using the Play app-signing certificate. An association at the root of the existing Pages host returned HTTP 404.
 - Source currently blocks background location, opts out of Android backup, and uses the Play manifest to remove the alarm and overlay permissions from the Play variant. Validate the final upload-signed AAB’s merged manifest and production authentication. The scanner’s source finding for background location matched the Expo blocklist, and its R8 check expects a literal flag. These observations do not close final-artifact review.
 - After draft creation, complete listing and screenshots, Data Safety, health declaration, ads, target age, content rating, review access and developer verification. Confirm testing requirements from the account’s Production page, then validate native billing and the production APK from Play. The [closed testing requirement](https://support.google.com/googleplay/android-developer/answer/14151465) applies to eligible new personal accounts. Obtain the owner’s paid download price before configuring it.
+
+## Listing draft
+
+- Display name: Torto
+- Category: Health & Fitness
+- Default language: English (US)
+- Short description: Personalised coaching for your first half marathon or marathon.
+- Full description: Train for your first half marathon or marathon with Torto. Follow a personalised running plan, record your workouts, and see how your running is changing. Ask Moss or Jett about your training and use reminders to stay on schedule. Torto Plus and Pro offer additional coach access through subscriptions.
+- Website: https://runtorto.app
+- Privacy policy: https://nmole08.github.io/RunSensei/privacy/
+- Account deletion: https://nmole08.github.io/RunSensei/delete-account/
+- Package: the current binary uses `com.aisensei.app`. Confirm the permanent package before creating the listing if a branded replacement is desired.
+
+The description follows [Torto’s website](https://runtorto.app) and the features present in the app. Confirm the separate paid download price before entering pricing.
