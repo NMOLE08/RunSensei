@@ -115,6 +115,8 @@ describe('Paywall', () => {
     expect(node('paywall-price-pro')!.props.children).toBe('$11.49');
     expect(node('paywall-subscribe')!.props.accessibilityLabel).toBe('Subscribe to Plus');
     expect(node('paywall-tier-plus')!.props.accessibilityState.checked).toBe(true);
+    expect(bodyText()).toContain('100 coach messages per day');
+    expect(bodyText()).toContain('65 live voice minutes per month');
 
     await press('paywall-billing-annual');
     expect(node('paywall-price-plus')!.props.children).toBe('$49.99');
@@ -124,7 +126,8 @@ describe('Paywall', () => {
     expect(node('paywall-tier-pro')!.props.accessibilityState.checked).toBe(true);
     expect(node('paywall-subscribe')!.props.accessibilityLabel).toBe('Subscribe to Pro');
     expect(node('paywall-billing-annual')!.props.accessibilityState.checked).toBe(true);
-    expect(bodyText()).toContain('60 coach messages per day');
+    expect(bodyText()).toContain('Unlimited coach messages per day');
+    expect(bodyText()).toContain('150 live voice minutes per month');
   });
 
   it('uses the fallback prices while loading and disables purchase actions', async () => {

@@ -33,11 +33,11 @@ test('recreates the chat reservation with an authoritative tier and its old call
   expect(migration).toMatch(/if existing\.input_fingerprint <> p_fingerprint or existing\.conversation_id <> p_conversation then return jsonb_build_object\('kind','conflict'\)/);
 });
 test('matches the published chat limits in SQL and TypeScript', () => {
-  const chatCase = `case p_tier when 'legacy' then ${QUOTA_PROFILES.legacy.dailyText} when 'plus' then ${QUOTA_PROFILES.plus.dailyText} when 'pro' then ${QUOTA_PROFILES.pro.dailyText} else ${QUOTA_PROFILES.free.dailyText} end`;
+  const chatCase = `case p_tier when 'legacy' then ${QUOTA_PROFILES.legacy.dailyText} when 'plus' then 20 when 'pro' then 60 else ${QUOTA_PROFILES.free.dailyText} end`;
   expect(migration).toContain(`daily_limit := ${chatCase};`);
 });
 test('counts voice sessions for the UTC calendar month with idempotent atomic reservation', () => {
-  const voiceCase = `case p_tier when 'plus' then ${QUOTA_PROFILES.plus.monthlyVoice} when 'pro' then ${QUOTA_PROFILES.pro.monthlyVoice} else ${QUOTA_PROFILES.free.monthlyVoice} end`;
+  const voiceCase = `case p_tier when 'plus' then 3 when 'pro' then 12 else ${QUOTA_PROFILES.free.monthlyVoice} end`;
   expect(migration).toContain(`voice_limit := ${voiceCase};`);
   expect(migration).toContain("v_quota_month date := date_trunc('month', now() at time zone 'UTC')::date;");
   expect(migration).toMatch(/perform pg_catalog\.pg_advisory_xact_lock\(pg_catalog\.hashtextextended\(p_owner::text, 1\)\)/);
@@ -46,4 +46,13 @@ test('counts voice sessions for the UTC calendar month with idempotent atomic re
   // Usage only increments in the same transaction that writes the session row.
   expect(migration).toMatch(/insert into public\.coach_voice_sessions\(user_id,session_id\) values\(p_owner,p_session\);\s*update public\.coach_voice_quota(?:\s+\w+)? set used=used\+1/);
   expect(migration).toMatch(/if p_tier = 'legacy' then return jsonb_build_object\('kind','reserved','counted',false\); end if;/);
+});
+
+test('the forward migration replaces the paid text caps and restricts voice lease RPCs', () => {
+  const next = readFileSync(join(process.cwd(), 'supabase/migrations/20261224110000_coach_voice_minutes.sql'), 'utf8');
+  expect(next).toContain("when 'plus' then " + QUOTA_PROFILES.plus.dailyText + " when 'pro' then null");
+  expect(next).toContain(`when 'plus' then ${(QUOTA_PROFILES.plus.monthlyVoice ?? 0) * 60} when 'pro' then ${(QUOTA_PROFILES.pro.monthlyVoice ?? 0) * 60}`);
+  expect(next).toContain('and finalized_at is null');
+  expect(next).toContain('public.finalize_coach_voice_minutes(uuid,text) from public,anon,authenticated');
+  expect(next).toContain('public.finalize_coach_voice_minutes(uuid,text) to service_role');
 });

@@ -9,6 +9,7 @@ const url = Deno.env.get('SUPABASE_URL') ?? '';
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
 const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
 const handler = createCoachVoiceHandler({
+  relaySecret: Deno.env.get('COACH_VOICE_RELAY_SECRET') ?? '',
   verify: async authorization => {
     const client = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
     const { data, error } = await client.auth.getUser(); return error ? null : data.user?.id ?? null;
@@ -19,9 +20,13 @@ const handler = createCoachVoiceHandler({
     userId: ownerId,
   }),
   reserve: async input => {
-    const { data, error } = await admin.rpc('reserve_coach_voice', { p_owner: input.ownerId, p_session: input.sessionId, p_tier: input.tier });
+    const { data, error } = await admin.rpc('reserve_coach_voice_minutes', { p_owner: input.ownerId, p_session: input.sessionId, p_tier: input.tier });
     if (error) throw new Error('voice_storage_unavailable');
     return data;
+  },
+  finalize: async input => {
+    const { error } = await admin.rpc('finalize_coach_voice_minutes', { p_owner: input.ownerId, p_session: input.sessionId });
+    if (error) throw new Error('voice_storage_unavailable');
   },
 });
 Deno.serve(handler);

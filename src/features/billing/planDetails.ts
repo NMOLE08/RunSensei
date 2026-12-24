@@ -4,12 +4,12 @@ export const PLAN_DETAILS = {
   free: ['Run tracking and training plans', '3 coach text messages per day', 'No live voice sessions'],
   plus: [
     'Run tracking and training plans',
-    '20 coach messages per day',
-    '3 live voice sessions per month, up to 5 minutes each',
+    '100 coach messages per day',
+    '65 live voice minutes per month, up to 5 minutes per session',
   ],
   pro: [
     'Run tracking and training plans',
-    '60 coach messages per day',
-    '12 live voice sessions per month, up to 5 minutes each',
+    'Unlimited coach messages per day',
+    '150 live voice minutes per month, up to 5 minutes per session',
   ],
 } as const;

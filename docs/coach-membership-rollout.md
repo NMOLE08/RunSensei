@@ -26,3 +26,9 @@
 - Package: the current binary uses `com.aisensei.app`. Confirm the permanent package before creating the listing if a branded replacement is desired.
 
 The description follows [Torto’s website](https://runtorto.app) and the features present in the app. Confirm the separate paid download price before entering pricing.
+
+## Allowance changes
+
+- Plus includes 65 live minutes per UTC month and 100 text messages per UTC day. Pro includes 150 live minutes per UTC month and unlimited text. Each live connection remains capped at five minutes.
+- Focused tests and a local PostgreSQL exercise passed the tier thresholds, return of unused time, repeated finalization, permissions, and deletion cascade.
+- The minutes-based rollout is separate from the prompt deployment. Apply the quota migration chain and configure the shared relay secret and server-side RevenueCat credentials before switching the relay and enabling enforcement. Verify purchases with real platform products first. See [quota setup](subscription-quota-setup.md) and [cost estimates](coach-membership-cost-estimate.md).

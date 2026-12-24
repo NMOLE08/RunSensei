@@ -71,10 +71,14 @@ test('keeps the published plan limits in one place', () => {
   expect(QUOTA_PROFILES).toEqual({
     legacy: { dailyText: 40, monthlyVoice: null },
     free: { dailyText: 3, monthlyVoice: 0 },
-    plus: { dailyText: 20, monthlyVoice: 3 },
-    pro: { dailyText: 60, monthlyVoice: 12 },
+    plus: { dailyText: 100, monthlyVoice: 65 },
+    pro: { dailyText: null, monthlyVoice: 150 },
   });
   expect(chatDailyLimit('free')).toBe(3);
+  expect(chatDailyLimit('plus')).toBe(100);
+  expect(chatDailyLimit('pro')).toBeNull();
   expect(voiceMonthlyLimit('free')).toBe(0);
+  expect(voiceMonthlyLimit('plus')).toBe(65);
+  expect(voiceMonthlyLimit('pro')).toBe(150);
   expect(voiceMonthlyLimit('legacy')).toBeNull();
 });

@@ -17,5 +17,5 @@ Entitlement IDs are `plus` and `pro`. In RevenueCat restore settings, select **K
 
 - Purchase each of the four packages with a sandbox tester and confirm the matching entitlement (`plus` or `pro`) unlocks and the paywall shows the matching `PLAN_DETAILS` tier.
 - Verify price display: $4.99 / $50 for Plus, $9.99 / $100 for Pro, monthly vs annual.
-- Confirm limits after purchase: Plus 20 coach messages/day and 3 live sessions/month (5 minutes max); Pro 60/day and 12/month (5 minutes max); Free 3 text messages/day and no live voice.
+- Confirm limits after purchase: Plus 100 coach messages per UTC day and 65 live minutes per UTC month. Pro has unlimited coach text and 150 live minutes per UTC month. Free has 3 text messages per UTC day. Live sessions last up to five minutes.
 - Test restore purchases on a fresh install, upgrade monthly to annual, and entitlement expiry (sandbox fast-forward renewal) falling back to free.

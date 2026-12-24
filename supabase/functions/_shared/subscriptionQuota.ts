@@ -13,17 +13,20 @@ export type QuotaErrorCode = 'entitlement_unavailable' | 'entitlement_not_config
 /** Live sessions are hard-bounded server-side, whatever the profile. */
 export const VOICE_SESSION_SECONDS = 300;
 
-export type QuotaProfileLimits = Readonly<{ dailyText: number; monthlyVoice: number | null }>;
+export type QuotaProfileLimits = Readonly<{ dailyText: number | null; monthlyVoice: number | null }>;
 
-/** `monthlyVoice: null` means voice is allowed but not counted (rollout-off profile). */
+/**
+ * `dailyText: null` means text is unlimited. `monthlyVoice` is live voice minutes per UTC
+ * month; `monthlyVoice: null` means voice is allowed but not counted (rollout-off profile).
+ */
 export const QUOTA_PROFILES: Readonly<Record<QuotaProfile, QuotaProfileLimits>> = Object.freeze({
   legacy: Object.freeze({ dailyText: 40, monthlyVoice: null }),
   free: Object.freeze({ dailyText: 3, monthlyVoice: 0 }),
-  plus: Object.freeze({ dailyText: 20, monthlyVoice: 3 }),
-  pro: Object.freeze({ dailyText: 60, monthlyVoice: 12 }),
+  plus: Object.freeze({ dailyText: 100, monthlyVoice: 65 }),
+  pro: Object.freeze({ dailyText: null, monthlyVoice: 150 }),
 });
 
-export function chatDailyLimit(profile: QuotaProfile): number {
+export function chatDailyLimit(profile: QuotaProfile): number | null {
   return QUOTA_PROFILES[profile].dailyText;
 }
 

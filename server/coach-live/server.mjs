@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import WebSocket, {WebSocketServer} from 'ws';
 import {coaches, relayDirections} from './personas.mjs';
 import {runningContextTool, cacheRunningContext, readRunningContext} from './runningContext.mjs';
-import {reserveVoiceSession} from './voiceReservation.js';
+import {reserveVoiceSession, finalizeVoiceSession} from './voiceReservation.js';
 import {workoutIntent} from '../../modules/torto-reminders/android/src/main/assets/torto-coach/run-intent.js';
 
 const project = process.env.GCP_PROJECT;
@@ -14,8 +14,10 @@ const port = Number(process.env.PORT || 4798);
 const googleKey = process.env.GCP_API_KEY?.trim();
 const supabaseUrl = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const relaySecret = process.env.COACH_VOICE_RELAY_SECRET?.trim();
 if (!project || !model || !googleKey) throw new Error('Set GCP_PROJECT, GCP_LIVE_MODEL and the server-only GCP_API_KEY.');
 if (!supabaseUrl || !supabaseKey) throw new Error('Configure the Torto Supabase project for live session authentication.');
+if (!relaySecret) throw new Error('Set the server-only COACH_VOICE_RELAY_SECRET.');
 const userUrl = new URL('/auth/v1/user', supabaseUrl);
 if (userUrl.protocol !== 'https:') throw new Error('Torto authentication requires HTTPS.');
 
@@ -48,6 +50,10 @@ sockets.on('connection', client => {
   let sentWorkout = false;
   let expiry;
   let failed = false;
+  let sessionId;
+  let sessionToken;
+  let reserved = false;
+  let finalized = false;
   const setup = setTimeout(() => fail('The live connection timed out.'),25000);
   const send = (message) => {
     if (client.readyState !== WebSocket.OPEN) return;
@@ -59,6 +65,11 @@ sockets.on('connection', client => {
     failed = true;
     send({type:'error',message});
     if (client.readyState === WebSocket.OPEN) client.close(1011,'Live coach unavailable');
+  }
+  function finishSession() {
+    if (finalized || !reserved || !sessionId || !sessionToken) return;
+    finalized = true;
+    void finalizeVoiceSession({baseUrl:supabaseUrl,publishableKey:supabaseKey,relaySecret,token:sessionToken,sessionId}).catch(() => undefined);
   }
   function relay(message) {
     if (upstream?.readyState !== WebSocket.OPEN) return;
@@ -98,6 +109,7 @@ sockets.on('connection', client => {
     clearTimeout(setup);
     clearTimeout(expiry);
     if (owner) activeOwners.delete(owner);
+    finishSession();
     if (upstream && upstream.readyState < WebSocket.CLOSING) upstream.close();
   });
   client.on('message', async (bytes, binary) => {
@@ -122,6 +134,8 @@ sockets.on('connection', client => {
         if (activeOwners.has(id)) { fail('A live coach session is already open for this account.'); return; }
         owner = id;
         activeOwners.add(owner);
+        sessionId = randomUUID();
+        sessionToken = data.token;
         const coach = coaches[data.coach];
         const context = cacheRunningContext(data.evidence, data.coach);
         const guidance = relayDirections + " Never infer feelings from GPS or guess a prescription.";
@@ -147,14 +161,22 @@ sockets.on('connection', client => {
             // the reservation succeeds, so the client cannot open a free session.
             reserving = true;
             clearTimeout(setup);
-            const token = data.token;
             void (async () => {
               if (failed || client.readyState !== WebSocket.OPEN) return;
-              const reservation = await reserveVoiceSession({baseUrl:supabaseUrl,publishableKey:supabaseKey,token,sessionId:randomUUID()});
-              if (failed || client.readyState !== WebSocket.OPEN) return;
-              if (!reservation.ok) { fail(reservation.message); return; }
+              const reservationStartedAt = Date.now();
+              const reservation = await reserveVoiceSession({baseUrl:supabaseUrl,publishableKey:supabaseKey,relaySecret,token:sessionToken,sessionId});
+              if (!reservation.ok) {
+                if (!failed && client.readyState === WebSocket.OPEN) fail(reservation.message);
+                return;
+              }
+              reserved = true;
+              if (failed || client.readyState !== WebSocket.OPEN) { finishSession(); return; }
+              const deadline = Number.isFinite(reservation.expiresAt) ? reservation.expiresAt : reservationStartedAt + reservation.seconds*1000;
+              const remaining = deadline - Date.now();
+              if (remaining <= 0) { fail('The live session could not start in time. Try again shortly.'); finishSession(); return; }
               ready = true;
-              expiry = setTimeout(() => client.close(1000,'Session ended'),reservation.seconds*1000);
+              clearTimeout(expiry);
+              expiry = setTimeout(() => client.close(1000,'Session ended'),remaining);
               send({type:'ready'});
               const queued = pendingContent;
               pendingContent = [];
