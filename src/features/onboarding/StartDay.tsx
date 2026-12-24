@@ -1,7 +1,8 @@
 import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 import { DatePickerDialog, MONTHS, MONTHS_SHORT, WEEKDAYS } from './DatePickerDialog';
 import { dateFromDateOnly, formatLocalDateOnly, startDateOptions } from './dateOnly';
 

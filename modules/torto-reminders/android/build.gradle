@@ -1,3 +1,5 @@
+import javax.inject.Inject
+
 plugins {
   id 'com.android.library'
   id 'expo-module-gradle-plugin'
@@ -13,4 +15,33 @@ dependencies {
   testImplementation 'junit:junit:4.13.2'
   androidTestImplementation 'androidx.test:runner:1.6.2'
   androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
+
+// Both offline WebViews share the app's font files and license.
+abstract class BundleCoachFonts extends DefaultTask {
+  @InputFiles
+  @PathSensitive(PathSensitivity.RELATIVE)
+  abstract ConfigurableFileCollection getFontFiles()
+
+  @OutputDirectory
+  abstract DirectoryProperty getOutputDirectory()
+
+  @Inject
+  abstract FileSystemOperations getFileSystemOperations()
+
+  @TaskAction
+  void bundle() {
+    fileSystemOperations.sync {
+      from(fontFiles)
+      into(outputDirectory)
+    }
+  }
+}
+
+def bundleCoachFonts = tasks.register('bundleCoachFonts', BundleCoachFonts) {
+  fontFiles.from(fileTree('../../../assets/fonts') { include 'BeVietnamPro-*' })
+  outputDirectory.set(layout.buildDirectory.dir('generated/coachFonts'))
+}
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+  variant.sources.assets.addGeneratedSourceDirectory(bundleCoachFonts) { task -> task.outputDirectory }
 }

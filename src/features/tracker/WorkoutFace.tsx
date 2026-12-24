@@ -1,5 +1,7 @@
+import { typography } from '@/design/tokens';
 import React from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/design/Text';
 
 type Props = {
   time: string;
@@ -131,7 +133,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   timer: {
-    width: '100%', color: INK, fontWeight: '600',
+    width: '100%', color: INK, fontWeight: '700',
     fontVariant: ['tabular-nums'], letterSpacing: -0.6, textAlign: 'center',
   },
   distanceRow: {
@@ -165,20 +167,24 @@ const s = StyleSheet.create({
     fontWeight: '600', letterSpacing: 0.3, marginBottom: 4,
   },
   tileValue: {
-    width: '100%', color: INK, fontSize: 34, lineHeight: 38,
-    fontWeight: '700', fontVariant: ['tabular-nums'],
-    letterSpacing: -1, textAlign: 'center',
+    ...typography.metric,
+    width: '100%',
+    color: INK,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
   },
-  paceUnit: { color: '#655F59', fontSize: 14, fontWeight: '500', marginTop: 2 },
+  paceUnit: { ...typography.unit, color: '#655F59', marginTop: 2 },
   splits: { width: '100%', marginTop: 24 },
   activeLabel: {
     color: '#655F59', fontSize: 13,
     fontWeight: '600', letterSpacing: 0.8, marginBottom: 6,
   },
   bigTime: {
-    width: '100%', color: INK, fontSize: 76, lineHeight: 82,
-    fontWeight: '600', fontVariant: ['tabular-nums'],
-    letterSpacing: -2, textAlign: 'center',
+    ...typography.timer,
+    width: '100%',
+    color: INK,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
   },
-  bigTimeShort: { fontSize: 60, lineHeight: 66 },
+  bigTimeShort: { fontSize: 48, lineHeight: 58 },
 });

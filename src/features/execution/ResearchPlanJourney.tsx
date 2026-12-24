@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Text, Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Text } from '@/design/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/design/components';
 

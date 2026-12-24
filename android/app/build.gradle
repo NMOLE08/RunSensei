@@ -132,14 +132,14 @@ android {
         manifestPlaceholders = [
             tortoAndroidMapsApiKey: tortoMapsApiKey,
             tortoExpoUpdateHeaders: '{"expo-channel-name":"tester"}',
-            tortoExpoRuntimeVersion: 'torto-android-tester-7',
+            tortoExpoRuntimeVersion: 'torto-android-tester-8',
             tortoAuthLinkHost: authAppLink?.host ?: 'torto.invalid',
             tortoAuthLinkPath: authAppLink?.path ?: '/auth/callback/',
         ]
         applicationId 'com.aisensei.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 13
+        versionCode 16
         versionName "0.1.6"
 
         // Keep generated C++ object paths short enough for Windows/Ninja.
@@ -180,7 +180,7 @@ android {
             } else {
                 if (hasUploadSigning) signingConfig signingConfigs.upload
                 manifestPlaceholders.tortoExpoUpdateHeaders = '{"expo-channel-name":"production"}'
-                manifestPlaceholders.tortoExpoRuntimeVersion = 'torto-android-play-1'
+                manifestPlaceholders.tortoExpoRuntimeVersion = 'torto-android-play-2'
             }
             def shrinkOverride = findProperty('android.enableShrinkResourcesInReleaseBuilds')
             def shrinkReleaseResources = shrinkOverride == null ? !localReleaseSigning : shrinkOverride.toBoolean()

@@ -1,6 +1,7 @@
 import { MotionPressable, Reveal } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/design/Text';
 
 import type { AssessmentGoal as Goal } from '@/domain/assessment/types';
 export type { Goal };

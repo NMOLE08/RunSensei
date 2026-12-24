@@ -1,16 +1,16 @@
+import { typography } from '@/design/tokens';
 import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
 import { useState, type PropsWithChildren } from 'react';
 import {
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type StyleProp,
   type TextInputProps,
   type TextProps,
   type ViewStyle,
 } from 'react-native';
+import { Text, TextInput } from '@/design/Text';
 
 const colors = {
   ink: '#211F1C',
@@ -383,9 +383,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EDE6DE',
   },
   buttonText: {
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    ...typography.button,
     textAlign: 'center',
     includeFontPadding: false,
   },

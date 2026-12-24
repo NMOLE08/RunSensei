@@ -1,5 +1,6 @@
 import { MotionPressable, Reveal } from '@/design/Motion';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 
 const FAILURE = 'Torto couldn’t restart. Try again, or close and reopen Torto to finish updating.';
 

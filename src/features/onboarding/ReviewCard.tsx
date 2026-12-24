@@ -1,6 +1,7 @@
 import { MotionPressable } from '@/design/Motion';
 import type { OnboardingQuestionPart } from './questionFlow';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 import { RaceBib, type Goal } from './RaceBib';
 
 type Row = { label: string; value: string; id: OnboardingQuestionPart };

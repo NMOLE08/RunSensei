@@ -1,17 +1,19 @@
+import { typography } from '@/design/tokens';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type PropsWithChildren } from 'react';
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable,
-  ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance,
+  ScrollView, StyleSheet, View, type ScrollViewInstance,
 } from 'react-native';
+import { Text, TextInput } from '@/design/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useAuth } from '@/features/auth/AuthProvider';
 import type { CoachId } from '@/domain/coachSelection';
 import { useSelectedCoach } from '@/features/coaches/useSelectedCoach';
-import { colors, fontFamily } from '@/features/auth/AuthBrand';
+import { colors } from '@/features/auth/AuthBrand';
 import { useCoachChat } from './useCoachChat';
 import { confirmCoachReplyReport } from './reportCoachReply';
 import { ChatEvidenceCards, EvidenceLinks, FactCards } from './ChatEvidenceCards';
@@ -386,10 +388,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white, borderWidth: 1, borderColor: hairline,
   },
   newButton: { backgroundColor: peach, borderColor: peach },
-  icon: { color: colors.ink, fontFamily, fontSize: 32, lineHeight: 35, marginTop: -3 },
-  actionIcon: { color: inkOrange, fontFamily, fontSize: 23, lineHeight: 27 },
+  icon: { color: colors.ink, fontSize: 32, lineHeight: 35, marginTop: -3 },
+  actionIcon: { color: inkOrange, fontSize: 23, lineHeight: 27 },
   toolbarTitle: { flex: 1, gap: 1 },
-  coachName: { color: colors.ink, fontFamily, fontSize: 22, fontWeight: '700', letterSpacing: -0.6 },
+  coachName: { color: colors.ink, fontSize: 22, fontWeight: '700', letterSpacing: -0.6 },
   historyButton: { minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 14 },
   historySelected: { backgroundColor: peach },
   content: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 16, paddingTop: 10, gap: 12 },
@@ -398,17 +400,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', paddingLeft: 20, overflow: 'hidden',
   },
   heroCopy: { flex: 1, paddingVertical: 16, gap: 6 },
-  heroTitle: { color: colors.ink, fontFamily, fontSize: 28, fontWeight: '700', letterSpacing: -0.8 },
+  heroTitle: { color: colors.ink, fontSize: 28, fontWeight: '700', letterSpacing: -0.8 },
   portrait: { width: '38%', maxWidth: 172, height: 148, alignItems: 'center', justifyContent: 'center' },
   portraitBackdrop: { position: 'absolute', width: 104, height: 104, borderRadius: 52, backgroundColor: '#F9D2B9' },
   portraitImage: { width: '100%', height: 140 },
   smallPortrait: { width: 38, height: 48 },
   coachLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
   card: { backgroundColor: colors.white, borderRadius: 22, borderWidth: 1, borderColor: hairline, padding: 16, gap: 10 },
-  sectionTitle: { color: colors.ink, fontFamily, fontSize: 17, lineHeight: 22, fontWeight: '700' },
-  body: { color: colors.muted, fontFamily, fontSize: 15, lineHeight: 21 },
-  caption: { flexShrink: 1, color: colors.muted, fontFamily, fontSize: 13, lineHeight: 18 },
-  error: { color: colors.error, fontFamily, fontSize: 14, lineHeight: 20 },
+  sectionTitle: { color: colors.ink, fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  body: { color: colors.muted, fontSize: 15, lineHeight: 21 },
+  caption: { flexShrink: 1, color: colors.muted, fontSize: 13, lineHeight: 18 },
+  error: { color: colors.error, fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   textButton: {
     alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center', minHeight: 44,
@@ -416,15 +418,15 @@ const styles = StyleSheet.create({
     borderColor: hairline, borderWidth: 1,
   },
   primaryButton: { alignSelf: 'stretch', backgroundColor: inkOrange, borderColor: inkOrange },
-  actionLabel: { color: inkOrange, fontFamily, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  actionLabel: { color: inkOrange, fontSize: 14, fontWeight: '700', textAlign: 'center' },
   onAccent: { color: colors.white },
   contextRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  contextTitle: { flex: 1, color: colors.ink, fontFamily, fontSize: 15, fontWeight: '600' },
+  contextTitle: { flex: 1, color: colors.ink, fontSize: 15, fontWeight: '600' },
   historyRow: { minHeight: 44, justifyContent: 'center', gap: 4, borderBottomWidth: 1, borderBottomColor: hairline },
   bubble: { padding: 14, gap: 8, borderRadius: 22, maxWidth: '94%' },
   userBubble: { alignSelf: 'flex-end', backgroundColor: peach, borderBottomRightRadius: 6 },
   assistantBubble: { alignSelf: 'flex-start', backgroundColor: colors.white, borderWidth: 1, borderColor: hairline, borderBottomLeftRadius: 6 },
-  messageText: { color: colors.ink, fontFamily, fontSize: 16, lineHeight: 24 },
+  messageText: { ...typography.coach, color: colors.ink },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
   thinkingPortrait: { width: 35, height: 46 },
   composerFooter: {
@@ -435,10 +437,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'flex-end', gap: 4, padding: 4,
     borderRadius: 28, borderWidth: 1, borderColor: hairline, backgroundColor: colors.white,
   },
-  input: { flex: 1, minHeight: 44, maxHeight: 132, paddingVertical: 11, paddingHorizontal: 12, color: colors.ink, fontFamily, fontSize: 16, lineHeight: 22 },
+  input: { flex: 1, minHeight: 44, maxHeight: 132, paddingVertical: 11, paddingHorizontal: 12, color: colors.ink, fontSize: 16, lineHeight: 22 },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: inkOrange, alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { backgroundColor: peach },
-  sendArrow: { color: colors.white, fontFamily, fontSize: 22, lineHeight: 26, fontWeight: '600' },
+  sendArrow: { color: colors.white, fontSize: 22, lineHeight: 26, fontWeight: '600' },
   stopIcon: { width: 13, height: 13, borderRadius: 3, backgroundColor: colors.white },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.72 },

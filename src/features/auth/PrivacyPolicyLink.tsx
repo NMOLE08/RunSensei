@@ -1,6 +1,7 @@
-import { Alert, Linking, Pressable, StyleSheet, Text } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet } from 'react-native';
+import { Text } from '@/design/Text';
 
-import { colors, fontFamily } from './AuthBrand';
+import { colors } from './AuthBrand';
 
 function httpsUrl(value: string | undefined): string | null {
   try {
@@ -45,7 +46,6 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.muted,
-    fontFamily,
     fontSize: 13,
     lineHeight: 18,
     textAlign: 'center',

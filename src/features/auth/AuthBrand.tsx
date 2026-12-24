@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 export const colors = {
   porcelain: '#FCFAF6',
@@ -11,13 +11,6 @@ export const colors = {
   error: '#9B2C1F',
   white: '#FFFFFF',
 } as const;
-
-export const fontFamily = Platform.select({
-  ios: 'System',
-  android: 'Inter',
-  web: '-apple-system, BlinkMacSystemFont, system-ui, sans-serif',
-  default: undefined,
-});
 
 export function TrackMark() {
   return (

@@ -1,6 +1,7 @@
 import { MotionPressable } from '@/design/Motion';
 import * as React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 
 export function ActivityTile({
   title, date, distance, unit, time, pace, paceUnit, route, note,

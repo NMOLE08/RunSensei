@@ -1,3 +1,4 @@
+import { typography } from '@/design/tokens';
 import { MotionPressable, Reveal, useMotionEnabled } from '@/design/Motion';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
@@ -7,10 +8,10 @@ import {
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '@/design/Text';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Button, ExitPreviewButton } from './JourneyKit';
 import { onboardingProgressPercent } from './journeyProgress';
@@ -261,24 +262,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   chapter: {
+    ...typography.meta,
     marginBottom: 10,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.6,
     textTransform: 'uppercase',
     color: ACTIVE,
   },
-  title: {
-    fontSize: 34,
-    lineHeight: 39,
-    letterSpacing: -1,
-    fontWeight: '700',
-    color: INK,
-  },
+  title: { ...typography.hero, color: INK },
   description: {
+    ...typography.body,
     marginTop: 12,
-    fontSize: 16,
-    lineHeight: 23,
     color: MUTED,
   },
   body: {

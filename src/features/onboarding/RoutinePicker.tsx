@@ -1,6 +1,7 @@
 import { MotionPressable } from '@/design/Motion';
 import { haptic } from '@/services/haptics';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/design/Text';
 
 type Value = 0 | 1 | 2 | 3 | 4 | '5_plus' | 'variable';
 type KeyProps = {

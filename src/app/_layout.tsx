@@ -28,9 +28,10 @@ function RootLayout() {
     } catch (error) { console.warn('Local model cleanup will retry on next launch.', error); }
   }, []);
   const [fontsLoaded] = useFonts({
-    Inter: require('../../assets/fonts/Inter-Variable.ttf'),
-    IBMPlexMono: require('../../assets/fonts/IBMPlexMono-Regular.ttf'),
-    PixelifySans: require('../../assets/fonts/PixelifySans-Variable.ttf'),
+    [fontFamily.regular]: require('../../assets/fonts/BeVietnamPro-Regular.ttf'),
+    [fontFamily.medium]: require('../../assets/fonts/BeVietnamPro-Medium.ttf'),
+    [fontFamily.semiBold]: require('../../assets/fonts/BeVietnamPro-SemiBold.ttf'),
+    [fontFamily.bold]: require('../../assets/fonts/BeVietnamPro-Bold.ttf'),
   });
 
   if (!fontsLoaded) return null;
@@ -39,7 +40,7 @@ function RootLayout() {
     <MotionEnabled.Provider value={motion}>
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <AuthProvider><ReminderLifecycle /><AuthBoundary><Stack screenOptions={{ animation: motion ? 'default' : 'none', contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerBackground: () => <View style={styles.header} />, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.body, fontWeight: '700' } }}>
+      <AuthProvider><ReminderLifecycle /><AuthBoundary><Stack screenOptions={{ animation: motion ? 'default' : 'none', contentStyle: { backgroundColor: colors.canvas }, headerShadowVisible: false, headerTintColor: colors.ink, headerStyle: { backgroundColor: colors.canvas }, headerBackground: () => <View style={styles.header} />, headerTitleStyle: { color: colors.ink, fontFamily: fontFamily.semiBold } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[sessionId]" options={{ title: 'Workout detail' }} />
         <Stack.Screen name="training/[sessionId]" options={{ title: 'Start workout' }} />
@@ -77,5 +78,5 @@ const accountHeader = {
   headerTintColor: '#B74108', statusBarStyle: 'dark',
   headerStyle: { backgroundColor: '#FCFAF6' },
   headerBackground: () => <View style={{ flex: 1, backgroundColor: '#FCFAF6' }} />,
-  headerTitleStyle: { color: '#241F1B', fontWeight: '700', fontSize: 22 },
+  headerTitleStyle: { color: '#241F1B', fontFamily: fontFamily.semiBold, fontSize: 22 },
 } as const;

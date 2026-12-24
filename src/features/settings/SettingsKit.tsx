@@ -1,6 +1,7 @@
 import { MotionPressable } from '@/design/Motion';
 import React from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
+import { Text } from '@/design/Text';
 
 const COLORS = {
   bg: '#FCFAF6',

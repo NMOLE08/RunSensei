@@ -1,6 +1,7 @@
 import { Reveal } from '@/design/Motion';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/design/Text';
 
 const INK = '#241F1B';
 const MUTED = '#6B6057';
