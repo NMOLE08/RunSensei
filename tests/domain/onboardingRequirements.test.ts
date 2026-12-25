@@ -35,7 +35,7 @@ it('requires a real start date and a real event date only for fixed events', () 
   expect(dateRequirements({ goalDateFixed: false, goalDate: '' })).toEqual([]);
 });
 
-it('keeps target time optional and coach selection final', () => {
+it('keeps target time optional and requires a confirmed coach', () => {
   const value = draft('half_marathon');
   expect(missingOnboardingRequirements({ ...value, targetTimeSeconds: '' })).toEqual(['coach_selection', 'coach_introduction']);
   expect(missingOnboardingRequirements({ ...value, coachId: 'moss' })).toEqual(['coach_introduction']);

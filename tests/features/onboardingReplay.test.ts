@@ -7,7 +7,7 @@ function review() {
   let state = createReplay('UTC');
   for (const screen of replayScreens(state, false)) {
     expect(state.part).toBe(screen.id);
-    if (screen.id === 'assessment') return state;
+    if (screen.id === 'coach') return replayReducer(state, { type: 'coach', coach: 'jett' });
     state = replayReducer(state, next);
   }
   throw new Error('Review screen missing');
@@ -28,6 +28,13 @@ it('starts fresh with no account identity or answers from a previous run', () =>
 
 it('can discard or apply changes while reviewing the preview', () => {
   const original = review();
+  const coachEdit = replayReducer(original, { type: 'edit', part: 'coach' });
+  expect(replayReducer(coachEdit, { type: 'coach', coach: 'moss' })).toMatchObject({
+    part: 'assessment',
+    phase: 'questions',
+    beforeEdit: null,
+    draft: { coachId: 'moss', coachIntroAcknowledged: true },
+  });
   const edit = replayReducer(original, { type: 'edit', part: 'goal-choice' });
   const changed = replayReducer(edit, { type: 'update', change: { goal: '10k' } });
   expect(replayReducer(changed, back)).toEqual(original);
@@ -39,11 +46,12 @@ it('can discard or apply changes while reviewing the preview', () => {
 });
 
 it('supports the welcome, optional profile, conditional questions and tour without a real coach change', () => {
-  const choice = replayReducer(review(), next);
-  expect(choice.part).toBe('coach');
-  const welcome = replayReducer(choice, { type: 'coach', coach: 'jett' });
+  const summary = review();
+  expect(summary).toMatchObject({ phase: 'questions', part: 'assessment', draft: { coachId: 'jett' } });
+  expect(replayReducer(summary, back).part).toBe('coach');
+  const welcome = replayReducer(summary, next);
   expect(welcome).toMatchObject({ phase: 'welcome', draft: { coachId: 'jett', coachIntroAcknowledged: true } });
-  expect(choice.draft.coachId).toBeNull();
+  expect(createReplay('UTC').draft.coachId).toBeNull();
   let state = replayReducer(welcome, { type: 'profile' });
   expect(state.part).toBe('running-history');
   expect(replayReducer(state, back).phase).toBe('welcome');

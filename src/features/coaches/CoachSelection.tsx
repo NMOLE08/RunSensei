@@ -66,7 +66,7 @@ export function CoachSelection({
             key={coachId}
             player={introduction.players[coachId]}
             playing={introduction.active === coachId}
-            onPress={() => select(coachId)}
+            onPress={() => { if (!busy) select(coachId); }}
             selected={selected === coachId}
           />
         ))}
@@ -83,6 +83,13 @@ export function CoachSelection({
             onSkip={skip}
             canSkip={!confirmable || introduction.active !== null}
           />
+          {!introduction.sound.enabled && introduction.sound.status === 'ready' && (
+            <Button
+              label="Turn on sound effects"
+              tone="secondary"
+              onPress={() => void introduction.sound.setEnabled(true)}
+            />
+          )}
           {introduction.error && (
             <AppText accessibilityLiveRegion="assertive" style={styles.error}>
               {introduction.error}

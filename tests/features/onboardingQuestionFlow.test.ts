@@ -3,9 +3,9 @@ import { missingOnboardingRequirements, targetForOnboardingRequirement } from '@
 import { activeOnboardingQuestionScreens, initialOnboardingQuestionScreens, onboardingQuestionScreens, partForOnboardingFocus, resolveOnboardingQuestionScreen, trainingProfileQuestionScreens } from '@/features/onboarding/questionFlow';
 
 const base = () => emptyFitnessAssessmentDraft('account-a', 'Asia/Kolkata');
-const expectedInitial = ['goal-choice', 'goal-intent', 'goal-dates', 'running-context', 'running-interruption', 'availability-frequency', 'availability-days', 'assessment', 'coach'];
+const expectedInitial = ['goal-choice', 'goal-intent', 'goal-dates', 'running-context', 'running-interruption', 'availability-frequency', 'availability-days', 'coach', 'assessment'];
 
-it.each(['5k', '10k', 'half_marathon', 'marathon'] as const)('keeps %s initial setup short and coach selection last', (goal) => {
+it.each(['5k', '10k', 'half_marathon', 'marathon'] as const)('keeps %s initial setup short and coach selection before review', (goal) => {
   const draft = { ...base(), goal };
   const screens = initialOnboardingQuestionScreens(draft);
   expect(screens.map((screen) => screen.id)).toEqual(expectedInitial);

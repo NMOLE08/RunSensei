@@ -9,7 +9,7 @@ const actions: Partial<Record<OnboardingQuestionPart, string>> = {
   'goal-intent': 'Choose my start date',
   'goal-dates': 'Set my start date',
   'availability-frequency': 'Choose my days',
-  'availability-days': 'Review my choices',
+  'availability-days': 'Choose my coach',
 };
 
 export function journeyHeader(screen: OnboardingQuestionScreen, draft: FitnessAssessmentDraft) {
@@ -109,5 +109,8 @@ export function reviewAnswers(draft: FitnessAssessmentDraft) {
     },
     { id: 'availability-days', label: 'Training days', value: days.join(', ') || 'Choose days' },
   ];
+  if (draft.coachId) {
+    rows.push({ id: 'coach', label: 'Coach', value: draft.coachId === 'jett' ? 'Jett' : 'Moss' });
+  }
   return { objective, rows };
 }

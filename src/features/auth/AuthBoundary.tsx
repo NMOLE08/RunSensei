@@ -8,7 +8,7 @@ import { readCachedOnboardingState } from '@/services/account/accountStateCache'
 import { useAuth, type AuthStatus } from './AuthProvider';
 import type { RemoteOnboardingProgress } from '@/services/account/onboardingProgress';
 
-const onboardingSteps = new Set(['running', 'performance', 'goal', 'availability', 'assessment', 'coach']);
+const onboardingSteps = new Set(['running', 'performance', 'goal', 'availability', 'coach', 'assessment']);
 
 export function requiredAccountRoute(status: AuthStatus, onboarding: RemoteOnboardingProgress | null, welcomed = false): string | null {
   if (status === 'signed_out' || status === 'network_error') return '/auth';

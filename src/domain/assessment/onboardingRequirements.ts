@@ -2,7 +2,7 @@ import { isDateOnly } from '@/domain/calendar/dateOnly';
 import { requiredDynamicTrainingDays } from '@/domain/coaching/workloadEngine';
 import type { FitnessAssessmentDraft } from './types';
 
-export const onboardingSteps = ['running', 'performance', 'goal', 'availability', 'assessment', 'coach'] as const;
+export const onboardingSteps = ['running', 'performance', 'goal', 'availability', 'coach', 'assessment'] as const;
 export type OnboardingStep = typeof onboardingSteps[number];
 
 export type OnboardingRequirement =
@@ -136,7 +136,7 @@ export function missingOnboardingRequirements(draft: FitnessAssessmentDraft): On
   return [...new Set(missing)];
 }
 
-/** All runner facts are complete; coach choice is intentionally the final step. */
+/** All runner facts are complete, regardless of whether a coach has been selected. */
 export function isReadyForCoachSelection(draft: FitnessAssessmentDraft): boolean {
   return missingOnboardingRequirements(draft).every((requirement) => requirement === 'coach_selection' || requirement === 'coach_introduction');
 }

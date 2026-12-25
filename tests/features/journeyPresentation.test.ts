@@ -25,6 +25,9 @@ it('distinguishes a weekly preference from actual availability and maps edits to
     interruption: 'none',
   });
   expect(rows.map((r) => r.id)).toEqual(steps.slice(0, -2).map((s) => s.id));
+  expect(reviewAnswers({ ...initial, coachId: 'jett' }).rows.at(-1)).toEqual({
+    id: 'coach', label: 'Coach', value: 'Jett',
+  });
   expect(rows.find((r) => r.id === 'availability-days')?.value).toBe('Mon, Wed, Sun');
   expect(rows.find((r) => r.id === 'availability-frequency')?.value).toBe('2 days');
   expect(rows.find((r) => r.id === 'running-interruption')?.value).toContain('Health concern');

@@ -69,12 +69,11 @@ export function OnboardingReplay({ onExit }: { onExit: () => void }) {
     return <ReplayTour onExit={onExit} />;
   }
 
-  const missing = missingOnboardingRequirements(state.draft).filter(
-    (requirement) => requirement !== 'coach_selection' && requirement !== 'coach_introduction',
-  );
-  const currentMissing =
-    screen.id === 'assessment' ? missing : missing.filter((requirement) => screen.requirements.includes(requirement));
-  const firstMissing = currentMissing[0];
+  const missing = missingOnboardingRequirements(state.draft);
+  const currentMissing = screen.id === 'assessment'
+    ? missing
+    : missing.filter((requirement) => screen.requirements.includes(requirement));
+  const firstMissing = screen.id === 'coach' ? undefined : currentMissing[0];
 
   const planDateIssue =
     screen.id === 'goal-dates' ||
@@ -148,6 +147,7 @@ export function OnboardingReplay({ onExit }: { onExit: () => void }) {
       });
     }
     setAttemptedContinue(false);
+    if (screen.id === 'assessment') haptic('success');
     dispatch({ type: 'next', experimental });
   };
 
@@ -184,7 +184,7 @@ export function OnboardingReplay({ onExit }: { onExit: () => void }) {
             });
           }}
           onConfirm={async (coach) => {
-            haptic('success');
+            setAttemptedContinue(false);
             dispatch({ type: 'coach', coach });
           }}
         />

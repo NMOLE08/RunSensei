@@ -43,9 +43,10 @@ export function replayReducer(state: ReplayState, action: ReplayAction): ReplayS
       return { ...state, part: action.part, beforeEdit: state.draft };
 
     case 'coach':
+      if (state.phase !== 'questions' || state.part !== 'coach') return state;
       return {
         ...state,
-        phase: 'welcome',
+        part: 'assessment',
         beforeEdit: null,
         draft: { ...state.draft, coachId: action.coach, coachIntroAcknowledged: true },
       };
@@ -78,7 +79,11 @@ export function replayReducer(state: ReplayState, action: ReplayAction): ReplayS
 
       const step = screens[index + (action.type === 'next' ? 1 : -1)];
       if (step) return { ...state, part: step.id };
-      return state.mode === 'training_profile' ? { ...state, phase: 'welcome' } : state;
+      if (state.mode === 'training_profile') return { ...state, phase: 'welcome' };
+      if (action.type === 'next' && state.part === 'assessment' && state.draft.coachId && state.draft.coachIntroAcknowledged) {
+        return { ...state, phase: 'welcome' };
+      }
+      return state;
     }
   }
 }

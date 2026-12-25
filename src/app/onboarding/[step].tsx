@@ -11,7 +11,6 @@ import { AppText, Button, Card } from '@/features/onboarding/JourneyKit';
 import { useFitnessAssessmentDraft } from '@/features/onboarding/useFitnessAssessmentDraft';
 import type { CoachId, FitnessAssessmentDraft } from '@/domain/assessment/types';
 import {
-  isReadyForCoachSelection,
   missingOnboardingRequirements,
   requirementsForOnboardingFocus,
   targetForAssessmentMissing,
@@ -45,7 +44,7 @@ import {
 } from '@/features/onboarding/questionFlow';
 
 type Step = OnboardingStep;
-const steps = ['running', 'performance', 'goal', 'availability', 'assessment', 'coach'] as const;
+const steps = ['running', 'performance', 'goal', 'availability', 'coach', 'assessment'] as const;
 const route = (
   step: Step,
   part?: string,
@@ -216,6 +215,23 @@ export default function OnboardingScreen() {
       if (candidateIndex >= 0 && nextScreen) navigate(nextScreen);
     });
   };
+  const confirmCoach = async (coachId: CoachId) => {
+    if (submitting.current || dateIssue || !next) return;
+    submitting.current = true;
+    setBusy(true);
+    setCompletionError(null);
+    try {
+      await update({ coachId, coachIntroAcknowledged: true });
+      if (!(await syncRemote(returnTo ? 'assessment' : next.routeStep))) return;
+      if (returnTo) router.replace(returnTo as Href);
+      else navigate(next);
+    } catch {
+      setCompletionError('Your coach choice could not be saved. Please try again.');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
   const saveAssessment = async () => {
     if (submitting.current || dateIssue) return;
     submitting.current = true;
@@ -224,35 +240,19 @@ export default function OnboardingScreen() {
     try {
       const nextResult = await assess();
       setResult(nextResult);
-      if (!nextResult || !isReadyForCoachSelection(draft)) return;
-      // The remote answer save is part of this boundary, not a background retry.
-      const synced = await syncRemote(returnTo ? 'assessment' : 'coach');
-      if (!synced) return;
+      if (!nextResult) return;
       if (returnTo) {
-        router.replace(returnTo as Href);
+        if (await syncRemote('assessment')) router.replace(returnTo as Href);
         return;
       }
-      const coach = screens.find((item) => item.id === 'coach');
-      if (coach) navigate(coach, true);
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
-  };
-  const confirmCoach = async (coachId: CoachId) => {
-    if (submitting.current || dateIssue) return;
-    const blockingRequirement = completionMissing.find(
-      (requirement) => requirement !== 'coach_selection' && requirement !== 'coach_introduction',
-    );
-    if (blockingRequirement) {
-      const target = targetForOnboardingRequirement(blockingRequirement);
-      router.replace(route(target.step, partForOnboardingFocus(target.focus) ?? undefined, undefined, target.focus));
-      return;
-    }
-    submitting.current = true;
-    setBusy(true);
-    setCompletionError(null);
-    try {
+      if (completionMissing.length) {
+        if (completionMissing.every((item) => item === 'coach_selection' || item === 'coach_introduction')) {
+          router.replace(route('coach', 'coach'));
+        }
+        return;
+      }
+      const coachId = draft.coachId;
+      if (!coachId) return;
       const completed = await completeWithCoach(coachId);
       if (!completed) return;
       const firstCompletion =
@@ -268,7 +268,7 @@ export default function OnboardingScreen() {
     } catch (error) {
       reportAppIssue('onboarding_completion', error);
       setCompletionError(
-        'Your coach choice is saved locally, but onboarding could not be completed. Check your connection and try again.',
+        'Your answers are saved locally, but onboarding could not be completed. Check your connection and try again.',
       );
     } finally {
       submitting.current = false;
@@ -393,7 +393,6 @@ export default function OnboardingScreen() {
               }
         }
         completionMissing={completionMissing
-          .filter((item) => item !== 'coach_selection' && item !== 'coach_introduction')
           .map((item) => targetForOnboardingRequirement(item).label)}
         onEditMissing={editAssessmentMissing}
         onEditCompletionMissing={editCompletionMissing}
