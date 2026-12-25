@@ -2,24 +2,20 @@ import { MotionPressable } from '@/design/Motion';
 import type { OnboardingQuestionPart } from './questionFlow';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/design/Text';
-import { RaceBib, type Goal } from './RaceBib';
+import { PersonalBib } from './PersonalBib';
 
 type Row = { label: string; value: string; id: OnboardingQuestionPart };
 
 export function ReviewCard({
-  goal,
-  objective,
   rows,
   onEdit,
 }: {
-  goal: Goal;
-  objective: string;
   rows: readonly Row[];
   onEdit?: (id: OnboardingQuestionPart) => void;
 }) {
   return (
     <View style={styles.card}>
-      <RaceBib goal={goal} subtitle={objective} />
+      <PersonalBib />
       <View style={styles.list}>
         {rows.map((row, i) => {
           const rule = i > 0 && styles.rule;

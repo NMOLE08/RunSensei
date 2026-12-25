@@ -92,7 +92,7 @@ export function OnboardingQuestionBody({
     const review = reviewAnswers(draft);
     return (
       <>
-        <ReviewCard goal={draft.goal} objective={review.objective} rows={review.rows} onEdit={onReviewEdit} />
+        <ReviewCard rows={review.rows} onEdit={onReviewEdit} />
         <OnboardingAssessmentResult
           result={result}
           completionMissing={completionMissing}
