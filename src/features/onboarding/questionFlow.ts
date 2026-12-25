@@ -47,7 +47,7 @@ export function initialOnboardingQuestionScreens(draft: FitnessAssessmentDraft):
   );
   if (requiresCurrentCapacityConfirmation(draft)) screens.push(screen('running-evidence', 'running', 'Does this still feel right?', 'Only confirm what you can comfortably repeat today.', 1, ['current_capacity_confirmation']));
   screens.push(
-    screen('coach', 'coach', 'Who’s in your corner?', 'Tap to hear each coach. Both coaches make the same training decisions.', 1, ['coach_selection', 'coach_introduction']),
+    screen('coach', 'coach', 'Choose your coach', 'Tap to hear each coach. Both coaches make the same training decisions.', 1, ['coach_selection', 'coach_introduction']),
     screen('assessment', 'assessment', 'Your starting line', 'Take a moment to check your choices. You can still make changes.', 1),
   );
   return screens;

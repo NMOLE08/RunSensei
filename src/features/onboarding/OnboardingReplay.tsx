@@ -168,21 +168,8 @@ export function OnboardingReplay({ onExit }: { onExit: () => void }) {
       {screen.id === 'coach' ? (
         <CoachSelection
           initialCoach={state.draft.coachId}
-          initialIntroductionAcknowledged={state.draft.coachIntroAcknowledged}
           busy={Boolean(planDateIssue || firstMissing)}
           persistenceError={null}
-          onSelectionChange={(coachId) => {
-            dispatch({
-              type: 'update',
-              change: { coachId, coachIntroAcknowledged: false },
-            });
-          }}
-          onIntroductionSatisfied={(coachId) => {
-            dispatch({
-              type: 'update',
-              change: { coachId, coachIntroAcknowledged: true },
-            });
-          }}
           onConfirm={async (coach) => {
             setAttemptedContinue(false);
             dispatch({ type: 'coach', coach });

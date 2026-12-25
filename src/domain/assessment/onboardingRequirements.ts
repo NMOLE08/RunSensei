@@ -58,7 +58,7 @@ const targets: Record<OnboardingRequirement, OnboardingRequirementTarget> = {
   available_minutes: { step: 'availability', focus: 'available-minutes', label: 'available minutes' },
   available_minutes_confirmation: { step: 'availability', focus: 'available-minutes-confirmation', label: 'confirm available minutes' },
   coach_selection: { step: 'coach', focus: 'coach-selection', label: 'preferred coach' },
-  coach_introduction: { step: 'coach', focus: 'coach-introduction', label: 'coach introduction confirmation' },
+  coach_introduction: { step: 'coach', focus: 'coach-introduction', label: 'coach confirmation' },
 };
 
 const messages: Record<OnboardingRequirement, string> = {
@@ -83,7 +83,7 @@ const messages: Record<OnboardingRequirement, string> = {
   available_minutes: 'Add the available time for this training day.',
   available_minutes_confirmation: 'Confirm the available time for this training day.',
   coach_selection: 'Choose Moss or Jett as your coach.',
-  coach_introduction: 'Play or skip your coach introduction before continuing.',
+  coach_introduction: 'Confirm your coach choice before continuing.',
 };
 
 /** Legacy selector retained for callers; the dynamic draft accepts unknown history. */

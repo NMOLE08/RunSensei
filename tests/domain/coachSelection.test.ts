@@ -1,4 +1,4 @@
-import { canConfirmCoach, CoachIntroductionCoordinator } from '@/domain/coachSelection';
+import { CoachIntroductionCoordinator } from '@/domain/coachSelection';
 
 function harness() {
   const calls: string[] = [];
@@ -12,12 +12,6 @@ function harness() {
 }
 
 describe('coach selection introduction coordination', () => {
-  it('requires a selected coach whose intro completed or was explicitly skipped', () => {
-    expect(canConfirmCoach(null, new Set())).toBe(false);
-    expect(canConfirmCoach('moss', new Set())).toBe(false);
-    expect(canConfirmCoach('moss', new Set(['moss']))).toBe(true);
-  });
-
   it('pauses the previous video before switching or replaying from the beginning', () => {
     const { calls, coordinator } = harness();
     coordinator.play('moss');
@@ -27,7 +21,7 @@ describe('coach selection introduction coordination', () => {
     expect(calls).toEqual(['replay:moss', 'pause:moss', 'replay:jett', 'pause:jett', 'replay:jett']);
   });
 
-  it('ignores stale completion events after a switch or skip', () => {
+  it('ignores stale completion events after a switch or confirmation', () => {
     const { coordinator } = harness();
     coordinator.play('moss');
     coordinator.play('jett');

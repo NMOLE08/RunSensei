@@ -365,14 +365,7 @@ export default function OnboardingScreen() {
       <CoachSelection
         busy={busy || Boolean(dateIssue)}
         initialCoach={draft.coachId}
-        initialIntroductionAcknowledged={draft.coachIntroAcknowledged}
         onConfirm={confirmCoach}
-        onSelectionChange={(coachId) => {
-          void update({ coachId, coachIntroAcknowledged: false });
-        }}
-        onIntroductionSatisfied={(coachId) => {
-          void update({ coachId, coachIntroAcknowledged: true });
-        }}
         persistenceError={error ?? completionError}
       />
     ) : (

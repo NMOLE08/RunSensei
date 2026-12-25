@@ -1,9 +1,5 @@
 export type CoachId = 'moss' | 'jett';
 
-export function canConfirmCoach(selected: CoachId | null, satisfied: ReadonlySet<CoachId>): selected is CoachId {
-  return selected !== null && satisfied.has(selected);
-}
-
 type IntroPlayer = { pause(): void; replay(): void; readonly status: string };
 
 export class CoachIntroductionCoordinator {
@@ -24,7 +20,7 @@ export class CoachIntroductionCoordinator {
     return true;
   }
 
-  // Ignore late player events from a skipped or previously selected coach.
+  // Ignore late player events from a stopped or previously selected coach.
   stop(id = this.active) {
     if (!id || this.active !== id) return false;
     this.active = null;

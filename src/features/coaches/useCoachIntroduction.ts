@@ -11,14 +11,9 @@ function configure(player: VideoPlayer) {
   player.audioMixingMode = 'duckOthers';
 }
 
-function updatePlayback(player: VideoPlayer, enabled: boolean, active: boolean) {
-  player.muted = !enabled;
-  player.timeUpdateEventInterval = active ? 0.1 : 0;
-}
+const playbackError = 'This introduction could not be played. You can still choose this coach.';
 
-const playbackError = 'This introduction could not be played. You can skip it and continue.';
-
-export function useCoachIntroduction(onCompleted: (coachId: CoachId) => void) {
+export function useCoachIntroduction() {
   const moss = useVideoPlayer(coachDefinitions.moss.video, configure);
   const jett = useVideoPlayer(coachDefinitions.jett.video, configure);
   // Play Jett's original voice recording separately from the animated portrait.
@@ -26,25 +21,15 @@ export function useCoachIntroduction(onCompleted: (coachId: CoachId) => void) {
   const players = useMemo(() => ({ moss, jett }), [moss, jett]);
   const coordinator = useMemo(() => new CoachIntroductionCoordinator(players), [players]);
   const [active, setActive] = useState<CoachId | null>(null);
-  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const completed = useRef(onCompleted);
   const voiceReady = useRef(false);
   const playbackId = useRef(0);
   const sound = useSoundEffectsPreference();
 
   useLayoutEffect(() => {
-    completed.current = onCompleted;
-  }, [onCompleted]);
-
-  useLayoutEffect(() => {
-    updatePlayback(moss, sound.enabled && active === 'moss', active === 'moss');
-    updatePlayback(jett, false, active === 'jett');
-    return () => {
-      updatePlayback(moss, false, false);
-      updatePlayback(jett, false, false);
-    };
-  }, [active, sound.enabled, moss, jett]);
+    moss.muted = !sound.enabled || active !== 'moss';
+    return () => { moss.muted = true; };
+  }, [active, sound.enabled, moss]);
 
   useEffect(() => {
     const subscription = jett.addListener('playingChange', ({ isPlaying }) => {
@@ -64,7 +49,6 @@ export function useCoachIntroduction(onCompleted: (coachId: CoachId) => void) {
     voice.pause();
     if (coordinator.stop()) {
       setActive(null);
-      setProgress(0);
     }
   }, [coordinator, voice]);
 
@@ -82,15 +66,10 @@ export function useCoachIntroduction(onCompleted: (coachId: CoachId) => void) {
     const subscriptions = (['moss', 'jett'] as const).flatMap((id) => {
       const player = players[id];
       return [
-        player.addListener('timeUpdate', ({ currentTime }) => {
-          if (coordinator.current === id && player.duration > 0) setProgress(currentTime / player.duration);
-        }),
         player.addListener('playToEnd', () => {
           if (!coordinator.stop(id)) return;
           voice.pause();
           setActive(null);
-          setProgress(1);
-          completed.current(id);
         }),
         player.addListener('statusChange', ({ status }) => {
           if (status !== 'error' || !coordinator.stop(id)) return;
@@ -106,7 +85,6 @@ export function useCoachIntroduction(onCompleted: (coachId: CoachId) => void) {
   }, [coordinator, players, voice]);
 
   function play(id: CoachId) {
-    setProgress(0);
     const request = ++playbackId.current;
     voiceReady.current = false;
     voice.pause();
@@ -125,5 +103,5 @@ export function useCoachIntroduction(onCompleted: (coachId: CoachId) => void) {
     setError(started ? null : playbackError);
   }
 
-  return { players, active, progress, error, play, stop, sound };
+  return { players, active, error, play, stop, sound };
 }
