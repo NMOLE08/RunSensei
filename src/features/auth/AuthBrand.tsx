@@ -12,10 +12,10 @@ export const colors = {
   white: '#FFFFFF',
 } as const;
 
-export function TrackMark() {
+export function TrackMark({ compact = false }: { compact?: boolean }) {
   return (
     <View
-      style={styles.mark}
+      style={[styles.mark, compact && styles.compactMark]}
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -30,6 +30,10 @@ export function TrackMark() {
 }
 
 const styles = StyleSheet.create({
+  compactMark: {
+    marginVertical: -29,
+    transform: [{ scale: 0.62 }, { skewX: '-13deg' }],
+  },
   mark: {
     width: 164,
     height: 142,

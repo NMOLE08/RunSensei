@@ -44,6 +44,7 @@
               <div><dt>Account and profile</dt><dd>When you sign in with Google, Torto receives your account identifier and email. Your saved profile may include your name, training goals, preferences, availability and answers about your current training or health concerns. Torto uses these details to keep your account and training experience consistent. Your Google password stays with Google.</dd></div>
               <div><dt>Workouts and precise location</dt><dd>When you start an outdoor run or walk, Torto uses precise location to record your route, distance and pace. Recording can continue while the app is minimized or your screen is locked. You can pause or stop it in Torto. Saved workouts can include route points, timings, splits and feedback. Torto stores workout data on your device and can sync backups and activity archives to your account.</dd></div>
               <div><dt>Coach chat and live voice</dt><dd>If you enable text chat, Torto sends your message, recent conversation and relevant training context to its cloud service and Google Cloud AI. Text messages, replies and related evidence can be stored with your account. If you use the live coach, Torto sends session messages and training context, along with microphone audio when you turn the mic on, so the coach can reply and display captions. If you report an AI reply, Torto stores the selected reply and your account identifier for review.</dd></div>
+              <div><dt>Subscriptions and purchases</dt><dd>If you use Torto’s subscription features, RevenueCat processes your Torto account identifier, store purchase history and subscription status to check which features you can access and restore purchases. RevenueCat may use your IP address to determine your approximate location.</dd></div>
               <div><dt>Diagnostics and app updates</dt><dd>Depending on the app build, Torto may send crash diagnostics or app usage events to help fix errors and improve features. The app also checks Expo for compatible updates. Optional developer GPS diagnostic exports are created on the device and can be shared by the person who exports them.</dd></div>
             </dl>
           </section>
@@ -53,6 +54,7 @@
             <ul class="provider-list">
               <li><strong>Google</strong> handles sign-in, Android map display and Google Cloud AI processing for the coach.</li>
               <li><strong>Supabase</strong> hosts sign-in, account records, cloud backups, activity archives, and coach chat and reporting services.</li>
+              <li><strong>RevenueCat</strong> verifies purchases and manages subscription access. Google Play or the Apple App Store processes your payment and manages renewals.</li>
               <li><strong>Expo</strong> delivers compatible app updates. <strong>Sentry</strong> and <strong>PostHog</strong> handle crash reporting and usage analytics when configured for the build.</li>
             </ul>
             <p>If you connect a third-party account through an available integration, that service also handles your data under its own privacy policy.</p>
@@ -62,6 +64,7 @@
             <h2>Retention and deletion</h2>
             <p>Torto keeps account records, saved activities and backups so you can return to your training history and restore it on another device. Text chats remain available until you delete them or turn off cloud chat. Cloud deletion requested while offline completes after the app reconnects.</p>
             <p>Deleting your Torto account removes your account and associated account data from Torto’s active systems. Backup copies may remain until they expire under the service’s backup schedule. Torto may retain limited records where required by law or needed to resolve security or fraud issues.</p>
+            <p>To request deletion of purchase information linked to your Torto account in RevenueCat, contact the Torto team using the address below. Manage subscription renewals through the store where you bought the subscription.</p>
             <p>Deleting online cannot clear copies on a phone. Use <strong>Settings → Account → Delete local account data</strong> while signed in, or remove the app and its data from that device. Any copies you exported or shared are handled separately.</p>
           </section>
 

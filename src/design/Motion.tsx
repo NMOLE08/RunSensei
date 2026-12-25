@@ -51,6 +51,7 @@ export const MotionPressable = forwardRef<ViewInstance, PressableProps>(function
   const enabled = useMotionEnabled();
   const scale = useAnimatedValue(1);
   const [pressed, setPressed] = useState(false);
+  const pressState = { pressed: pressed && !disabled, hovered: false };
 
   useEffect(() => {
     if (!enabled || disabled) scale.setValue(1);
@@ -63,7 +64,7 @@ export const MotionPressable = forwardRef<ViewInstance, PressableProps>(function
       ref={ref}
       disabled={disabled}
       style={[
-        typeof style === 'function' ? style({ pressed: pressed && !disabled }) : style,
+        typeof style === 'function' ? style(pressState) : style,
         enabled && { transform: [{ scale }] },
       ]}
       onPressIn={(event) => {

@@ -123,6 +123,10 @@ export default function SettingsScreen() {
         </Group>}
 
         <Group title="Account">
+          {auth.user?.email && <>
+            <Row label="Reset password" onPress={() => router.push({ pathname: '/reset-password', params: { entry: 'settings' } })} />
+            <Rule />
+          </>}
           <Row label="Sign out" disabled={working} onPress={() => {
             setNotice('account');
             setStatus(null);

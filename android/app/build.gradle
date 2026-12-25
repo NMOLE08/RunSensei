@@ -135,6 +135,7 @@ android {
             tortoExpoRuntimeVersion: 'torto-android-tester-8',
             tortoAuthLinkHost: authAppLink?.host ?: 'torto.invalid',
             tortoAuthLinkPath: authAppLink?.path ?: '/auth/callback/',
+            tortoDeepLinkScheme: 'aisensei',
         ]
         applicationId 'com.aisensei.app'
         minSdkVersion rootProject.ext.minSdkVersion
@@ -181,6 +182,7 @@ android {
                 if (hasUploadSigning) signingConfig signingConfigs.upload
                 manifestPlaceholders.tortoExpoUpdateHeaders = '{"expo-channel-name":"production"}'
                 manifestPlaceholders.tortoExpoRuntimeVersion = 'torto-android-play-2'
+                manifestPlaceholders.tortoDeepLinkScheme = 'runtorto'
             }
             def shrinkOverride = findProperty('android.enableShrinkResourcesInReleaseBuilds')
             def shrinkReleaseResources = shrinkOverride == null ? !localReleaseSigning : shrinkOverride.toBoolean()
@@ -200,6 +202,20 @@ android {
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
     }
+}
+
+androidComponents {
+    if (!localReleaseSigning) {
+        onVariants(selector().withBuildType("release")) { variant ->
+            variant.applicationId.set("app.runtorto.android")
+        }
+    }
+}
+
+project(":expo-constants").tasks.withType(Exec).configureEach { task ->
+    if (task.name == "createReleaseExpoConfig") task.environment("TORTO_ANDROID_PLAY_BUILD", (!localReleaseSigning).toString())
+    if (task.name == "createDebugExpoConfig") task.environment("TORTO_ANDROID_PLAY_BUILD", "false")
+    if (task.name == "createDebugOptimizedExpoConfig") task.environment("TORTO_ANDROID_PLAY_BUILD", "false")
 }
 
 // Check the resolved graph so unqualified and aggregate bundle tasks use the same gate.

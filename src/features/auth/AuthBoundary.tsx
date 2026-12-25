@@ -21,12 +21,13 @@ export function requiredAccountRoute(status: AuthStatus, onboarding: RemoteOnboa
 export function AuthBoundary({ children }: { children: ReactNode }) {
   const auth = useAuth(); const segments = useSegments();
   const isAuth = segments[0] === 'auth'; const isOnboarding = segments[0] === 'onboarding';
+  const isPasswordRecovery = segments[0] === 'reset-password';
   const isWelcome = segments[0] === 'welcome';
   const required = requiredAccountRoute(auth.status, auth.onboarding, auth.user?.user_metadata?.torto_welcomed === true);
   // Completed runners may re-open an onboarding section to edit saved facts.
   const editingCompletedOnboarding = auth.status === 'ready' && auth.onboarding?.status === 'completed' && isOnboarding;
   const redirect = required && !editingCompletedOnboarding && (
-    required === '/auth' ? !isAuth :
+    required === '/auth' ? !isAuth && !isPasswordRecovery :
     required === '/welcome' ? !isWelcome :
     required === '/' ? isAuth || isWelcome || isOnboarding : !isOnboarding
   );

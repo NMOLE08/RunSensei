@@ -58,3 +58,13 @@ export async function signInWithGoogle(): Promise<void> {
   if (result.type !== 'success') throw new Error('Google sign-in was cancelled.');
   if (!await completeAuthRedirect(result.url)) throw new Error('Google did not return to the app correctly. Check the sign-in redirect settings.');
 }
+
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) {
+    if (error.status === 400 || error.code === 'invalid_credentials') {
+      throw new Error('Incorrect email or password. Please try again.');
+    }
+    throw new Error('Email sign-in could not be completed. Check your connection and try again.');
+  }
+}
