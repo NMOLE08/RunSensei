@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ImageBackground, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { getLocalAccount } from '@/application/localAccount';
 import { useAuth } from '@/features/auth/AuthProvider';
 
@@ -27,21 +27,28 @@ function RunnerBib({ owner }: { owner: string }) {
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`Torto race bib, ${name}, number ${number}`}
       onLayout={event => setWidth(event.nativeEvent.layout.width)} style={styles.bib}>
-      <ImageBackground source={require('../../../assets/images/torto-race-bib.png')} style={StyleSheet.absoluteFill}>
-        <View style={styles.name}>
-          <Text adjustsFontSizeToFit numberOfLines={1} allowFontScaling={false}
-            style={[styles.print, { fontSize: width * 0.22 }]}>{name.toUpperCase()}</Text>
-        </View>
-        <View style={styles.number}>
-          <Text adjustsFontSizeToFit numberOfLines={1} allowFontScaling={false}
-            style={[styles.print, { fontSize: width * 0.098 }]}>{number}</Text>
-        </View>
-      </ImageBackground>
+      <Image source={require('../../../assets/images/torto-race-bib.png')} style={styles.art} />
+      {/* Android requires a positive font size, including before the first layout. */}
+      {width > 0 && (
+        <>
+          {name ? (
+            <View style={styles.name}>
+              <Text adjustsFontSizeToFit numberOfLines={1} allowFontScaling={false}
+                style={[styles.print, { fontSize: width * 0.22 }]}>{name.toUpperCase()}</Text>
+            </View>
+          ) : null}
+          <View style={styles.number}>
+            <Text adjustsFontSizeToFit numberOfLines={1} allowFontScaling={false}
+              style={[styles.print, { fontSize: width * 0.098 }]}>{number}</Text>
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  art: { position: 'absolute', width: '100%', height: '100%' },
   bib: { width: '100%', maxWidth: 440, alignSelf: 'center', aspectRatio: 1.5, borderRadius: 16, overflow: 'hidden' },
   name: { position: 'absolute', top: '24%', height: '46%', left: '6%', right: '6%', justifyContent: 'center' },
   number: { position: 'absolute', top: '71.5%', height: '16%', left: '39%', right: '39%', justifyContent: 'center' },
