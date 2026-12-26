@@ -1,3 +1,4 @@
+import { PersonalBib } from './PersonalBib';
 import { typography } from '@/design/tokens';
 import { Reveal, useMotionEnabled } from '@/design/Motion';
 import type { ReactNode } from 'react';
@@ -54,6 +55,9 @@ export function WelcomeSheet({
               <Text accessibilityRole="header" style={styles.title}>
                 You’re on the team.
               </Text>
+              <View style={styles.bib}>
+                <PersonalBib />
+              </View>
               <Text style={styles.body}>
                 {onExitPreview
                   ? `${name} is your coach for this preview. Your answers won’t be saved.`
@@ -193,6 +197,13 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 18,
     elevation: 8,
+  },
+  bib: {
+    width: '100%',
+    maxWidth: 240,
+    alignSelf: 'center',
+    marginTop: 12,
+    marginBottom: 4,
   },
   copy: {
     padding: 20,
